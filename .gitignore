@@ -1,0 +1,17 @@
+# Blender backups
+*.blend[0-9]*
+
+# Licensed motion sources, local animation libraries and disposable renders
+/local/
+/scratch/
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local desktop metadata
+.DS_Store
+Thumbs.db
+desktop.ini

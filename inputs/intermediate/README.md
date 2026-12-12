@@ -1,0 +1,90 @@
+# Heartwing: upstream preparation record
+
+The character build starts **after** image generation, vendor reconstruction and native skinning. Body motion is restored separately. For a repeatable run use the archived files here and the [build commands](../../README.md#reproduce-previews). Do not regenerate a cloud asset to reproduce an existing measurement. Job links below are provenance for the account owner, not build dependencies.
+
+The creator directed and approved the GPT Image designs. Codex assisted with browser and desktop operation, conversion, scripting and checks (owner's workflow label: GPT-6.3 Astra). This is an operator attribution, not a logged model identifier for each call. Rodin generated the meshes; AccuRIG solved the skeleton and skin weights. Exact cloud checkpoints, seeds and full prompt histories were not captured.
+
+Paths in this record are relative to `inputs/intermediate/` unless otherwise stated. [Inventory](../../inventory.csv) gives SHA-256 for the archived assets. A source path without a repository prefix refers to the separate Art archive under `characters/heartwing/`.
+
+## 1. Approved images and preparation
+
+`inputs/raw/` holds five approved PNGs, not the service previews or an extra set of nine independent portraits. `expressions/heartwing-expressions-v02-frontal.png` is a 1199 x 1312 sheet: 01 Neutral, 02 Smile, 03 Laugh, 04 Focused, 05 Surprised, 06 Worried, 07 Sad, 08 Angry and 09 Resolved. The two extra expressions are independent images. Only five facial poses have separate 3D Modeling meshes.
+
+| Target | Source under `inputs/raw/` | Preparation before 3D Modeling |
+| --- | --- | --- |
+| Body v01 | `body/heartwing-front.png`, `body/heartwing-back.png` | 1024 x 1536 each. Two unlabeled A-pose images, no direction labels. The inconsistent side view was excluded. |
+| Neutral v02 | Sheet 01 | `(4, 110, 392, 396)`. Exact crop including the label. Use `rodin/3d-modeling/neutral/heartwing-v02-neutral-source.png`. |
+| Laugh | Sheet 03 | `(885, 109, 275, 322)`. The top-left label area was changed. Use the archived `rodin/3d-modeling/laugh/rodin-input-03.png`, not a plain crop. |
+| Surprise | Sheet 05 | `(400, 509, 400, 400)`. Exact crop including the label. Use `rodin/3d-modeling/surprise/rodin-input-05.png`. |
+| Maximum tongue extension | `expressions/10-max-tongue.png` | Approved 887 x 887 image, unchanged. |
+| Relaxed bilateral blink | `expressions/11-closed-eyes.png` | Approved 887 x 887 image, unchanged. |
+
+Crop tuples are zero-based **(left, top, width, height)** in the sheet, before any service-side processing. Pixel comparisons show no rescaling in the three archived crops. For Laugh, 2,722 pixels differ, entirely within the first 62 columns and 44 rows of the crop. For the Agentic jobs these files are project references, not a guarantee that every internal view came directly from the upload. The service can prepare further views.
+
+## 2. Rodin / 3D Modeling
+
+Use the image workflow. The six selected result cards show **Gen-2.5 / High** for the model and **Native / High** for the material. All six local GLBs contain 500,000 triangles and use **Shaded**. The UI's **PBR detail** value controls material generation; it is neither a geometry setting nor a request to use PBR maps in Blender. The UI's topology choice does not establish the exported topology.
+
+| Directory under `rodin/3d-modeling/` and job | Mode | Budget / reported runtime | Geometry record | PBR detail / Face Restore shown | Embedded map |
+| --- | --- | --- | --- | --- | --- |
+| [body](https://hyper3d.ai/workspace/rodin/2cc90795-d117-47e2-8832-659b7247cf93) | Standard | n/a | v01, Symmetric + Detailed | 10 / yes | 2048 PNG |
+| [neutral](https://hyper3d.ai/workspace/rodin/6c8f3ed2-c36c-4856-ad2a-c741b36c1e47) | Standard | n/a | v02, see below | 10 / not shown | 2048 PNG |
+| [laugh](https://hyper3d.ai/workspace/rodin/dc8e355e-c303-4183-a358-8ba3183c049b) | Agentic | unknown / 2.3 min | Manual override not recorded | 10 / yes | 2048 PNG |
+| [surprise](https://hyper3d.ai/workspace/rodin/d022774f-4f40-4b88-8572-c0c2bd53e9b8) | Agentic | unknown / 2.4 min | Manual override not recorded | **7** / not shown | 2048 PNG |
+| [blink](https://hyper3d.ai/workspace/rodin/8a083856-02a8-4d5f-8f3c-bc51a00293da) | Agentic | 10 min / 2.5 min | v2, +5 | 10 / not shown | 4096 JPEG |
+| [tongue](https://hyper3d.ai/workspace/rodin/09adce17-95d1-440d-9633-754ed2c0e695) | Agentic | 10 min / 3.4 min | v1 as generated, no manual override | 10 / not shown | 4096 JPEG |
+
+The body is the final liked version, not the initial detail-7 draft. The neutral geometry came from one front crop, direction Unknown, Agentic off, one result, Keep Quads selected. The [earlier detail-7 neutral](https://hyper3d.ai/workspace/rodin/1826dd0b-b73a-41a7-8b94-fbe9a38d7d61) and selected detail-10 neutral shared positions, normals, UVs and triangle indices. The change was a material revision.
+
+Result cards reviewed 2026-12-12. The text below is what the service displayed, **not necessarily a user-entered instruction**. Runtime is not the budget. Do not infer missing settings from current export defaults.
+
+| Asset | Model caption | Material prompt |
+| --- | --- | --- |
+| Body | Standing male figure in work attire. | Match the supplied Heartwing references, especially the neutral face. |
+| Neutral | Young East Asian man in upper body portrait. | Neutral young East Asian man matching the portrait: natural dark brown eyes with centered, aligned irises and pupils, subtle natural skin, straight dark brown eyebrows, short tousled dark brown hair, no makeup. |
+| Laugh | Young smiling man with dark hair. | Same as caption. |
+| Surprise | Surprised young man's upper body. | Same as caption. |
+| Blink | Young East Asian man with closed eyes. | Same as caption. |
+| Tongue | Young man sticking out tongue. | Same as caption. |
+
+Body, neutral, laugh and surprise are 2K Shaded exports. Blink and tongue were packaged locally from the corresponding `texture_refine` viewer mesh and original Shaded JPEG. The Art archive retains `source/model.glb` and `source/shaded.jpg` in each study. The local GLBs embed those JPEGs without re-encoding and retain the original compressed Draco geometry. They are not download-button exports.
+
+## 3. AccuRIG and motion preparation
+
+1. **Convert the whole v01, including the original head.** Import `rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb` in Blender 5.2.0 LTS with `merge_vertices=True`. The importer yields 361,165 vertices. Weld coincident UV-split positions with `bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)` in metres; keep the corner UVs. Do not decimate or replace the head. Export `Heartwing-v01.fbx` (FBX 7400, Y up, unit scale factor 1, mesh node scale 100). A repeat import and weld matched every vertex coordinate and all triangle indices of the archived unbound FBX: 249,999 positions, 499,998 triangles, height 1.899392 m.
+2. **Bind in Reallusion AccuRIG 2.1.1.** Use the same unbound mesh and the body and hand markers in [`inputs/controls/body/Heartwing-v01.ini`](../controls/body/Heartwing-v01.ini) (five fingers per hand). Check the head, neck, wrists and fingers. Export FBX for **Blender / Character Only**, Original with Embed Textures selected. Keep the JSON and `textures/` beside the file: the resulting FBX 7200 contains no embedded images. The JSON reports version `1.10.1822.1` and generation `AccuRig`; this is not the installed app version. This was a fresh native bind, not a transfer from the proxy or the baseline.
+3. **Prepare the Blender input.** Import `Heartwing-v01-AccuRIG.fbx` without animation. Preserve the complete native mesh, 61 skin groups and 101 bones. Restore the original packed Shaded material from v01 instead of the exporter's Glow assignment. The sidecar `model_Glow.png` has the same 2048 x 2048 RGB pixels but a different material role. Remove only the duplicate `V_None` morph identical to Basis. Check that all vertices are weighted. Head and neck are skinned; the jaw and eye bone names do not imply a facial rig.
+4. **Check the neutral bind.** `accurig/heartwing-accurig-body.blend` keeps the original head and contains no Actions. The reviewed unbound FBX matched the conversion below in positions, triangulation, corner UVs and texture. Reimporting the archived native bind reproduced the skeleton, mesh and weights of the prepared body. A fresh vendor solve can still differ.
+
+From the repository root, run the first command, complete step 2 in AccuRIG, then run the second command with the actual export path:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/prepare_body.py -- --to-accurig
+blender -b --factory-startup --python-exit-code 1 -P tools/prepare_body.py -- --from-accurig "path/to/Heartwing-v01-AccuRIG.fbx"
+```
+
+The files are `scratch/Heartwing-v01.fbx` and `scratch/heartwing-accurig-body.blend`. Use `--directory DIR` for a different destination. This does not overwrite the archived input. In a separate study, inspect the new bind before substituting it for `inputs/intermediate/accurig/heartwing-accurig-body.blend`.
+
+The original FBXs, textures, marker file and `REVIEW.txt` are archived in Art at `accurig-review/v01-fullbody/`. The prepared Blend stores the source GLB and native FBX hashes in the mesh and rig object properties `GLB SHA256` and `Rig source SHA256`, respectively. The two FBXs share triangle indices but differ slightly in rest pose. After rigid least-squares alignment on the upper head (Z > 1.635 m) and legs (Z < 0.800 m), the maximum head residual is at most 0.0024 mm, the shoulder reaches 11.15 mm and the whole-mesh 95th percentile is 4.48 mm. Use the **bound** input for matched head-replacement comparisons.
+
+### Motion preparation
+
+Motion is optional for the neutral and face builds. Follow the [take list](../controls/README.md#mixamo-takes) and [restoration commands](../../README.md#restore-and-render-body-motion) to recreate it locally. The manifest and cut list are under `inputs/controls/body/`. Neither source FBXs nor baked Mixamo Actions are bundled.
+
+1. Obtain the matching takes. The reference FBXs came from the Linzhan/Mixamo-Animations-Characters catalogue and are retained separately in Art. Use your own authorized downloads from [Mixamo](https://www.mixamo.com/). Matching a title alone does not establish matching motion.
+2. [Retarget](../../tools/_internal/retarget.py) with the Rokoko Studio Live add-on on a temporary copy of the rig. Use current pose and manual scaling by rest hip height. Align upper arms, forearms and wrist-to-middle directions, then palm roll using the index and little-finger bases. The local study used 1.4.3 with a Blender 5 compatibility change. The stock 1.4.4 add-on produced the same 27 sets of keyed values on the reference FBXs.
+3. Bake at 24 fps. Sample the evaluated pose, keep quaternion signs continuous, match minimum ankle/toe clearance, compensate stance travel for `Standard_Walk` and remove linear horizontal travel. `Unarmed_Jump` is the takeoff excerpt. Each Action has 208 rotation curves and three hip translation curves. The 52 body bones below are unrelated to ARKit's 52 facial channels.
+4. Append only the resulting Actions to a fresh local copy of the selected master. The public file remains unchanged. `render.py` maps the body CSV to a timeline of NLA strips; `--save-blend` saves the playable copy beside the PNGs.
+
+### Motion mapping
+
+Use `mixamorig:` on the source and `CC_Base_` on the target. For bilateral rows add `Left` or `Right` on the source and `L_` or `R_` on the target, after those prefixes. Names in each row correspond in order.
+
+| Source | Target | Count |
+| --- | --- | --- |
+| Hips, Spine, Spine1, Spine2, Neck, Head | Hip, Waist, Spine01, Spine02, NeckTwist01, Head | 6 |
+| Shoulder, Arm, ForeArm, Hand | Clavicle, Upperarm, Forearm, Hand | 8 |
+| UpLeg, Leg, Foot, ToeBase | Thigh, Calf, Foot, ToeBase | 8 |
+| HandThumb, HandIndex, HandMiddle, HandRing, HandPinky | Thumb, Index, Mid, Ring, Pinky | 30; append 1, 2, 3 to each finger |
+
+For example, `mixamorig:LeftHandMiddle1` maps to `CC_Base_L_Mid1`. Turn auto-scaling off and multiply the source scale by target rest-hip height divided by source rest-hip height. The calibration pose is for retargeting only, not the first animation frame. Use the supplied calibration and bake code, not just the add-on defaults.

@@ -1,0 +1,245 @@
+[
+  {
+    "existing": "Ascend steps",
+    "file": "Ascending_Stairs.fbx",
+    "description": "Walking Up A Set Of Stairs",
+    "motion_id": "c9ccb1c6-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Ascending Stairs",
+    "frames_30fps": 42,
+    "sha256": "e06357a43a1742edd795fb714c5bf84f69a47c3792a0f650180e3d5bfb02b53b"
+  },
+  {
+    "existing": "breathing idle and head turns",
+    "file": "Breathing_Idle.fbx",
+    "description": "Breathing Idle",
+    "motion_id": "c9c6d0d5-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Breathing Idle",
+    "frames_30fps": 299,
+    "sha256": "7b3a548b065736c0901041e19c70c64ae03b09583471620454e847fbe3f5696c"
+  },
+  {
+    "existing": "conversational right-hand gesture",
+    "file": "Talking.fbx",
+    "description": "Asking A Question",
+    "motion_id": "c9c6de72-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Talking",
+    "frames_30fps": 156,
+    "sha256": "b60a1797d942ce9a96c57a3c2639e200d5745f92e9a0e9fe97f67e8250f856ed"
+  },
+  {
+    "existing": "Crouch enter",
+    "file": "Standing_To_Crouched.fbx",
+    "description": "Standing Adventure Idle To Crouched",
+    "motion_id": "c9cc0768-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Standing To Crouched",
+    "frames_30fps": 20,
+    "sha256": "d8b335dd0f07953032a84c0cb7f7b8a2c292b78f97f48a9ccdcdb6c6f41eca3a"
+  },
+  {
+    "existing": "Crouch walk",
+    "file": "Crouched_Walking.fbx",
+    "description": "Crouched Walk",
+    "motion_id": "c9c640fa-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Crouched Walking",
+    "frames_30fps": 32,
+    "sha256": "c5de73458865889b7581cb9bd6691b2918b120d744cf0afec939e9558908fe9d"
+  },
+  {
+    "existing": "Crouched idle",
+    "file": "Crouch_Idle_2.fbx",
+    "description": "Crouch Idle",
+    "motion_id": "c284106c-698e-40df-acb0-f89e764e5ba0",
+    "prompt": "Crouch Idle",
+    "frames_30fps": 42,
+    "sha256": "86b5d6417cb22cd8e22380b256b61c47f6013f968073a09e99040dd6c054a295"
+  },
+  {
+    "existing": "Dodge sidestep",
+    "file": "Dodging_Right.fbx",
+    "description": "Dodging To The Right In Place",
+    "motion_id": "c9c8f4cc-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Dodging Right",
+    "frames_30fps": 44,
+    "sha256": "703124f5c39f020f36bbacbf6021e8b949f2720a76eca13c604ac024f89acbd1"
+  },
+  {
+    "existing": "Jog",
+    "file": "Jogging.fbx",
+    "description": "Jogging",
+    "motion_id": "c9c8707d-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Jogging",
+    "frames_30fps": 78,
+    "sha256": "59bd232467f9a0e4592cad178aef38b9c4a27014befc6e0b6616e5f30cc11385"
+  },
+  {
+    "existing": "Jump airborne",
+    "file": "Falling_Idle.fbx",
+    "description": "Mid-Air Falling Idle",
+    "motion_id": "c9c991b1-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Falling Idle",
+    "frames_30fps": 22,
+    "sha256": "31dfd0fb0c837bca672834f6768f7059c2415a4cc22cf7bcda892a1f6a275a8e"
+  },
+  {
+    "existing": "Jump land",
+    "file": "Landing.fbx",
+    "description": "Landing From Jump",
+    "motion_id": "c9c808ef-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Landing",
+    "frames_30fps": 64,
+    "sha256": "d0c2ae0787fc765d5d7b3d6745769b9f9b4973c86f37e16798c761feab5c50af"
+  },
+  {
+    "existing": "Jump takeoff",
+    "file": "Unarmed_Jump.fbx",
+    "description": "Jumping And Landing In Place",
+    "motion_id": "c9ceec50-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Unarmed Jump",
+    "frames_30fps": 71,
+    "sha256": "e59147a9af2a1496ac6cfc0ba913447432e7d119782dad9b61a02f08d37c8b20"
+  },
+  {
+    "existing": "Pick up low object",
+    "file": "Picking_Up_Object.fbx",
+    "description": "Picking Up An Object With One Hand",
+    "motion_id": "c9c6c5eb-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Picking Up Object",
+    "frames_30fps": 104,
+    "sha256": "5485b37550155ac0ffc972e11cd7d7955f93d7a3debfdcebb5fc3d5720857be2"
+  },
+  {
+    "existing": "Point ahead",
+    "file": "Pointing_Forward.fbx",
+    "description": "Looking Down Then Pointing Forward",
+    "motion_id": "c9c91d36-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Pointing Forward",
+    "frames_30fps": 142,
+    "sha256": "090bc1169f6298943e40e0b1ae622ee96ed354f1d48eb11d7f908e99716ef63f"
+  },
+  {
+    "existing": "Reach console",
+    "file": "Button_Pushing.fbx",
+    "description": "Pushing A Button With The Right Hand",
+    "motion_id": "c9c8f267-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Button Pushing",
+    "frames_30fps": 98,
+    "sha256": "577e42c9dfb09cbf205e2ffb1027c042941be3160e28fb534a770e0488d68f7f"
+  },
+  {
+    "existing": "Seated idle",
+    "file": "Sitting_Idle_5.fbx",
+    "description": "Sitting In Chair Hands Resting On Thighs",
+    "motion_id": "c9cb9783-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Sitting Idle",
+    "frames_30fps": 193,
+    "sha256": "73799f11c76d0498869d123c672f04d458f037621ac48c63dd7f21524414b8ab"
+  },
+  {
+    "existing": "Sit down",
+    "file": "Stand_To_Sit.fbx",
+    "description": "Standing To Sitting Transition",
+    "motion_id": "c9ccaece-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Stand To Sit",
+    "frames_30fps": 68,
+    "sha256": "1601d7798070953af11bd5c85e3cfbd51c7f780769cf00ae9f796c384a3a1c19"
+  },
+  {
+    "existing": "Sprint",
+    "file": "Fast_Run.fbx",
+    "description": "Running Fast",
+    "motion_id": "c9ce7bbc-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Fast Run",
+    "frames_30fps": 17,
+    "sha256": "3959be24d498874b0f5eb132c3f1c0fe0328724456573ab73087845d83b94890"
+  },
+  {
+    "existing": "Stand from crouch",
+    "file": "Crouched_To_Standing.fbx",
+    "description": "Crouch To Stand Transition",
+    "motion_id": "c9cc0a18-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Crouched To Standing",
+    "frames_30fps": 20,
+    "sha256": "ec7c5c4e8a39f8140cfe104bced285cbd27c478ce9fa090da0740a81b1f5805c"
+  },
+  {
+    "existing": "Stand from seat",
+    "file": "Sit_To_Stand.fbx",
+    "description": "Sitting To Standing",
+    "motion_id": "c9ccabe2-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Sit To Stand",
+    "frames_30fps": 69,
+    "sha256": "a9e56701619f9870d6dbb45269ddb7749c34d27f6cf646837c2d90a6e3c884d9"
+  },
+  {
+    "existing": "Step back startled",
+    "file": "Dodging_Back.fbx",
+    "description": "Jumping Backwards Dodge",
+    "motion_id": "c9c8f3f4-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Dodging Back",
+    "frames_30fps": 81,
+    "sha256": "c66b596715fad129322f2ef6f7f384a3a15c4de52a471823542eba7d21c01bf9"
+  },
+  {
+    "existing": "Strafe left",
+    "file": "Left_Strafe_Walking.fbx",
+    "description": "Strafe Walking To The Left",
+    "motion_id": "c9c96857-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Left Strafe Walking",
+    "frames_30fps": 32,
+    "sha256": "4b33f5afd27002cdc224cc9683f461af0cde1d2a0cb2bb6d73f75f33e0ba40e8"
+  },
+  {
+    "existing": "Strafe right",
+    "file": "Right_Strafe_Walking.fbx",
+    "description": "Strafe Walking To The Right",
+    "motion_id": "c9c96924-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Right Strafe Walking",
+    "frames_30fps": 32,
+    "sha256": "99e8ba713e5b77d6514564c08790ca04362bfb3615902b74e3145c51d8014053"
+  },
+  {
+    "existing": "Turn left 90",
+    "file": "Unarmed_Turn_Left_90.fbx",
+    "description": "Turning 90 Degrees Left",
+    "motion_id": "c9ceef5f-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Unarmed Turn Left 90",
+    "frames_30fps": 46,
+    "sha256": "293669880c67973a673678ebe71e7deaef9c256917798e8ce84aa7a56be729b1"
+  },
+  {
+    "existing": "Turn right 90",
+    "file": "Unarmed_Turn_Right_90.fbx",
+    "description": "Turning 90 Degrees Right",
+    "motion_id": "c9cef01d-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Unarmed Turn Right 90",
+    "frames_30fps": 46,
+    "sha256": "8f7d4e6eb9a7c83e393a08a0bb6a29d81ab87e13705dc94dc4492d53a5e31c69"
+  },
+  {
+    "existing": "Walk",
+    "file": "Standard_Walk.fbx",
+    "description": "Standard Walk",
+    "motion_id": "c9ccc2e9-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Standard Walk",
+    "frames_30fps": 36,
+    "sha256": "d9daf2b6e6faff6c455e222181b79e63455068f0127a10f90ee90d2bea9b04c6"
+  },
+  {
+    "existing": "Walk backward",
+    "file": "Standing_Walk_Back.fbx",
+    "description": "Walking Backwards",
+    "motion_id": "93b3f62c-9ecf-434c-ba7b-9f0753cd3a79",
+    "prompt": "Standing Walk Back",
+    "frames_30fps": 37,
+    "sha256": "29c035901348f9b94c0bcb9f454ad86d586d3cbad9a04e1d5f9cb38d02dd0438"
+  },
+  {
+    "existing": "Wave",
+    "file": "Waving.fbx",
+    "description": "Emotional Waving Forward",
+    "motion_id": "c9c6cc85-b96c-11e4-a802-0aaa78deedf9",
+    "prompt": "Waving",
+    "frames_30fps": 143,
+    "sha256": "0f205b7f96cbc7edf88ceb43ce79dffa7fc2f22a7468937d01fc9b456c51e7e4"
+  }
+]
