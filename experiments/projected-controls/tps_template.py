@@ -30,13 +30,17 @@ def build_tps(rig, actor, out):
     tps_path = out / "tps.npz"
     if not tps_path.is_file():
         raise FileNotFoundError(f"Run surface.py first to create {tps_path}")
+    world = rig.head.matrix_world.copy()
+    rig.head.parent = None
+    rig.head.matrix_world = world
     for obj in list(rig.scene.objects):
         if obj.type in {"MESH", "ARMATURE"} and obj != rig.head:
             bpy.data.objects.remove(obj, do_unlink=True)
+    rig.dg.update()
 
     guide = np.load(tps_path)
     mesh = rig.head.data
-    world = rig.head.matrix_world
+    world = rig.head.matrix_world.copy()
     base = guide["base"]
     neutral = xyz(rig.ctrl[0].data, world) * 0.001
     pixel = (neutral[:, [0, 2]] - [CENTER.x, CENTER.z]) * [1.0, -1.0] * RESOLUTION / WIDTH_M

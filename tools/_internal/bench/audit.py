@@ -26,6 +26,7 @@ from .protocol import (
     stem,
     targets,
 )
+from .readiness import evaluate_gates
 from .references import coefficients, images, load_image, oval
 from .response import response_table, responses, verify_landmarks, viewer_landmarks
 from .scores import ssim
@@ -267,6 +268,17 @@ def verify(dest):
                 check_video(path, count, len(info["animated"]))
     check_table(dest, "temporal", motion, numeric=True)
     check_table(dest, "neck", neck, numeric=True)
+    readiness = data.get("readiness") or []
+    if readiness or (dest / "results/readiness.csv").is_file():
+        check_table(dest, "readiness", readiness, numeric=True)
+        for row in readiness:
+            expected_gates = evaluate_gates(row)
+            for key, val in expected_gates.items():
+                if row[key] != val:
+                    raise ValueError(f"Readiness gate mismatch for {row['actor']}/{row['method']}: {key}")
+            strip = dest / row["strip"]
+            if sha(strip) != row["strip_sha256"]:
+                raise ValueError(f"Readiness strip hash mismatch: {strip}")
     print(
-        f"Verified {len(data['scores'])} selections, camera transforms, PSNR and playback for {len(tracks)} tracks."
+        f"Verified {len(data['scores'])} selections, camera transforms, PSNR, readiness ({len(readiness)} tracks) and playback for {len(tracks)} tracks."
     )

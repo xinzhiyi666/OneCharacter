@@ -1,6 +1,6 @@
 # Benchmark evidence
 
-Open [the offline report](index.html) locally to inspect each selection. [Protocol](README.md) | [Every selected image and camera](results/scores.csv) | [Subset scores](results/summary.csv) | [Motion](results/temporal.csv)
+Open [the offline report](index.html) locally to inspect each selection. [Protocol](README.md) | [Every selected image and camera](results/scores.csv) | [Subset scores](results/summary.csv) | [Motion](results/temporal.csv) | [3D readiness](results/readiness.csv)
 
 Joint PSNR = one bounded frame and camera search per pose, averaged in dB. It measures a best match, not a blind prediction. Video and response checks use fixed framing. Rodin scans use independent geometry and are shown only as still references.
 
@@ -33,6 +33,13 @@ Fixed camera on the [nine shared non-neutral poses](results/response-poses.csv) 
 **Manual v02 stress test.** At laugh weight 2/3 +/- 0.00001, muting only the [laugh relief corrective](results/heartwing/manual/laugh-release.csv) changes the jump from 2.30333 to 0.00061 mm. This ablation is not used for any scored image.
 
 Peak and jump use the left smile probe during laugh release. Worst frame uses motion-compensated RGB residual on the full controlled sequence.
+
+### 3D asset readiness
+
+Objective five-gate check for game-ready 3D character assets: 3D back-head closure, conformal UV unwrap, split-lip oral cavity, articulated teeth/eyes, and relightable PBR skin. See [projected controls](../experiments/projected-controls/README.md).
+| Method | Depth (mm) | Back % | UV P95 | Oral % | Stretch P99 | Teeth / Eye / Tongue (mm) | Dark | L-R RMS | Verdict | Proof |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Manual v02 | 246.9 | 94.9% | 1.39 | 45.2% | 10.18x | 16.3 / 6.4 / 28.7 | 75.6 | 12.6 | Baked-lit 3D (4/5) | [7-panel strip](Media/images/heartwing/manual/readiness.png) |
 
 <details><summary>Peak transitions: original edits and controlled rerenders</summary>
 

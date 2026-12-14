@@ -9,7 +9,8 @@ def tables_md(data):
         "",
         "Open [the offline report](index.html) locally to inspect each selection. "
         "[Protocol](README.md) | [Every selected image and camera](results/scores.csv) | "
-        "[Subset scores](results/summary.csv) | [Motion](results/temporal.csv)",
+        "[Subset scores](results/summary.csv) | [Motion](results/temporal.csv) | "
+        "[3D readiness](results/readiness.csv)",
         "",
         "Joint PSNR = one bounded frame and camera search per pose, averaged in dB. "
         "It measures a best match, not a blind prediction. Video and response checks use fixed framing. "
@@ -104,6 +105,29 @@ def tables_md(data):
                 "",
             ]
         )
+        readiness = [r for r in data.get("readiness", []) if r["actor"] == actor]
+        if readiness:
+            lines.extend(
+                [
+                    "### 3D asset readiness",
+                    "",
+                    "Objective five-gate check for game-ready 3D character assets: 3D back-head closure, conformal UV unwrap, "
+                    "split-lip oral cavity, articulated teeth/eyes, and relightable PBR skin. "
+                    "See [projected controls](../experiments/projected-controls/README.md)."
+                    "",
+                    "| Method | Depth (mm) | Back % | UV P95 | Oral % | Stretch P99 | Teeth / Eye / Tongue (mm) | Dark | L-R RMS | Verdict | Proof |",
+                    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+                ]
+            )
+            for r in readiness:
+                lines.append(
+                    f"| {TITLES[r['method']]} | {r['head_depth_mm']:.1f} | {r['back_frontface_pct']:.1f}% | "
+                    f"{r['uv_anisotropy_p95']:.2f} | {r['oral_cavity_pct']:.1f}% | {r['mouth_stretch_p99']:.2f}x | "
+                    f"{r['teeth_move_mm']:.1f} / {r['eye_move_mm']:.1f} / {r['tongue_move_mm']:.1f} | "
+                    f"{r['dark_luma']:.1f} | {r['relight_lr_rms']:.1f} | {r['verdict']} | "
+                    f"[7-panel strip]({r['strip']}) |"
+                )
+            lines.append("")
         historical = [r for r in data["archived"] if r["actor"] == actor]
         if historical:
             lines.extend(

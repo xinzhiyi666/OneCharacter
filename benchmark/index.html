@@ -78,6 +78,8 @@ figcaption .value{color:var(--accent);font-weight:630}
 #plot{display:block;width:100%;height:210px;margin-top:12px;cursor:crosshair}
 #legend span{font-size:13px;font-weight:600;border-bottom:3px solid;padding:2px 0}
 #samples{max-width:1050px}#samples figure:nth-child(3){border-left:1px solid var(--rule);padding-left:12px}
+#readiness-strips{display:grid;gap:14px;margin-top:14px}
+#readiness-strips figure img{aspect-ratio:auto;width:100%;height:auto;border-radius:4px;border:1px solid var(--rule)}
 #frames[data-count="2"]{max-width:800px} #frames[data-count="3"]{max-width:1100px}
 label{font-size:13px;color:var(--soft)} label select{margin-left:5px}
 [hidden]{display:none!important}
@@ -113,7 +115,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <header>
 <h1>OneCharacter <span>/ Facial benchmark</span></h1>
 <nav class="group tabs" id="actors" aria-label="Identity"></nav>
-<nav class="group links"><a href="README.md">Protocol</a><a href="results/scores.csv" download>Scores CSV</a><a href="results/temporal.csv" download>Motion CSV</a></nav>
+<nav class="group links"><a href="README.md">Protocol</a><a href="results/scores.csv" download>Scores CSV</a><a href="results/temporal.csv" download>Motion CSV</a><a href="results/readiness.csv" download>Readiness CSV</a></nav>
 </header>
 <main>
 <section>
@@ -171,6 +173,12 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <div class="row"><h3>Transition evidence</h3><label>Method <select id="sample"></select></label></div>
 <div class="grid" style="--n:4" id="samples"></div>
 <p class="note" id="history"></p>
+</section>
+<section id="readiness">
+<h2>3D asset readiness</h2>
+<div class="scroll" id="readiness-table"></div>
+<p class="note">Five objective hard gates for game-ready 3D assets: 3D head closure (depth ≥ 150 mm, back &amp; profile outward-facing ≥ 60%), conformal UV unwrap (P95 Jacobian anisotropy ≤ 3.5, smear ≤ 15%), split-lip oral cavity at 03 Laugh (interior ≥ 25%, lip stretch P99 ≤ 25×), articulated teeth &amp; eyes (teeth ≥ 2 mm, eye ≥ 3 mm), and relightable PBR skin (dark-room luma ≤ 25, left-vs-right single-light RMS ≥ 25 and asymmetry ≥ 20). <a href="results/readiness.csv">Readiness CSV</a> · <a href="../experiments/projected-controls/README.md">Projected controls failure evidence (TPS &amp; 2.5D)</a></p>
+<div id="readiness-strips"></div>
 </section>
 <section id="body">
 <h2>Neck attachment</h2>
@@ -381,6 +389,19 @@ function selectActor(a){
       '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),6);
   $('legend').innerHTML=identity().animated.map(m=>'<span style="border-color:'+palette[m]+'">'+names[m]+'</span>').join('');
   if(identity().animated.length){draw();evidence()}
+  const ready=(DATA.readiness||[]).filter(r=>r.actor===actor);
+  $('readiness').hidden=!ready.length;
+  table($('readiness-table'),['Method','Depth mm','Back %','UV P95 ↓','Oral %','Stretch P99 ↓','Teeth / Eye / Tongue mm','Dark ↓','L-R RMS ↑','Verdict'],
+    ready.map(r=>[names[r.method],fmt(r.head_depth_mm,1),fmt(r.back_frontface_pct,1)+'%',fmt(r.uv_anisotropy_p95),
+      fmt(r.oral_cavity_pct,1)+'%',fmt(r.mouth_stretch_p99)+'×',
+      fmt(r.teeth_move_mm,1)+' / '+fmt(r.eye_move_mm,1)+' / '+fmt(r.tongue_move_mm,1),
+      fmt(r.dark_luma,1),fmt(r.relight_lr_rms,1),
+      r.gates_passed===5?r.verdict:'<span class="warn">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span>']),9);
+  $('readiness-strips').innerHTML=ready.map(r=>
+    '<figure><a href="'+r.strip+'" target="_blank" rel="noopener"><img src="'+r.strip+'" alt="'+names[r.method]+' 3D readiness strip"></a>'+
+    '<figcaption><div class="row"><strong>'+names[r.method]+'</strong><span class="'+(r.gates_passed===5?'value':'warn')+'">'+r.verdict+'</span></div>'+
+    '<small>0° Front · +90° Profile · 180° Back · 03 Laugh Mouth · Dark (No Lights) · Left Light · Right Light</small></figcaption></figure>'
+  ).join('');
   const body=DATA.neck.filter(r=>r.actor===actor&&r.action==='All');
   $('body').hidden=!body.length;
   table($('neck'),['Assembly','Frames','Rest pair mm','Skin slip mm','Rigid slip mm','Stretch mm','Worst mm','Frame'],

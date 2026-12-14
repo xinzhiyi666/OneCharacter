@@ -17,6 +17,7 @@ from _internal.bench.models import cached_model
 from _internal.bench.motion import describe, jerk
 from _internal.bench.protocol import FPS, MODELS, RADIUS, SIZE, VIEWS, candidates, controls, sha, targets
 from _internal.bench.publish import remove_obsolete_selections
+from _internal.bench.readiness import evaluate_gates, relight_metrics, triangle_stretch, uv_anisotropy
 from _internal.bench.references import coefficients, oval
 from _internal.bench.response import movement_error
 from _internal.bench.scores import LANDMARKS, landmark_errors, ssim
@@ -189,6 +190,88 @@ class ProtocolTests(unittest.TestCase):
         self.assertAlmostEqual(describe(smooth, 192)["ratio"], 0.125, delta=0.005)
         self.assertEqual(describe(step, 192)["ratio"], 1)
         self.assertGreater(jerk(step), jerk(smooth) * 1000)
+
+    def test_uv_anisotropy_flags_grazing_planar_projection(self):
+        # Unit right triangle in XY plane -> conformal UV has anisotropy 1.0.
+        verts = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        uv = np.array([[0.1, 0.1], [0.6, 0.1], [0.1, 0.6]])
+        tris = np.array([[0, 1, 2]])
+        clean = uv_anisotropy(verts, uv, tris)
+        self.assertAlmostEqual(clean["p95"], 1.0, places=5)
+        self.assertEqual(clean["smear_pct"], 0.0)
+        # Grazing 84-degree wall projected onto frontal X-Z plane -> ratio ~ 1 / cos(84 deg) ~ 9.6x.
+        grazing = np.array([[0.0, 0.0, 0.0], [0.1, 0.995, 0.0], [0.0, 0.0, 1.0]])
+        frontal_uv = np.array([[0.2, 0.2], [0.3, 0.2], [0.2, 1.2]])  # also OOB (> 1.0)
+        sheared = uv_anisotropy(grazing, frontal_uv, tris)
+        self.assertGreater(sheared["p95"], 9.0)
+        self.assertEqual(sheared["smear_pct"], 100.0)
+        self.assertEqual(sheared["oob_pct"], 100.0)
+
+    def test_triangle_stretch_and_relight_metrics(self):
+        rest = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.0, 0.001]])
+        torn = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.0, 0.10]])
+        st = triangle_stretch(rest, torn, np.array([[0, 1, 2]]))
+        self.assertAlmostEqual(st["p99"], 100.0, places=4)
+
+        mask = np.ones((32, 32), dtype=bool)
+        unlit = np.full((32, 32, 3), 130, dtype=np.uint8)
+        m_unlit = relight_metrics(unlit, unlit, unlit, mask)
+        self.assertAlmostEqual(m_unlit["dark_luma"], 130.0, places=3)
+        self.assertAlmostEqual(m_unlit["relight_lr_rms"], 0.0, places=5)
+        self.assertAlmostEqual(m_unlit["relight_lr_asym"], 0.0, places=5)
+
+        dark = np.zeros((32, 32, 3), dtype=np.uint8)
+        left = np.zeros((32, 32, 3), dtype=np.uint8)
+        right = np.zeros((32, 32, 3), dtype=np.uint8)
+        left[:, :16] = 200
+        left[:, 16:] = 30
+        right[:, :16] = 30
+        right[:, 16:] = 200
+        m_pbr = relight_metrics(dark, left, right, mask)
+        self.assertEqual(m_pbr["dark_luma"], 0.0)
+        self.assertAlmostEqual(m_pbr["relight_lr_rms"], 170.0, places=4)
+        self.assertAlmostEqual(m_pbr["relight_lr_asym"], 170.0, places=4)
+
+    def test_readiness_gates_separate_pbr_baked_tps_and_puppet(self):
+        pbr_full = dict(
+            head_depth_mm=235.0,
+            back_frontface_pct=93.0,
+            profile_frontface_pct=95.0,
+            uv_anisotropy_p95=3.1,
+            uv_smear_pct=2.7,
+            oral_cavity_pct=84.0,
+            mouth_stretch_p99=9.5,
+            teeth_move_mm=22.0,
+            eye_move_mm=6.2,
+            dark_luma=7.6,
+            relight_lr_rms=143.0,
+            relight_lr_asym=127.0,
+            has_3d_hair=1,
+        )
+        self.assertEqual(evaluate_gates(pbr_full)["verdict"], "Pass (5/5)")
+        self.assertEqual(evaluate_gates({**pbr_full, "has_3d_hair": 0})["verdict"], "Pass · head only (5/5)")
+        baked = {**pbr_full, "dark_luma": 75.0, "relight_lr_rms": 12.0, "relight_lr_asym": 7.0}
+        self.assertEqual(evaluate_gates(baked)["verdict"], "Baked-lit 3D (4/5)")
+        tps = {**baked, "uv_anisotropy_p95": 10.5, "uv_smear_pct": 18.0, "has_3d_hair": 0}
+        self.assertEqual(evaluate_gates(tps)["verdict"], "Fail (3/5)")
+        puppet = dict(
+            head_depth_mm=90.0,
+            back_frontface_pct=0.0,
+            profile_frontface_pct=50.0,
+            uv_anisotropy_p95=5.0,
+            uv_smear_pct=9.0,
+            oral_cavity_pct=0.0,
+            mouth_stretch_p99=150.0,
+            teeth_move_mm=0.0,
+            eye_move_mm=1.8,
+            dark_luma=130.0,
+            relight_lr_rms=0.0,
+            relight_lr_asym=0.0,
+            has_3d_hair=0,
+        )
+        res = evaluate_gates(puppet)
+        self.assertEqual(res["gates_passed"], 0)
+        self.assertEqual(res["verdict"], "Fail (0/5)")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ from .protocol import (
     stem,
     targets,
 )
+from .readiness import parse_readiness_rows
 from .references import load_image, write_image
 from .response import landmark_cache, read_landmarks, response_table, responses, viewer_landmarks
 from .summary import avg, body_table, image_table, pct, temporal
@@ -231,6 +232,8 @@ def publish(run, dest, ffmpeg):
     samples = list(responses(dest, scores, points))
     if samples:
         save_csv(dest / "results/response-poses.csv", samples)
+    readiness_csv = dest / "results/readiness.csv"
+    readiness = parse_readiness_rows(rows(readiness_csv)) if readiness_csv.is_file() else []
     tables = dict(
         scores=scores,
         summary=list(image_table(scores)),
@@ -238,6 +241,7 @@ def publish(run, dest, ffmpeg):
         neck=neck,
         archived=clips,
         response=list(response_table(samples)),
+        readiness=readiness,
     )
     for label, records in tables.items():
         if records:
