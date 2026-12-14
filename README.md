@@ -6,9 +6,17 @@ Working title and research hypothesis, not a validated quality claim. The delive
 
 **License:** the [Python tools](tools/LICENSE) are MIT-licensed. Heartwing and the other [character assets](LICENSE.md) are for personal, noncommercial study only. Do not use them in another game, even a free one, or redistribute them without the owner's express permission. Third-party terms still apply.
 
+## Benchmark
+
+[Offline report](benchmark/index.html) | [GitHub tables and scored images](benchmark/RESULTS.md) | [Protocol and reproduction](benchmark/README.md)
+
+The archived comparison covers Heartwing's Manual v02 rig and the available static Rodin scans.
+
+The [weight manifest](tools/benchmark-models.json) is tracked; third-party inference weights are not. Browsing and `python tools/benchmark.py verify` work without them after Git LFS checkout. To rerun offline, first install the [evaluation requirements](tools/benchmark-requirements.txt) and prefetch the weights once with `python tools/benchmark.py models`.
+
 ## Inputs and preparation
 
-- [Approved artwork](inputs/raw/), [preparation record](inputs/intermediate/README.md) and [controls](inputs/controls/README.md).
+- [Approved artwork](inputs/heartwing/raw/), [preparation record](inputs/README.md) and [controls](inputs/controls/README.md).
 - [Inventory](inventory.csv): original assets, motion manifest and control curves.
 
 ## Get the assets
@@ -30,8 +38,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/restore_motions.py --
 
 ## Historical baselines
 
-- [Face](baselines/face/): `heartwing-animation-v02.blend` and `expression-review.mp4` are a manually refined visual reference. The 289-frame edit reused renders from multiple revisions. It is not synchronized with the 288-frame template video. The replay CSV samples the controller, not mesh correctives, material drivers or image edits.
-- [Body](baselines/body/): `heartwing-27-accurig.blend` keeps the historical rig and original non-Mixamo alternatives. `heartwing-27-accurig-mixamo.mp4` shows the separate Mixamo review. Restore its timeline locally with `--target baseline`. The new input is a fresh bind, so this compares motion timing, not identical skeletons.
+- [Face](baselines/face/): `heartwing-animation-v02.blend` is a manually refined visual reference. `expression-review.mp4` is a 288-frame 24 fps render driven by the shared `inputs/controls/face/expressions-24fps.csv` curve.
+- [Body](baselines/body/): `heartwing-27-accurig.blend` keeps Manual v02's facial rig, trimmed torso mesh and non-Mixamo authored alternatives while remapping its skeleton and weights onto Heartwing's current AccuRIG bind (`inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend`, 61-bone torso transfer + same 4-bone neck chain). `heartwing-27-accurig-mixamo.mp4` shows the separate Mixamo review. Restore its timeline locally with `--target baseline`.
 
 ## Decision criteria
 

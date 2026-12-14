@@ -11,48 +11,79 @@ from mathutils import Matrix, Quaternion, Vector
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GLB = ROOT / "inputs/intermediate/rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb"
+ACTORS = {
+    "heartwing": dict(
+        glb=ROOT / "inputs/heartwing/intermediate/rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb",
+        mesh_name="HeartwingV01",
+        tex_name="//Heartwing-v01-Shaded.png",
+        fbx_name="Heartwing-v01.fbx",
+        blend_name="heartwing-accurig-body.blend",
+        rig_name="Heartwing | AccuRIG",
+        rig_data="AccuRIG v01",
+        body_name="Body - Rodin v01 Shaded",
+        body_data="Heartwing v01 | Full body",
+        mat_name="Heartwing v01 | Shaded",
+        verts=249999,
+        polys=499998,
+        height=1.899392,
+    ),
+    "skye": dict(
+        glb=ROOT / "inputs/skye/intermediate/rodin/3d-modeling/body/skye-body-shaded-detail-10.glb",
+        mesh_name="SkyeV01",
+        tex_name="//Skye-v01-Shaded.png",
+        fbx_name="Skye-v01.fbx",
+        blend_name="skye-accurig-body.blend",
+        rig_name="Skye | AccuRIG",
+        rig_data="AccuRIG v01",
+        body_name="Body - Skye Shaded",
+        body_data="Skye v01 | Full body",
+        mat_name="Skye v01 | Shaded",
+        verts=249964,
+        polys=500000,
+        height=1.905314,
+    ),
+}
 
 
-def original():
-    bpy.ops.import_scene.gltf(filepath=str(GLB), merge_vertices=True)
+def original(spec):
+    bpy.ops.import_scene.gltf(filepath=str(spec["glb"]), merge_vertices=True)
     obj, = bpy.context.selected_objects
     return obj
 
 
-def export_for_accurig(path):
-    body = original()
-    body.name = "HeartwingV01"
+def export_for_accurig(spec, path):
+    body = original(spec)
+    body.name = spec["mesh_name"]
     mesh = bmesh.new()
     mesh.from_mesh(body.data)
     bmesh.ops.remove_doubles(mesh, verts=mesh.verts[:], dist=1e-7)
     mesh.to_mesh(body.data)
     mesh.free()
     body.data.update()
-    if (len(body.data.vertices), len(body.data.polygons)) != (249999, 499998):
-        raise ValueError("Unexpected v01 geometry after welding UV splits")
+    if (len(body.data.vertices), len(body.data.polygons)) != (spec["verts"], spec["polys"]):
+        raise ValueError("Unexpected body geometry after welding UV splits")
     texture = next(n for n in body.active_material.node_tree.nodes if n.type == "TEX_IMAGE")
-    texture.image.filepath_raw = "//Heartwing-v01-Shaded.png"
+    texture.image.filepath_raw = spec["tex_name"]
     bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, object_types={"MESH"},
                              add_leaf_bones=False, bake_anim=False, path_mode="COPY",
                              embed_textures=True, axis_forward="-Z", axis_up="Y")
 
 
-def prepare_skin(fbx, path):
+def prepare_skin(spec, fbx, path):
     bpy.ops.import_scene.fbx(filepath=str(fbx), use_anim=False)
     rig, = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
     body, = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if (body.find_armature() != rig or len(rig.data.bones) != 101
-            or len(body.data.vertices) != 249999 or len(body.data.polygons) != 499998):
-        raise ValueError("Expected the full original v01 and its 101-bone AccuRIG bind")
-    rig.name = "Heartwing | AccuRIG"
-    rig.data.name = "AccuRIG v01"
+            or len(body.data.vertices) != spec["verts"] or len(body.data.polygons) != spec["polys"]):
+        raise ValueError("Expected the full original body and its 101-bone AccuRIG bind")
+    rig.name = spec["rig_name"]
+    rig.data.name = spec["rig_data"]
     rig.data.display_type = "STICK"
     for bone in rig.pose.bones:
         bone.rotation_mode = "QUATERNION"
         bone.matrix_basis = Matrix.Identity(4)
-    body.name = "Body - Rodin v01 Shaded"
-    body.data.name = "Heartwing v01 | Full body"
+    body.name = spec["body_name"]
+    body.data.name = spec["body_data"]
     if body.data.shape_keys:
         keys = body.data.shape_keys.key_blocks
         coords = np.empty((2, 3 * len(body.data.vertices)), np.float32)
@@ -69,14 +100,14 @@ def prepare_skin(fbx, path):
     body.matrix_basis = Matrix.Identity(4)
     body.data.uv_layers[0].name = "UVMap"
     bpy.context.view_layer.update()
-    if abs(body.dimensions.z - 1.899392) > .0001 or not all(
+    if abs(body.dimensions.z - spec["height"]) > .001 or not all(
             abs(sum(g.weight for g in v.groups) - 1) < .0001 for v in body.data.vertices):
         raise ValueError("Check AccuRIG export scale and skin coverage")
 
     # The FBX assigned the baked color to Glow. Reuse the packed GLB material.
-    donor = original()
+    donor = original(spec)
     material = donor.active_material
-    material.name = "Heartwing v01 | Shaded"
+    material.name = spec["mat_name"]
     nodes = material.node_tree.nodes
     texture = next(n for n in nodes if n.type == "TEX_IMAGE")
     if not texture.image.packed_file:
@@ -87,8 +118,8 @@ def prepare_skin(fbx, path):
     bpy.data.objects.remove(donor, do_unlink=True)
     rig["Native binding"] = "AccuRIG 2.1.1 / Blender / Character only / 5 fingers per hand"
     rig["Rig source SHA256"] = sha256(fbx.read_bytes()).hexdigest()
-    body["Rodin source"] = GLB.name
-    body["GLB SHA256"] = sha256(GLB.read_bytes()).hexdigest()
+    body["Rodin source"] = spec["glb"].name
+    body["GLB SHA256"] = sha256(spec["glb"].read_bytes()).hexdigest()
     bpy.context.scene.render.fps = 24
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = rig
@@ -109,21 +140,23 @@ def prepare_skin(fbx, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=tuple(ACTORS), default="heartwing")
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--to-accurig", action="store_true", help="Convert the original GLB to FBX")
     modes.add_argument("--from-accurig", type=Path, metavar="BOUND.fbx",
                        help="Convert a native Blender / Character Only export to a clean Blend")
     parser.add_argument("--directory", type=Path, default=ROOT / "scratch")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    out = args.directory.resolve() / ("Heartwing-v01.fbx" if args.to_accurig else "heartwing-accurig-body.blend")
+    spec = ACTORS[args.actor]
+    out = args.directory.resolve() / (spec["fbx_name"] if args.to_accurig else spec["blend_name"])
     if out.exists():
         parser.error(f"Refusing to replace {out}; choose a fresh --directory")
     out.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if args.to_accurig:
-        export_for_accurig(out)
+        export_for_accurig(spec, out)
     else:
-        prepare_skin(args.from_accurig.resolve(), out)
+        prepare_skin(spec, args.from_accurig.resolve(), out)
     print(f"Prepared {out}")
 
 

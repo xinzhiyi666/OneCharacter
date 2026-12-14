@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneCharacter | Facial benchmark</title>
+<style>
+:root{color-scheme:light;--ink:#202523;--soft:#59635f;--paper:#fcfcfa;--rule:#d9dfda;--accent:#006c57;--selected:#e5f2ed;--mark:#ad4b2b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(1490px,94%);margin:auto}
+header,.row,.group{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:15px 0;border-bottom:1px solid var(--rule)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:18px;font-weight:650} h1 span{font-weight:430;color:var(--soft)}
+h2{font-size:19px;font-weight:640} h3{font-size:15px;margin-top:16px}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px} .links{font-size:13px;gap:18px}
+button,select{color:var(--ink);font:inherit;cursor:pointer;background:white;border:1px solid var(--rule);padding:6px 10px;border-radius:5px;min-height:34px}
+button{background:none;border-color:transparent;font-weight:540}
+button:hover,select:hover{background:#f0f3ef}
+button[aria-pressed="true"]{background:var(--ink);color:white}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.group{justify-content:flex-start}.tabs{gap:3px}
+section{padding:21px 0;border-bottom:1px solid var(--rule)}
+.scroll{overflow:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:13px}
+th,td{padding:7px 12px;border-bottom:1px solid #e7ebe7}
+th{font-weight:560}
+thead{color:var(--soft);background:#f1f3f0;font-size:12px}
+tbody tr:hover{background:#f3f8f5}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--paper)}
+thead th:first-child{background:#f1f3f0}
+td.main{background:var(--selected);color:var(--accent);font-weight:650}
+td.warn,.warn{color:var(--mark)}
+.note,figcaption small{font-size:12px;line-height:1.55;color:var(--soft)} .note{margin-top:9px}
+#strip{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;margin:15px 0 12px;overflow:auto}
+#strip button{display:flex;align-items:center;gap:7px;padding:4px 7px;white-space:nowrap;font-size:12px;line-height:1.2;text-align:left}
+#strip img{width:32px;height:35px;object-fit:cover;border-radius:3px}
+#strip span{display:block;font-size:11px;opacity:.78}
+.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px;margin-top:13px}
+figure img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#eef0eb}
+figure>a{display:block;position:relative}
+figure{min-width:0;container-type:inline-size}
+#frames figure>a{overflow:hidden;aspect-ratio:1}
+#frames a:hover{outline:2px solid var(--accent);outline-offset:2px}
+#frames .wipe{position:absolute;inset:0;display:block;clip-path:inset(0 calc(100% - var(--cut,0%)) 0 0);pointer-events:none}
+#frames .landmarks{position:absolute;inset:0;width:100%;aspect-ratio:1;pointer-events:none;display:none}
+#frames.show-landmarks .landmarks{display:block}
+.landmarks circle{fill:#29f8c3;stroke:#132b26;stroke-width:1.3}
+.toggle{display:flex;align-items:center;gap:6px;cursor:pointer}
+.toggle input{accent-color:var(--accent);margin:0;width:15px;height:15px}
+#frames[data-area="eyes"] :is(img,.landmarks){position:absolute;width:160%;left:-30%;top:-17%}
+#frames[data-area="mouth"] :is(img,.landmarks){position:absolute;width:220%;left:-60%;top:-103%}
+#frames figure>a:has(.wipe)::after{content:"";position:absolute;inset:0 auto 0 var(--cut,0%);border-left:1px solid white;display:var(--divider,none)}
+.wipe-control{display:flex;gap:7px;align-items:center;font-size:13px}
+.wipe-control input{width:128px;accent-color:var(--accent);cursor:ew-resize}
+.wipe-control output{width:34px;text-align:right}
+summary{cursor:pointer;color:var(--accent);font-weight:550}
+details{margin-top:12px}
+figure a:hover img{outline:2px solid var(--accent);outline-offset:2px}
+figcaption{margin-top:7px}
+figcaption strong{font-weight:630} figcaption small{display:block}
+figcaption .value{color:var(--accent);font-weight:630}
+#frames figcaption .row{gap:4px}
+#frames figcaption .reading{display:flex;gap:2px 6px;justify-content:space-between;flex-wrap:wrap}
+#frames figcaption .reading span{white-space:nowrap}
+@container(max-width:215px){
+  #frames figcaption .row{display:block}
+  #frames figcaption .value{display:block}
+  #frames figcaption small{font-size:11px;margin-top:3px}
+}
+#motion video{display:block;max-height:500px;width:100%;object-fit:contain;background:#201f1e;margin:14px auto}
+.scrub{display:flex;align-items:center;gap:12px}
+.scrub input{flex:1;min-width:0;accent-color:var(--accent)}
+.scrub output{text-align:right;min-width:98px;color:var(--ink)}
+.jump{border:none;border-radius:0;min-height:0;color:var(--accent);padding:0;text-decoration:underline;text-underline-offset:3px;font-weight:inherit}
+#plot{display:block;width:100%;height:210px;margin-top:12px;cursor:crosshair}
+#legend span{font-size:13px;font-weight:600;border-bottom:3px solid;padding:2px 0}
+#samples{max-width:1050px}#samples figure:nth-child(3){border-left:1px solid var(--rule);padding-left:12px}
+#frames[data-count="2"]{max-width:800px} #frames[data-count="3"]{max-width:1100px}
+label{font-size:13px;color:var(--soft)} label select{margin-left:5px}
+[hidden]{display:none!important}
+footer{padding:24px 0 40px;color:var(--soft);font-size:12px}
+@media(max-width:1350px){#strip button{display:block;text-align:center;padding:4px}#strip img{width:42px;height:42px}#strip span{display:none}}
+@media(min-width:961px) and (max-width:1250px){.grid{grid-template-columns:repeat(min(4,var(--n)),minmax(0,1fr))}}
+@media(max-width:960px){.grid{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))} #strip{overflow:auto;grid-template-columns:repeat(11,76px)}#samples{grid-template-columns:repeat(2,minmax(0,1fr))}#samples figure:nth-child(3){padding-left:0;border:0}}
+@media(max-width:760px){
+#summary table,#summary tbody,#summary thead{display:block;width:100%}
+#summary tr{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;align-items:stretch}
+#summary :is(th,td){white-space:normal;padding:6px;position:static;line-height:1.35}
+#summary td:first-child{border:0;padding-bottom:0}
+#summary td.main{display:grid;align-content:center;grid-area:1/2/3/3;min-width:105px}
+#summary td:nth-child(4){display:grid;align-content:center;grid-area:1/3/3/4}
+#summary :is(th,td):nth-child(3),#summary th:nth-child(5){display:none}
+#summary td:last-child{grid-area:2/1/3/2;text-align:left;font-size:11px;padding-top:2px;overflow-wrap:anywhere}
+#summary th:nth-child(2){min-width:105px}
+}
+@media(max-width:400px){
+#summary tr{grid-template-columns:minmax(0,1fr) 85px 64px}
+#summary td.main,#summary th:nth-child(2){min-width:0}
+#summary :is(th,td){font-size:12px}
+}
+@media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+body{font-size:13px}h1{font-size:17px}h2{font-size:17px}
+header{gap:9px}header .links{flex-basis:100%}th,td{padding:7px}
+section{padding:16px 0}.group{gap:5px}.links{gap:14px}.tabs button{padding:5px 8px}
+#strip{grid-template-columns:repeat(11,66px)}#strip button{font-size:11px}
+select{max-width:220px}figcaption small{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+<h1>OneCharacter <span>/ Facial benchmark</span></h1>
+<nav class="group tabs" id="actors" aria-label="Identity"></nav>
+<nav class="group links"><a href="README.md">Protocol</a><a href="results/scores.csv" download>Scores CSV</a><a href="results/temporal.csv" download>Motion CSV</a></nav>
+</header>
+<main>
+<section>
+<div class="row">
+<h2 id="identity"></h2>
+<div class="group">
+<label>Poses <select id="split">
+<option value="all11">All 11</option><option value="shared10">Excluding tongue (10)</option>
+<option value="nonneutral10">Excluding neutral (10)</option>
+<option value="source5">Rodin source poses (5)</option>
+<option value="other6">Other poses (6)</option>
+</select></label>
+</div>
+</div>
+<div class="scroll" id="summary"></div>
+<p class="note">Joint PSNR: one bounded frame and camera search per pose, averaged in dB. The target guides the search. Motion checks use a fixed view.</p>
+<details id="scans"><summary id="scan-score"></summary><div class="scroll" id="scan-files"></div></details>
+<details id="response">
+<summary>Driven vs frozen neutral · 9 shared expressions</summary>
+<div class="scroll" id="driven"></div>
+<p class="note">Same rig and fixed camera, poses 02–09 and 11. Gain is the change in PSNR versus leaving that rig at neutral. Δ NME compares the landmark movement from neutral with the illustration's movement. <a href="results/response-poses.csv">Per-pose measurements</a> · <a href="results/landmarks.json">Detected landmarks</a></p>
+</details>
+</section>
+<section>
+<div class="row">
+<h2 id="cue"></h2>
+<div class="group">
+<label class="wipe-control">Reference <input id="reveal" type="range" min="0" max="100" value="0"><output for="reveal" id="percent">0%</output></label>
+<label class="toggle"><input id="landmarks" type="checkbox">Landmarks</label>
+<label>Detail <select id="detail"><option value="full">Full face</option><option value="eyes">Eyes</option><option value="mouth">Mouth</option></select></label>
+<label>Compare <select id="focus"></select></label>
+</div>
+</div>
+<nav id="strip" aria-label="Expression"></nav>
+<div class="grid" id="frames"></div>
+<p class="note" id="trace"></p>
+<details id="parameters">
+<summary>Camera settings and native renders</summary>
+<div class="scroll" id="cameras"></div>
+</details>
+</section>
+<section id="motion">
+<div class="row">
+<h2>Motion continuity</h2>
+<div class="group tabs" id="playback" aria-label="Clip"></div>
+</div>
+<video controls muted playsinline preload="metadata" aria-label="Synchronized expression playback"></video>
+<label class="scrub">Frame <input id="scrub" type="range" min="0" max="287" step="1" value="0"><output id="frame" for="scrub">F000 / 287</output></label>
+<div class="scroll" id="transitions"></div>
+<p class="note">Left smile probe during a one-second laugh release. Near 0.125 means peak step falls about eightfold with 8x sampling. Jump is the displacement across an input difference of 0.00002. Warp residual is measured in RGB levels on moving pairs only.</p>
+<div class="row"><h3>Left smile probe · 192 Hz</h3><div id="legend" class="group"></div>
+<select id="metric" aria-label="Probe measurement"><option value="step">Step size (mm)</option><option value="distance">Distance to neutral (mm)</option></select></div>
+<canvas id="plot" aria-label="Distance to neutral over a one-second laugh release, 192 Hz"></canvas>
+<div id="reading" class="note"></div>
+<div class="row"><h3>Transition evidence</h3><label>Method <select id="sample"></select></label></div>
+<div class="grid" style="--n:4" id="samples"></div>
+<p class="note" id="history"></p>
+</section>
+<section id="body">
+<h2>Neck attachment</h2>
+<div class="scroll" id="neck"></div>
+<p class="note">P95 across frames of the 72-sector spatial P95. Rest-pair slip is not a hole or penetration measurement. Compare each rig with its own rigid attachment. <a href="results/neck.csv">Per-motion measurements</a></p>
+</section>
+<footer>OneCharacter / v1 pilot. Development references, not a blinded test. Character assets are for noncommercial study under the <a href="../LICENSE.md">asset license</a>.</footer>
+</main>
+<script src="data.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+const {actors, names, cues} = DATA;
+let actor = Object.keys(actors)[0], pose = 2, clip = 'expressions';
+const identity = () => actors[actor];
+const title = s => s[0].toUpperCase() + s.slice(1);
+const id = i => String(i+1).padStart(2,'0');
+const fmt = (v,n=2) => v==null || v==='' ? 'n/a' : Number(v).toFixed(n);
+const pct = v => v==null || v==='' ? 'n/a' : fmt(v*100)+'%';
+const mask = i => 'Media/images/'+actor+'/ref/'+id(i);
+function tabs(node, options, current, select) {
+  node.replaceChildren();
+  for(const [key,text] of Object.entries(options)) {
+    const btn=document.createElement('button');
+    btn.setAttribute('aria-pressed',key===current);
+    btn.innerHTML=text;
+    btn.onclick=()=>{for(const b of node.children)b.setAttribute('aria-pressed',b===btn);select(key)};
+    node.append(btn);
+  }
+}
+function table(node,headers,rows,main=-1) {
+  node.innerHTML='<table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(line=>'<tr><th scope="row">'+line[0]+'</th>'+
+      line.slice(1).map((value,i)=>'<td class="'+(main===i+1?'main':'')+'">'+value+'</td>').join('')+
+      '</tr>').join('')+'</tbody></table>';
+}
+function source(path){
+  return '<a href="../'+path+'" title="'+path+'">'+path.split('/').pop()+'</a>';
+}
+function summary() {
+  const lines=[];
+  for(const m of identity().animated){
+    const r=DATA.summary.find(r=>r.actor===actor&&r.method===m&&r.split===$('split').value);
+    if(r)lines.push([names[m],fmt(r.psnr),r.count,r.supported+'/'+r.count,source(identity().sources[m][0])]);
+  }
+  table($('summary'),['Method','Joint PSNR (dB) ↑','Poses','Pose support','Source file'],lines,1);
+  const scan=DATA.summary.find(r=>r.actor===actor&&r.method==='rodin'&&r.split==='source5');
+  $('scans').hidden=!scan;
+  if(scan){
+    $('scan-score').textContent='Static Rodin scans · '+fmt(scan.psnr)+' dB on 5 independent meshes';
+    $('scan-files').innerHTML=identity().sources.rodin.map(source).join('<br>');
+  }
+}
+function marks(src){
+  const points=DATA.landmarks[src];
+  if(!points)return '';
+  return '<svg class="landmarks" viewBox="0 0 384 384" aria-hidden="true">'+
+    points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2.85"/>').join('')+'</svg>';
+}
+function image(src,name,value='',detail='',reference=''){
+  const overlay=reference?'<span class="wipe"><img src="'+reference+'" alt="">'+marks(reference)+'</span>':'';
+  return '<figure><a href="'+src+'" target="_blank" rel="noopener"><img src="'+src+'" alt="'+name+'">'+marks(src)+overlay+'</a>'+
+    '<figcaption><div class="row"><strong>'+name+'</strong><span class="value">'+value+
+    '</span></div><small>'+detail+'</small></figcaption></figure>';
+}
+function frames(){
+  const cue=cues[pose], method=$('focus').value, group=identity();
+  $('cue').textContent=cue;
+  const pictures=[image(mask(pose)+'.png','2D reference','',
+    '<a target="_blank" rel="noopener" href="'+mask(pose)+'-mask.png">Face mask</a>')];
+  const settings=[];
+  for(const m of method==='all'?group.methods:[method]){
+    const r=DATA.scores.find(v=>v.actor===actor&&v.method===m&&v.cue===cue);
+    if(!r)continue;
+    const label=names[m];
+    const pair=(a,b)=>'<span class="reading"><span>'+a+'</span><span>'+b+'</span></span>';
+    const note=pair(r.frame==null?'Static scan':'F'+r.frame,'Y '+r.yaw+'° / P '+r.pitch+'°')+
+      pair('SSIM '+fmt(r.ssim,3),'LPIPS '+fmt(r.lpips,3))+
+      pair('Lid '+pct(r.lids_error),'Lip '+pct(r.lips_error))+
+      pair('NME '+pct(r.nme),r.supported?'':'<span class="warn">No tongue</span>');
+    pictures.push(image(r.image,label,fmt(r.psnr)+' dB',note,mask(pose)+'.png'));
+    settings.push([label,r.frame??'n/a',r.yaw,r.pitch,fmt(r.dx),fmt(r.dy),fmt(100*r.zoom)+'%',fmt(r.roll),
+        '<a target="_blank" rel="noopener" href="'+r.render+'">Native PNG</a>',
+        '<a href="results/'+actor+'/'+m+'/candidates.csv">Candidates</a>',
+        '<a href="results/'+actor+'/'+m+'/calibration.json">Calibration</a>']);
+  }
+  $('frames').style.setProperty('--n',pictures.length);
+  $('frames').dataset.count=pictures.length;
+  $('frames').innerHTML=pictures.join('');
+  table($('cameras'),['Method','Frame','Yaw °','Pitch °','X px','Y px','Zoom Δ','Roll °','Render','Search','Base'],settings);
+  $('trace').innerHTML='BS anchor F'+group.anchors[pose]+' · zero-based at 24 fps · yaw / pitch relative to frontal · '+
+    '<a href="results/'+actor+'/ref/plan.json">Window and 478 points</a> · <a href="results/'+actor+'/ref/priors.csv">Control priors</a>';
+}
+const video=$('motion').querySelector('video');
+const scrub=$('scrub');
+function frameLabel(){
+  const index=Number(scrub.value);
+  $('frame').textContent=clip==='expressions'?'F'+String(index).padStart(3,'0')+' / 287':'Step '+index+' / 24';
+}
+function playback(k){
+  clip=k;
+  const path='Media/videos/'+actor+'-'+k+'.mp4';
+  if(video.getAttribute('src')!==path){
+    video.src=path;
+    scrub.max=k==='expressions'?287:24;
+    scrub.value=0;
+    frameLabel();
+  }
+}
+function seekFrame(){
+  video.pause();
+  video.currentTime=(Number(scrub.value)+0.5)*(clip==='expressions'?1:4)/24;
+  frameLabel();
+}
+scrub.oninput=seekFrame;
+video.ontimeupdate=()=>{
+  scrub.value=Math.floor(video.currentTime*(clip==='expressions'?24:6)+1e-6);
+  frameLabel();
+};
+$('transitions').onclick=e=>{
+  const button=e.target.closest('[data-peak]');
+  if(!button)return;
+  $('playback').firstElementChild.click();
+  scrub.value=button.dataset.peak;
+  seekFrame();
+  video.scrollIntoView({block:'center'});
+};
+const palette={manual:'#bd4728'};
+function draw(x=null){
+  const series=Object.entries(identity().traces).map(([m,t])=>[m,t[$('metric').value]]);
+  if(!series.length)return;
+  const canvas=$('plot'), ctx=canvas.getContext('2d');
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+  const peak=Math.max(...series.flatMap(pair=>pair[1]));
+  const spacing=peak>4?4:peak > .6 ? .2 : .04;
+  const top=Math.max(spacing, Math.ceil(peak/spacing)*spacing);
+  const px=t=>42+(w-76)*t, py=d=>12+(h-40)*(1-d/top);
+  ctx.font='12px system-ui';ctx.fillStyle='#59635f';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=py(i*top/4);
+    ctx.strokeStyle='#d9dfda';ctx.beginPath();ctx.moveTo(px(0),y);ctx.lineTo(px(1),y);ctx.stroke();
+    ctx.textAlign='right';ctx.fillText(+fmt(i*top/4),32,y+4);
+    ctx.textAlign='center';ctx.fillText(i*250+' ms',px(i/4),h-6);
+  }
+  const extreme=series.find(pair=>pair[0]==='manual')||series[0];
+  const initial=extreme[1].indexOf(Math.max(...extreme[1]));
+  const sample=x===null?initial:Math.round(192*Math.min(1,Math.max(0,(x-42)/(w-76))));
+  const axis=px(sample/192);
+  ctx.strokeStyle='#747c77';ctx.beginPath();ctx.moveTo(axis,12);ctx.lineTo(axis,py(0));ctx.stroke();
+  const lines=[Math.round(1000*sample/192)+' ms'];
+  for(const [method,values] of series){
+    ctx.lineWidth=2;ctx.strokeStyle=palette[method];ctx.beginPath();
+    values.forEach((v,i)=>ctx.lineTo(px(i/192),py(v)));ctx.stroke();
+    ctx.fillStyle=palette[method];ctx.beginPath();ctx.arc(axis,py(values[sample]),3.4,0,Math.PI*2);ctx.fill();
+    lines.push(names[method]+' '+fmt(values[sample],3)+' mm');
+  }
+  $('reading').textContent=lines.join(' · ');
+}
+$('plot').onpointermove=e=>draw(e.offsetX);
+$('plot').onpointerleave=()=>draw();
+$('metric').onchange=()=>draw();
+window.addEventListener('resize',()=>draw());
+function evidence(){
+  const m=$('sample').value;
+  const r=DATA.temporal.find(x=>x.actor===actor&&x.method===m);
+  const base='Media/images/'+actor+'/'+m+'/';
+  $('samples').innerHTML=image(base+'release-before.png','Threshold + ε','', 'Laugh weight 0.666677')+
+    image(base+'release-after.png','Threshold − ε','', 'Laugh weight 0.666657')+
+    image(base+'residual-before.png','Before peak','F'+(r.worst_frame-1))+
+    image(base+'residual-after.png','Peak residual','F'+r.worst_frame);
+  const link='results/'+actor+'/'+m+'/';
+  const history=DATA.archived.find(x=>x.actor===actor&&x.method===m);
+  const test=r.muted_epsilon_mm==null?'':'Left smile jump: '+fmt(r.epsilon_mm,5)+' mm with the laugh corrective, '+fmt(r.muted_epsilon_mm,5)+' mm when muted for this measurement only.<br>';
+  $('history').innerHTML=test+'<a href="'+link+'laugh-release.csv">Threshold test</a> · <a href="'+link+'release-trace.csv">Probe samples</a> · <a href="'+link+'geometry.npz" download>3D traces</a> · <a href="'+link+'channels.csv">Isolated responses</a> · <a href="'+link+
+    'transitions.csv">All transitions</a> · <a href="'+link+'render-residual.csv">Controlled residuals</a>'+
+    (history?' · <a href="'+link+'mp4-residual.csv">Original edit</a>: '+history.pairs+' moving pairs, peak at F'+history.worst_frame+
+    ' (<a href="'+base+'edit-before.png">before</a> / <a href="'+base+'edit-after.png">after</a>; not synchronized with other edits).':'');
+}
+
+function selectActor(a){
+  actor=a;
+  $('identity').textContent=title(actor)+' / Expression fidelity';
+  summary();
+  const driven=DATA.response.filter(r=>r.actor===actor);
+  $('response').hidden=!driven.length;
+  table($('driven'),['Method','Gain dB ↑','Improved','Δ NME ↓','Frozen Δ NME','Detected'],
+    driven.map(r=>[names[r.method],fmt(r.gain_db),r.improved+'/'+r.count,
+      pct(r.delta_nme),pct(r.frozen_nme),r.detected+'/'+r.count]),1);
+  const items={};
+  cues.forEach((cue,i)=>{
+    const label=cue.slice(3).replace('Tongue extension','Tongue').replace('Relaxed blink','Blink');
+    items[String(i)]='<img alt="" src="'+mask(i)+'.png"><div><span>'+id(i)+'</span>'+label+'</div>';
+  });
+  tabs($('strip'),items,String(pose),i=>{pose=Number(i);frames()});
+  const options=identity().animated.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('');
+  $('focus').innerHTML='<option value="all">All methods</option>'+options;
+  $('sample').innerHTML=options;
+  if(identity().animated.includes('manual'))$('sample').value='manual';
+  frames();
+  $('motion').hidden=!identity().animated.length;
+  if(identity().animated.length)playback(clip);
+  const motion=DATA.temporal.filter(r=>r.actor===actor);
+  table($('transitions'),['Method','Moving / 330','Travel mm','24 Hz mm','192 Hz mm','Ratio','Jump mm','Jerk P95',
+    'Warp mean','Warp P95','Peak RGB','Frame'],motion.map(r=>[names[r.method],r.active,fmt(r.travel_median_mm),
+      fmt(r.left24_mm,3),fmt(r.left192_mm,3),fmt(r.left192_mm/r.left24_mm,3),fmt(r.epsilon_mm,5),
+      r.jerk24_p95==null?'n/a':Math.round(r.jerk24_p95).toLocaleString('en-US'),fmt(r.warp_mean),fmt(r.warp_p95),fmt(r.warp_max),
+      '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),6);
+  $('legend').innerHTML=identity().animated.map(m=>'<span style="border-color:'+palette[m]+'">'+names[m]+'</span>').join('');
+  if(identity().animated.length){draw();evidence()}
+  const body=DATA.neck.filter(r=>r.actor===actor&&r.action==='All');
+  $('body').hidden=!body.length;
+  table($('neck'),['Assembly','Frames','Rest pair mm','Skin slip mm','Rigid slip mm','Stretch mm','Worst mm','Frame'],
+    body.map(r=>[names[r.method],r.frames,fmt(r.rest_p95_mm),fmt(r.skinned_p95_mm),fmt(r.rigid_p95_mm),
+      fmt(r.stretch_p95_mm),fmt(r.worst_mm),'F'+r.worst_frame]),3);
+}
+$('split').onchange=summary;
+$('landmarks').onchange=()=> $('frames').classList.toggle('show-landmarks',$('landmarks').checked);
+$('detail').onchange=()=>{$('frames').dataset.area=$('detail').value};
+$('focus').onchange=frames;
+$('sample').onchange=evidence;
+$('reveal').oninput=()=>{
+  const x=$('reveal').valueAsNumber;
+  $('frames').style.setProperty('--cut',x+'%');
+  $('frames').style.setProperty('--divider',x>0&&x<100?'block':'none');
+  $('percent').textContent=x+'%';
+};
+tabs($('playback'),{expressions:'Expressions',release:'Laugh release · ¼×'},clip,playback);
+tabs($('actors'),Object.fromEntries(Object.keys(actors).map(k=>[k,title(k)])),actor,selectActor);
+selectActor(actor);
+</script>
+</body>
+</html>

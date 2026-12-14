@@ -16,7 +16,7 @@ from _internal.retarget import load_rokoko, retarget, RIG
 
 
 SOURCES = {
-    "body": ROOT / "inputs/intermediate/accurig/heartwing-accurig-body.blend",
+    "body": ROOT / "inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend",
     "baseline": ROOT / "baselines/body/heartwing-27-accurig.blend",
 }
 

@@ -1,0 +1,50 @@
+"""Internal worker. Use tools/benchmark.py from ordinary Python."""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from _internal.bench.protocol import read
+from _internal.bench.rig import Rig
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out", type=Path)
+    parser.add_argument("steps", nargs="+", choices=["geometry", "render", "neck", "stress"])
+    parser.add_argument("--optix", action="store_true")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    out = args.out.resolve()
+    method = out.name
+    out.mkdir(exist_ok=True, parents=True)
+    if method == "manual" and "render" in args.steps:
+        from _internal.bench.capture import gray_card
+
+        gray_card(out / "gray-card.png", args.optix)
+    if method == "rodin":
+        from _internal.bench.donors import capture_scans
+
+        capture_scans(out, args.optix)
+        return
+    rig = Rig(method, out.parent.name)
+    if "geometry" in args.steps:
+        from _internal.bench.measure import measure
+
+        measure(rig, out)
+    if "render" in args.steps:
+        from _internal.bench.capture import render
+
+        render(rig, out / "frames", read(out.parent / "ref/plan.json"), args.optix)
+    if "stress" in args.steps:
+        from _internal.bench.stress import release
+
+        release(rig, out, args.optix)
+    if "neck" in args.steps:
+        from _internal.bench.neck import measure_neck
+
+        measure_neck(method, out)
+
+
+if __name__ == "__main__":
+    main()

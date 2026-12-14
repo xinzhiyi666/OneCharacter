@@ -1,0 +1,33 @@
+{
+  "blender": "5.2.0 LTS",
+  "sources": {
+    "neutral": "e4747538923fb1dc1b415da13faa004597aeaa17f2fe26da3f456301f932e8aa",
+    "laugh": "92fb164fc9063c33d656d53266a90916757b9b8ccb68add3bfa353d618394929",
+    "surprise": "f37006f21b557ec2793086ee14aa1c7b58cabf2abdae3295c1bcec7affb903aa",
+    "tongue": "9560a1fe21f35acf9a401082d18e5e447fc80cca8809b0e461c7725c18fde5fc",
+    "blink": "8fddb6e19495c4db3e8f54098104dd87770232ef77ebfa83a61f50cab5b03080"
+  },
+  "optix": true,
+  "views": [
+    [
+      0,
+      0
+    ],
+    [
+      -5,
+      0
+    ],
+    [
+      5,
+      0
+    ],
+    [
+      0,
+      -5
+    ],
+    [
+      0,
+      5
+    ]
+  ]
+}

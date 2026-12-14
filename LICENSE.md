@@ -15,7 +15,7 @@ Copyright (c) 2026 xinzhiyi666. All rights reserved except as stated below.
 This section covers the project owner's rights in Heartwing and other
 characters, including future evaluation characters, their designs, images,
 models, textures, rigs, animation data, controls, Blender projects, renders
-and videos in `inputs/`, `baselines/` and `outputs/`, unless a file expressly
+and videos in `inputs/`, `baselines/`, `outputs/` and `benchmark/`, unless a file expressly
 states different terms. These assets are **not** MIT-licensed.
 
 You may download, inspect, modify locally and render these materials solely

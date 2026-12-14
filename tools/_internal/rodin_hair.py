@@ -1,4 +1,4 @@
-"""Extract hair from Heartwing's neutral Rodin 3D Modeling v02 Shaded GLB."""
+"""Extract UV-preserving surfaces from single-mesh Rodin Shaded GLBs."""
 import bpy
 import numpy as np
 
@@ -52,14 +52,14 @@ def _ramp(start, end, x):
     return t * t * (3 - 2 * t)
 
 
-def extract_hair(path):
+def extract_surface(path, name, select, transform):
     bpy.ops.import_scene.gltf(filepath=str(path), merge_vertices=True)
-    hair, = bpy.context.selected_objects
-    source = hair.data
-    material = hair.active_material
+    obj, = bpy.context.selected_objects
+    source = obj.data
+    material = obj.active_material
     image, = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE"]
     if len(source.polygons) != 500000 or len(source.loops) != 1500000 or not image.packed_file:
-        raise ValueError("Expected the original v02 Shaded bust with its embedded texture")
+        raise ValueError("Expected a 500k-triangle Shaded GLB with its embedded texture")
 
     # Rejoin coincident positions for connectivity, but keep every face corner's UV.
     coords = np.empty((len(source.vertices), 3), np.float32)
@@ -70,12 +70,12 @@ def extract_hair(path):
     source.uv_layers.active.uv.foreach_get("vector", uv.ravel())
     points, inverse = np.unique(coords, axis=0, return_inverse=True)
     triangles = inverse.ravel()[corners]
-    keep = _hair_mask(points, triangles, uv, image)
+    keep = select(points, triangles, uv, image)
     used, indices = np.unique(triangles[keep], return_inverse=True)
 
-    mesh = bpy.data.meshes.new("Heartwing v02 | Hair")
+    mesh = bpy.data.meshes.new(name)
     mesh.vertices.add(len(used))
-    mesh.vertices.foreach_set("co", points[used].ravel())
+    mesh.vertices.foreach_set("co", transform(points[used]).astype(np.float32).ravel())
     mesh.loops.add(indices.size)
     mesh.loops.foreach_set("vertex_index", indices.astype(np.int32).ravel())
     mesh.polygons.add(indices.size // 3)
@@ -85,7 +85,13 @@ def extract_hair(path):
     layer.uv.foreach_set("vector", uv[keep].ravel())
     mesh.update(calc_edges=True)
     mesh.materials.append(material)
-    hair.data = mesh
+    obj.data = mesh
+    obj.name = name
+    obj["Source"] = path.name
+    return obj
+
+
+def extract_hair(path):
+    hair = extract_surface(path, "Heartwing v02 | Hair", _hair_mask, lambda points: points)
     hair.name = "Rodin v02 hair"
-    hair["Source"] = path.name
     return hair

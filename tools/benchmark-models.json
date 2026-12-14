@@ -1,0 +1,14 @@
+{
+  "face_landmarker": {
+    "description": "MediaPipe Face Landmarker, float16 version 1: landmarks and expression estimates",
+    "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    "cache": "face_landmarker.task"
+  },
+  "alexnet": {
+    "description": "Torchvision AlexNet IMAGENET1K_V1: LPIPS diagnostics only",
+    "url": "https://download.pytorch.org/models/alexnet-owt-7be5be79.pth",
+    "sha256": "7be5be791159472b1fbf3c69796f7cb30dca7ad8466c2df70058c37116cdee02",
+    "cache": "torch/checkpoints/alexnet-owt-7be5be79.pth"
+  }
+}

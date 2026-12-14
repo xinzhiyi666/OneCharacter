@@ -1,0 +1,10 @@
+# CPython 3.12, outside Blender. See benchmark/README.md for the CPU-only torch index.
+numpy==2.5.5
+scipy==1.18.1
+opencv-contrib-python==5.1.0.95
+mediapipe==0.10.32
+scikit-image==0.26.0
+pillow==13.0.0
+lpips==0.1.4
+torch==2.15.0
+torchvision==0.29.2

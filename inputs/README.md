@@ -1,16 +1,16 @@
-# Heartwing: upstream preparation record
+# Upstream input preparation record
 
-The character build starts **after** image generation, vendor reconstruction and native skinning. Body motion is restored separately. For a repeatable run use the archived files here and the [build commands](../../README.md#reproduce-previews). Do not regenerate a cloud asset to reproduce an existing measurement. Job links below are provenance for the account owner, not build dependencies.
+The character build starts **after** image generation, vendor reconstruction and native skinning. Body motion is restored separately. For a repeatable run use the archived files here and the [build commands](../README.md#reproduce-previews). Do not regenerate a cloud asset to reproduce an existing measurement. Job links below are provenance for the account owner, not build dependencies.
 
-The creator directed and approved the GPT Image designs. Codex assisted with browser and desktop operation, conversion, scripting and checks (owner's workflow label: GPT-6.3 Astra). This is an operator attribution, not a logged model identifier for each call. Rodin generated the meshes; AccuRIG solved the skeleton and skin weights. Exact cloud checkpoints, seeds and full prompt histories were not captured.
+The creator directed and approved the GPT Image designs. Codex assisted with browser and desktop operation, conversion, scripting and checks for the Heartwing workflow and Skye's initial static facial assembly (owner's workflow label: GPT-6.3 Astra). Antigravity (Gemini 4 Neon) assisted with reorganizing `inputs/` into per-character trees (`inputs/heartwing/`, `inputs/skye/`, plus shared `inputs/controls/`) and preparing Skye's AccuRIG body-conversion workflow. These are operator attributions, not logged model identifiers for each call. Rodin generated the meshes; AccuRIG solved the skeleton and skin weights. Exact cloud checkpoints, seeds and full prompt histories were not captured.
 
-Paths in this record are relative to `inputs/intermediate/` unless otherwise stated. [Inventory](../../inventory.csv) gives SHA-256 for the archived assets. A source path without a repository prefix refers to the separate Art archive under `characters/heartwing/`.
+Paths in this record are relative to `inputs/<actor>/intermediate/` unless otherwise stated (for Heartwing, `inputs/heartwing/intermediate/`; for Skye, `inputs/skye/intermediate/`). [Inventory](../inventory.csv) gives SHA-256 for the archived assets. Source paths in the separate Art archive are relative to `characters/heartwing/` unless they name the Skye directory.
 
 ## 1. Approved images and preparation
 
-`inputs/raw/` holds five approved PNGs, not the service previews or an extra set of nine independent portraits. `expressions/heartwing-expressions-v02-frontal.png` is a 1199 x 1312 sheet: 01 Neutral, 02 Smile, 03 Laugh, 04 Focused, 05 Surprised, 06 Worried, 07 Sad, 08 Angry and 09 Resolved. The two extra expressions are independent images. Only five facial poses have separate 3D Modeling meshes.
+Heartwing has five approved PNGs under `inputs/heartwing/raw/`, not the service previews or an extra set of nine independent portraits. `expressions/heartwing-expressions-v02-frontal.png` is a 1199 x 1312 sheet: 01 Neutral, 02 Smile, 03 Laugh, 04 Focused, 05 Surprised, 06 Worried, 07 Sad, 08 Angry and 09 Resolved. The two extra expressions are independent images. Only five facial poses have separate 3D Modeling meshes. The separate `inputs/skye/raw/` images belong to the [benchmark](../benchmark/README.md) and Skye build.
 
-| Target | Source under `inputs/raw/` | Preparation before 3D Modeling |
+| Target | Source under `inputs/heartwing/raw/` | Preparation before 3D Modeling |
 | --- | --- | --- |
 | Body v01 | `body/heartwing-front.png`, `body/heartwing-back.png` | 1024 x 1536 each. Two unlabeled A-pose images, no direction labels. The inconsistent side view was excluded. |
 | Neutral v02 | Sheet 01 | `(4, 110, 392, 396)`. Exact crop including the label. Use `rodin/3d-modeling/neutral/heartwing-v02-neutral-source.png`. |
@@ -49,10 +49,35 @@ Result cards reviewed 2026-12-12. The text below is what the service displayed, 
 
 Body, neutral, laugh and surprise are 2K Shaded exports. Blink and tongue were packaged locally from the corresponding `texture_refine` viewer mesh and original Shaded JPEG. The Art archive retains `source/model.glb` and `source/shaded.jpg` in each study. The local GLBs embed those JPEGs without re-encoding and retain the original compressed Draco geometry. They are not download-button exports.
 
-## 3. AccuRIG and motion preparation
+## 3. Second identity: Skye
+
+Crop `inputs/skye/raw/expressions/skye-expressions-v02-frontal.png` at **(4, 110, 392, 396)**, top-left origin, width then height. The result is `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-v02-neutral-source.png`.
+
+### Skye: 3D Modeling
+
+The front and back A-pose illustrations in `inputs/skye/raw/body/` are the approved stone-jacket and ivory-skirt design for Skye's first appearance. Both private jobs used **Rodin Gen-2.5, High, Manual** (not Agentic), Symmetric + Detailed, automatic view directions (UI: unknown), both input images for the material, Native High with face enhancement and material detail **10**. The export was base geometry, **GLB / Shaded only / 2K**. Each file has 500,000 triangles and a single embedded 2048 x 2048 PNG. These are independent static meshes. Detail 10 describes the material control, not a geometry setting.
+
+| Job | Images in upload order | Auto geometry text | Export | Render checks |
+| --- | --- | --- | --- | --- |
+| [Body](https://hyper3d.ai/workspace/rodin/67ce3262-2a36-43e5-97f2-85f0b7a7b309) | `skye-front.png`, `skye-back.png` | Female person in fashion outfit. | [Body GLB](skye/intermediate/rodin/3d-modeling/body/skye-body-shaded-detail-10.glb) | [Front](skye/intermediate/Media/images/body-front.png) / [Back](skye/intermediate/Media/images/body-back.png) |
+| [Neutral bust](https://hyper3d.ai/workspace/rodin/d2e02126-b3b8-4974-8392-743010a57bc7) | 01 neutral crop, then `skye-neutral-back-source.png` | Upper body portrait of a young woman. | [Neutral GLB](skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-shaded-detail-10.glb) | [Front](skye/intermediate/Media/images/neutral-front.png) / [Quarter](skye/intermediate/Media/images/neutral-quarter.png) / [Back](skye/intermediate/Media/images/neutral-back.png) |
+
+Body material prompt: `Same woman with dark wavy half-up hair, open stone canvas jacket with hood down, ivory blouse, narrow teal bow, blue flower brooch, layered ivory eyelet skirt, brown ankle boots. Natural face. No text.`
+
+Neutral material prompt: `Same woman as reference, calm open dark brown eyes looking straight ahead, aligned pupils, soft light brown brows, neutral closed lips, natural warm skin, long dark brown half-up hair, light stone jacket, cream blouse. No text.`
+
+The first [single-view trial](https://hyper3d.ai/workspace/rodin/fe3ab23c-ed96-4296-aff5-0d7a26102140) had jacket texture on the back of the head. It is not a source for this build. Generate the second input after obtaining the body but **before** the neutral job. From the repository root:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/_internal/skye_views.py -- rear-input
+```
+
+This renders the back of the body in Blender without extra lighting to `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-back-source.png` at 1024 square. It does not require a second drawing, posed expression or real photo.
+
+## 4. AccuRIG and motion preparation
 
 1. **Convert the whole v01, including the original head.** Import `rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb` in Blender 5.2.0 LTS with `merge_vertices=True`. The importer yields 361,165 vertices. Weld coincident UV-split positions with `bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)` in metres; keep the corner UVs. Do not decimate or replace the head. Export `Heartwing-v01.fbx` (FBX 7400, Y up, unit scale factor 1, mesh node scale 100). A repeat import and weld matched every vertex coordinate and all triangle indices of the archived unbound FBX: 249,999 positions, 499,998 triangles, height 1.899392 m.
-2. **Bind in Reallusion AccuRIG 2.1.1.** Use the same unbound mesh and the body and hand markers in [`inputs/controls/body/Heartwing-v01.ini`](../controls/body/Heartwing-v01.ini) (five fingers per hand). Check the head, neck, wrists and fingers. Export FBX for **Blender / Character Only**, Original with Embed Textures selected. Keep the JSON and `textures/` beside the file: the resulting FBX 7200 contains no embedded images. The JSON reports version `1.10.1822.1` and generation `AccuRig`; this is not the installed app version. This was a fresh native bind, not a transfer from the proxy or the baseline.
+2. **Bind in Reallusion AccuRIG 2.1.1.** Use the same unbound mesh and the body and hand markers in [`inputs/heartwing/controls/body/Heartwing-v01.ini`](heartwing/controls/body/Heartwing-v01.ini) (five fingers per hand). Check the head, neck, wrists and fingers. Export FBX for **Blender / Character Only**, Original with Embed Textures selected. Keep the JSON and `textures/` beside the file: the resulting FBX 7200 contains no embedded images. The JSON reports version `1.10.1822.1` and generation `AccuRig`; this is not the installed app version. This was a fresh native bind, not a transfer from the proxy or the baseline.
 3. **Prepare the Blender input.** Import `Heartwing-v01-AccuRIG.fbx` without animation. Preserve the complete native mesh, 61 skin groups and 101 bones. Restore the original packed Shaded material from v01 instead of the exporter's Glow assignment. The sidecar `model_Glow.png` has the same 2048 x 2048 RGB pixels but a different material role. Remove only the duplicate `V_None` morph identical to Basis. Check that all vertices are weighted. Head and neck are skinned; the jaw and eye bone names do not imply a facial rig.
 4. **Check the neutral bind.** `accurig/heartwing-accurig-body.blend` keeps the original head and contains no Actions. The reviewed unbound FBX matched the conversion below in positions, triangulation, corner UVs and texture. Reimporting the archived native bind reproduced the skeleton, mesh and weights of the prepared body. A fresh vendor solve can still differ.
 
@@ -63,16 +88,16 @@ blender -b --factory-startup --python-exit-code 1 -P tools/prepare_body.py -- --
 blender -b --factory-startup --python-exit-code 1 -P tools/prepare_body.py -- --from-accurig "path/to/Heartwing-v01-AccuRIG.fbx"
 ```
 
-The files are `scratch/Heartwing-v01.fbx` and `scratch/heartwing-accurig-body.blend`. Use `--directory DIR` for a different destination. This does not overwrite the archived input. In a separate study, inspect the new bind before substituting it for `inputs/intermediate/accurig/heartwing-accurig-body.blend`.
+The files are `scratch/Heartwing-v01.fbx` and `scratch/heartwing-accurig-body.blend` (or `scratch/Skye-v01.fbx` and `scratch/skye-accurig-body.blend` with `--actor skye`). Use `--directory DIR` for a different destination. This does not overwrite the archived input. In a separate study, inspect the new bind before substituting it for `inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend`.
 
 The original FBXs, textures, marker file and `REVIEW.txt` are archived in Art at `accurig-review/v01-fullbody/`. The prepared Blend stores the source GLB and native FBX hashes in the mesh and rig object properties `GLB SHA256` and `Rig source SHA256`, respectively. The two FBXs share triangle indices but differ slightly in rest pose. After rigid least-squares alignment on the upper head (Z > 1.635 m) and legs (Z < 0.800 m), the maximum head residual is at most 0.0024 mm, the shoulder reaches 11.15 mm and the whole-mesh 95th percentile is 4.48 mm. Use the **bound** input for matched head-replacement comparisons.
 
 ### Motion preparation
 
-Motion is optional for the neutral and face builds. Follow the [take list](../controls/README.md#mixamo-takes) and [restoration commands](../../README.md#restore-and-render-body-motion) to recreate it locally. The manifest and cut list are under `inputs/controls/body/`. Neither source FBXs nor baked Mixamo Actions are bundled.
+Motion is optional for the neutral and face builds. Follow the [take list](controls/README.md#mixamo-takes) and [restoration commands](../README.md#restore-and-render-body-motion) to recreate it locally. The manifest and cut list are under `inputs/controls/body/`. Neither source FBXs nor baked Mixamo Actions are bundled.
 
 1. Obtain the matching takes. The reference FBXs came from the Linzhan/Mixamo-Animations-Characters catalogue and are retained separately in Art. Use your own authorized downloads from [Mixamo](https://www.mixamo.com/). Matching a title alone does not establish matching motion.
-2. [Retarget](../../tools/_internal/retarget.py) with the Rokoko Studio Live add-on on a temporary copy of the rig. Use current pose and manual scaling by rest hip height. Align upper arms, forearms and wrist-to-middle directions, then palm roll using the index and little-finger bases. The local study used 1.4.3 with a Blender 5 compatibility change. The stock 1.4.4 add-on produced the same 27 sets of keyed values on the reference FBXs.
+2. [Retarget](../tools/_internal/retarget.py) with the Rokoko Studio Live add-on on a temporary copy of the rig. Use current pose and manual scaling by rest hip height. Align upper arms, forearms and wrist-to-middle directions, then palm roll using the index and little-finger bases. The local study used 1.4.3 with a Blender 5 compatibility change. The stock 1.4.4 add-on produced the same 27 sets of keyed values on the reference FBXs.
 3. Bake at 24 fps. Sample the evaluated pose, keep quaternion signs continuous, match minimum ankle/toe clearance, compensate stance travel for `Standard_Walk` and remove linear horizontal travel. `Unarmed_Jump` is the takeoff excerpt. Each Action has 208 rotation curves and three hip translation curves. The 52 body bones below are unrelated to ARKit's 52 facial channels.
 4. Append only the resulting Actions to a fresh local copy of the selected master. The public file remains unchanged. `render.py` maps the body CSV to a timeline of NLA strips; `--save-blend` saves the playable copy beside the PNGs.
 

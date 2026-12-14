@@ -4,21 +4,18 @@ These are independent inputs to the [build and preview workflow](../../README.md
 
 ## Face
 
-All three face CSVs start with `frame,seconds,cue` and 52 alphabetically ordered ARKit names. A neutral pose is all zeros, not a 53rd control.
+Both face CSVs start with `frame,seconds,cue` and 52 alphabetically ordered ARKit names. A neutral pose is all zeros, not a 53rd control.
 
 | File in `face/` | Frames | Origin and purpose |
 | --- | ---: | --- |
-| `expressions-24fps.csv` | 288 | 01-11 and a neutral return. Each cue lasts 24 frames, with a smoothstep into its authored target over 10 frames (4 for the held blink). |
+| `expressions-24fps.csv` | 288 | 01-11 and a neutral return. Each cue lasts 24 frames, with a smoothstep into its authored target over 10 frames (4 for the held blink). Used for `baselines/face/expression-review.mp4`. |
 | `isolated-52-24fps.csv` | 1,300 | For each channel, 25 samples of `1 - abs(i - 12) / 12` with every other weight zero. |
-| `heartwing-expression-review-24fps.csv` | 289 | Historical Heartwing controller replay. |
 
-Run `python tools/make_curves.py` to replace the first two files. The [script](../../tools/make_curves.py) contains the expression weights, including symmetric left/right defaults. The isolated test deliberately includes combinations that are not natural poses, such as full `mouthClose` with the jaw already closed.
-
-To audit the historical export, open `baselines/face/heartwing-animation-v02.blend` and take the first channel bag of the first layer and strip of `Face | v02 expression transitions`. At each integer scene frame from 1 through 289, use the most recent timeline marker as the cue, decode the custom-property name with `json.loads(fcurve.data_path)[0]` and write `fcurve.evaluate(scene_frame)` without rounding the coefficient. This recovers the controls, not the final image edits.
+Run `python tools/make_curves.py` to replace both files. The [script](../../tools/make_curves.py) contains the expression weights, including symmetric left/right defaults. The isolated test deliberately includes combinations that are not natural poses, such as full `mouthClose` with the jaw already closed.
 
 ## Body
 
-- [Heartwing-v01.ini](body/Heartwing-v01.ini) stores the AccuRIG body and hand markers for the original unbound v01. Use it at the [native bind step](../intermediate/README.md#3-accurig-and-motion-preparation), not as animation data.
+- [Heartwing-v01.ini](../heartwing/controls/body/Heartwing-v01.ini) stores the AccuRIG body and hand markers for the original unbound v01. Use it at the [native bind step](../README.md#4-accurig-and-motion-preparation), not as animation data.
 - [mixamo-motions.json](body/mixamo-motions.json) lists each selected take, its reference catalogue ID, local filename, reference frame count at 30 fps and SHA-256. The `existing` field describes the earlier comparison motion, not the filename.
 - [accurig-mixamo-24fps.csv](body/accurig-mixamo-24fps.csv) is the 2,046-frame edit. `action` selects a retargeted Action; `source_frame` is a one-based frame in that **24 fps Action**, not a 30 fps FBX sample. There are no bone transforms in this table.
 
