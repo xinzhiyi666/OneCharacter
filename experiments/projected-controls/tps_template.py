@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Experimental single-image 2D TPS template fit. Not a benchmark entry."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -68,7 +68,7 @@ def build_tps(rig, actor, out):
     corners = np.empty(len(mesh.loops), np.int32)
     mesh.loops.foreach_get("vertex_index", corners)
     uv.uv.foreach_set("vector", coords[corners].astype(np.float32).ravel())
-    material = next(m for m in mesh.materials if m.name.startswith("M_Face"))
+    material = mesh.materials[rig.anatomy.skin]
     tree = material.node_tree
     mapping = tree.nodes.new("ShaderNodeUVMap")
     mapping.uv_map = uv.name

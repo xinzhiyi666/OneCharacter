@@ -8,38 +8,47 @@ import cv2
 import numpy as np
 
 from .camera import LIMITS, compose, project, psnr
+from .diagnostics import replay
+from .lighting import settings, studios, verify_studios
+from .markdown import tables_md
 from .motion import metrics
 from .protocol import (
     DEFAULTS,
     DONORS,
+    EXPERIMENT,
     FACE_CSV,
     FPS,
     ISO_CSV,
     MODEL_HASH,
+    PROJECTED,
+    PROJECTED_FILES,
     ROOT,
     VIEWS,
     candidates,
     read,
+    render_dependencies,
     rows,
     sha,
     source_paths,
     stem,
     targets,
 )
-from .readiness import evaluate_gates
 from .references import coefficients, images, load_image, oval
 from .response import response_table, responses, verify_landmarks, viewer_landmarks
 from .scores import ssim
-from .summary import body_table, image_table, temporal
+from .summary import body_table, image_table, main_comparison, temporal
 
 PARAMS = ("dx", "dy", "zoom", "roll")
 
 
 def check_table(dest, name, records, *, numeric=False):
     expected = list(records)
+    path = dest / "results" / (name + ".csv")
     if not expected:
+        if path.exists():
+            raise ValueError(f"Unexpected table for empty evidence: {path}")
         return
-    actual = rows(dest / "results" / (name + ".csv"))
+    actual = rows(path)
     if len(actual) != len(expected):
         raise ValueError(f"Wrong row count: {name}")
     for n, (row, entry) in enumerate(zip(actual, expected, strict=True), 2):
@@ -220,9 +229,45 @@ def check_video(path, count, methods):
         video.release()
 
 
-def verify(dest):
+def check_diagnostics(dest, data, expected):
+    animated = {(a, m) for a, m in expected if m != "rodin"}
+    readiness = data["readiness"]
+    keys = [(r["actor"], r["method"]) for r in readiness]
+    if set(keys) != animated or len(keys) != len(animated):
+        raise ValueError("Missing, unrelated or duplicate diagnostic rows")
+    check_table(dest, "readiness", readiness)
+    for row in readiness:
+        if row != replay(dest, row["actor"], row["method"]):
+            raise ValueError(f"Diagnostic replay differs: {row['actor']}/{row['method']}")
+    return readiness
+
+
+def check_inputs(actor, method, metadata):
+    if any(metadata.get(k) != v for k, v in settings(actor).items()):
+        raise ValueError(f"Stale studio: {actor}/{method}")
+    paths = source_paths(actor, method)
+    if metadata["inputs"] != render_dependencies(actor, method):
+        raise ValueError(f"Stale render inputs: {actor}/{method}")
+    if method == "rodin":
+        if list(metadata["sources"].values()) != [sha(p) for p in paths]:
+            raise ValueError("Changed scan assets")
+        return
+    if method not in PROJECTED_FILES and metadata["asset"] != sha(paths[0]):
+        raise ValueError(f"Source hash mismatch for {actor}/{method}")
+
+
+def verify(dest, *, projected=False):
     text = (dest / "data.js").read_text(encoding="utf-8").strip()
     data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
+    subjects = PROJECTED if projected else DEFAULTS
+    canonical = EXPERIMENT if projected else ROOT / "benchmark"
+    if data["suite"] != ("projected" if projected else "benchmark"):
+        raise ValueError("Report belongs to a different evaluation suite")
+    if data.get("comparison") != (main_comparison(data["actors"]) if projected else None):
+        raise ValueError("Stale or misplaced benchmark comparison. Publish the experiment again.")
+    if (dest / "index.html").read_bytes() != (ROOT / "benchmark/index.html").read_bytes():
+        raise ValueError("Viewer does not match the current report template")
+    verify_studios()
     for name in ("scores", "summary", "temporal", "neck", "archived", "response"):
         check_table(dest, name, data[name])
     check_table(dest, "summary", image_table(data["scores"]))
@@ -236,18 +281,30 @@ def verify(dest):
     for r in data["scores"]:
         tracks[r["actor"], r["method"]].append(r)
     expected = {(a, m) for a, info in data["actors"].items() for m in info["methods"]}
+    allowed = {(a, m) for a, methods in subjects.items() for m in methods}
+    if not expected <= allowed or (dest.resolve() == canonical and expected != allowed):
+        raise ValueError("Missing or incompatible actor/method in viewer")
     if dest.resolve() == ROOT / "benchmark":
-        defaults = {(a, m) for a, methods in DEFAULTS.items() for m in methods}
-        if expected != defaults:
-            raise ValueError("Missing actor or method in viewer")
         calibration = read(dest / "calibration.json")
-        for label, name in [("gray_card", "gray-card"), ("rodin", "rodin")]:
+        if (
+            calibration["model"] != MODEL_HASH
+            or calibration["studios"] != studios()
+        ):
+            raise ValueError("Stale neutral calibration inputs")
+        for label, name in [
+            ("gray_card", "gray-card"),
+            ("rodin", "rodin"),
+        ]:
             if sha(dest / "Media/images/calibration" / (name + ".png")) != calibration[label]["sha256"]:
                 raise ValueError(f"Wrong calibration image: {name}")
     if set(tracks) != expected or not tracks:
         raise ValueError("Incomplete benchmark")
     motion, neck = [], []
     for actor, info in data["actors"].items():
+        if info["animated"] != [m for m in info["methods"] if m != "rodin"] or len(info["methods"]) != len(
+            set(info["methods"])
+        ):
+            raise ValueError(f"Inconsistent method roster: {actor}")
         refs = references(dest, actor)
         root = dest / "results" / actor
         for method in info["methods"]:
@@ -255,9 +312,7 @@ def verify(dest):
             if info["sources"][method] != [p.relative_to(ROOT).as_posix() for p in paths]:
                 raise ValueError(f"Incorrect source for {actor}/{method}")
             metadata = read(root / method / "render.json")
-            digests = list(metadata["sources"].values()) if method == "rodin" else [metadata["asset"]]
-            if digests != [sha(p) for p in paths]:
-                raise ValueError(f"Source hash mismatch for {actor}/{method}")
+            check_inputs(actor, method, metadata)
             check_method(dest, actor, method, tracks[actor, method], refs)
             if any(r["method"] == method and r["actor"] == actor for r in data["neck"]):
                 neck.extend(body_table(root / method))
@@ -268,17 +323,9 @@ def verify(dest):
                 check_video(path, count, len(info["animated"]))
     check_table(dest, "temporal", motion, numeric=True)
     check_table(dest, "neck", neck, numeric=True)
-    readiness = data.get("readiness") or []
-    if readiness or (dest / "results/readiness.csv").is_file():
-        check_table(dest, "readiness", readiness, numeric=True)
-        for row in readiness:
-            expected_gates = evaluate_gates(row)
-            for key, val in expected_gates.items():
-                if row[key] != val:
-                    raise ValueError(f"Readiness gate mismatch for {row['actor']}/{row['method']}: {key}")
-            strip = dest / row["strip"]
-            if sha(strip) != row["strip_sha256"]:
-                raise ValueError(f"Readiness strip hash mismatch: {strip}")
+    readiness = check_diagnostics(dest, data, expected)
+    if (dest / "RESULTS.md").read_text(encoding="utf-8").strip() != tables_md(data).strip():
+        raise ValueError("Published Markdown tables do not match the evidence")
     print(
         f"Verified {len(data['scores'])} selections, camera transforms, PSNR, readiness ({len(readiness)} tracks) and playback for {len(tracks)} tracks."
     )

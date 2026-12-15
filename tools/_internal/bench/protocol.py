@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -16,12 +17,17 @@ DEFAULTS = {
     "heartwing": ("manual", "rodin"),
     "skye": (),
 }
+EXPERIMENT = ROOT / "experiments/projected-controls"
+PROJECTED_FILES = {"tps": "tps.blend", "proxy": "puppet-25d.blend"}
+PROJECTED = {actor: tuple(PROJECTED_FILES) for actor in DEFAULTS}
 MOTION = {
     "manual": ROOT / "local/heartwing-27-accurig.blend",
 }
 MODELS = json.loads((ROOT / "tools/benchmark-models.json").read_text(encoding="utf-8"))
 MODEL_HASH = MODELS["face_landmarker"]["sha256"]
 SIZE = 384
+OUTER_EYE_SPAN_PX = SIZE * 0.375
+EYE_LINE_PX = SIZE * 0.42
 SCANS = {1: "neutral", 3: "laugh", 5: "surprise", 10: "tongue", 11: "blink"}
 DONORS = set(SCANS)
 FPS = 24
@@ -62,12 +68,27 @@ def read(path):
 
 
 def source_paths(actor, method):
+    if method in PROJECTED_FILES:
+        raise ValueError("Projected source guide not distributed in this snapshot")
     if method == "rodin":
         folder = INPUTS / actor / "intermediate/rodin/3d-modeling"
         return [next((folder / pose).glob("*.glb")) for pose in SCANS.values()]
     if method == "manual" and actor == "heartwing":
         return [MANUAL]
     raise ValueError(f"No source for {actor}/{method}")
+
+
+def render_dependencies(actor, method):
+    """Track the render adapters."""
+    code = Path(__file__).parent
+    paths = [code / "capture.py"]
+    if method == "rodin":
+        paths.extend([code / "donors.py", code.parent / "pbr.py"])
+    else:
+        paths.append(code / "rig.py")
+    if method in PROJECTED_FILES:
+        paths.extend(source_paths(actor, method))
+    return {p.relative_to(ROOT).as_posix(): sha(p) for p in paths}
 
 
 def controls(path=FACE_CSV):

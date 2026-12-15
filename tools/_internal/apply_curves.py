@@ -8,6 +8,18 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def load_actions(path, rows):
+    # An older local restore may still contain the pre-PBR geometry. Import only motion.
+    if not path.is_file():
+        raise FileNotFoundError("Run tools/restore_motions.py with your Mixamo FBXs first.")
+    names = sorted({row["action"] for row in rows})
+    with bpy.data.libraries.load(str(path), link=False) as (available, selected):
+        missing = set(names) - set(available.actions)
+        if missing:
+            raise ValueError(f"Missing Mixamo actions in {path}: {sorted(missing)}")
+        selected.actions = names
+
+
 def apply_body(scene, rows):
     rig = scene.objects["Heartwing | AccuRIG"]
     track = rig.animation_data_create().nla_tracks.new()

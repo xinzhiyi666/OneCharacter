@@ -1,24 +1,38 @@
 """Load a benchmark subject in a disposable Blender process. Never save it."""
 
+from functools import cached_property
+from pathlib import Path
+
 import bpy
 import numpy as np
 
-from .protocol import source_paths, targets
+from .protocol import PROJECTED_FILES, source_paths, targets
 
 
 class Rig:
-    def __init__(self, method, actor="heartwing"):
-        (self.path,) = source_paths(actor, method)
+    def __init__(self, method, actor="heartwing", experiment_root=None):
+        self.method = method
+        if method in PROJECTED_FILES:
+            self.path = Path(experiment_root) / actor / PROJECTED_FILES[method]
+        else:
+            (self.path,) = source_paths(actor, method)
         bpy.ops.wm.open_mainfile(filepath=str(self.path), use_scripts=False)
         self.scene = scene = bpy.context.scene
         scene.frame_set(1)
         self.names, self.values, self.cues, self.peaks = targets()
         self.manual = method == "manual"
-        prefix = "Head - original Rodin"
-        self.head = next(o for o in scene.objects if o.name.startswith(prefix))
+        (self.head,) = [
+            o
+            for o in scene.objects
+            if o.type == "MESH"
+            and o.data.shape_keys
+            and (not self.manual or len(o.data.vertices) == 405975)
+            and all(n in o.data.shape_keys.key_blocks for n in ("jawOpen", "eyeBlinkLeft", "mouthSmileLeft"))
+        ]
         self.keys = self.head.data.shape_keys
-        self.ctrl = scene.objects["ARKit | 52 coefficients"] if self.manual else self.keys.key_blocks
+        self.ctrl = self.keys.key_blocks
         if self.manual:
+            (self.ctrl,) = [o for o in scene.objects if all(n in o for n in self.names)]
             self.ctrl.animation_data_clear()
         for obj in scene.objects:
             if obj.type == "ARMATURE":
@@ -27,6 +41,12 @@ class Rig:
         self.channels = [n for n in self.names if n in self.ctrl]
         self.dg = bpy.context.evaluated_depsgraph_get()
         self.set(self.peaks[0])
+
+    @cached_property
+    def anatomy(self):
+        from .anatomy import Anatomy
+
+        return Anatomy(self)
 
     def set(self, values):
         if self.manual:

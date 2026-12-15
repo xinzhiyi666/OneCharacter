@@ -72,6 +72,26 @@ def export_for_accurig(spec, path):
                              embed_textures=True, axis_forward="-Z", axis_up="Y")
 
 
+def apply_pbr(spec, body):
+    # The FBX assigned the baked color to Glow. Reuse the packed GLB material.
+    donor = original(spec)
+    material = donor.active_material
+    material.name = spec["mat_name"]
+    nodes = material.node_tree.nodes
+    texture = next(
+        (n for n in nodes if n.type == "TEX_IMAGE" and n.image and "diffuse" in n.image.name.lower()),
+        next(n for n in nodes if n.type == "TEX_IMAGE"),
+    )
+    if not texture.image.packed_file:
+        raise ValueError("Expected a packed diffuse texture")
+    nodes.active = texture
+    body.data.materials.clear()
+    body.data.materials.append(material)
+    bpy.data.objects.remove(donor, do_unlink=True)
+    body["Rodin source"] = spec["glb"].name
+    body["GLB SHA256"] = sha256(spec["glb"].read_bytes()).hexdigest()
+
+
 def prepare_skin(spec, fbx, path):
     bpy.ops.import_scene.fbx(filepath=str(fbx), use_anim=False)
     rig, = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
@@ -91,7 +111,7 @@ def prepare_skin(spec, fbx, path):
         keys = body.data.shape_keys.key_blocks
         coords = np.empty((2, 3 * len(body.data.vertices)), np.float32)
         if list(keys.keys()) == ["Basis", "V_None"]:
-            for key, array in zip(keys, coords):
+            for key, array in zip(keys, coords, strict=True):
                 key.data.foreach_get("co", array)
             if np.array_equal(*coords):
                 body.shape_key_clear()
@@ -107,25 +127,9 @@ def prepare_skin(spec, fbx, path):
             abs(sum(g.weight for g in v.groups) - 1) < .0001 for v in body.data.vertices):
         raise ValueError("Check AccuRIG export scale and skin coverage")
 
-    # The FBX assigned the baked color to Glow. Reuse the packed GLB material.
-    donor = original(spec)
-    material = donor.active_material
-    material.name = spec["mat_name"]
-    nodes = material.node_tree.nodes
-    texture = next(
-        (n for n in nodes if n.type == "TEX_IMAGE" and n.image and "diffuse" in n.image.name.lower()),
-        next(n for n in nodes if n.type == "TEX_IMAGE"),
-    )
-    if not texture.image.packed_file:
-        raise ValueError("Expected a packed diffuse texture")
-    nodes.active = texture
-    body.data.materials.clear()
-    body.data.materials.append(material)
-    bpy.data.objects.remove(donor, do_unlink=True)
+    apply_pbr(spec, body)
     rig["Native binding"] = "AccuRIG 2.1.1 / Blender / Character only / 5 fingers per hand"
     rig["Rig source SHA256"] = sha256(fbx.read_bytes()).hexdigest()
-    body["Rodin source"] = spec["glb"].name
-    body["GLB SHA256"] = sha256(spec["glb"].read_bytes()).hexdigest()
     bpy.context.scene.render.fps = 24
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = rig

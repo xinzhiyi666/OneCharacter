@@ -27,7 +27,7 @@ def main():
 
         capture_scans(out, args.optix)
         return
-    rig = Rig(method, out.parent.name)
+    rig = Rig(method, out.parent.name, out.parents[1] / "rigs")
     if "geometry" in args.steps:
         from _internal.bench.measure import measure
 

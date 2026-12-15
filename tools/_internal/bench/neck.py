@@ -40,7 +40,8 @@ def measure_neck(method, out):
     path = MOTION[method]
     if not path.exists():
         raise FileNotFoundError(f"Restore the licensed Mixamo takes locally first: {path}")
-    bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
+    source = path
+    bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
     scene = bpy.context.scene
     timeline = rows(BODY_CSV)
     body = scene.objects["Body - Rodin v01 Shaded"]

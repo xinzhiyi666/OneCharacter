@@ -1,17 +1,23 @@
 """Curate the scored pixels, metadata and synchronized evidence for a paper run."""
 
 import json
+import os
 import re
+from pathlib import Path
 from shutil import copyfile
 
 import cv2
 import numpy as np
 
 from .camera import project
+from .diagnostics import archive as archive_diagnostics
+from .diagnostics import inputs as diagnostic_inputs
 from .protocol import (
     DEFAULTS,
+    EXPERIMENT,
     FACE_CSV,
     FPS,
+    PROJECTED,
     ROOT,
     dump,
     read,
@@ -22,10 +28,9 @@ from .protocol import (
     stem,
     targets,
 )
-from .readiness import parse_readiness_rows
 from .references import load_image, write_image
 from .response import landmark_cache, read_landmarks, response_table, responses, viewer_landmarks
-from .summary import avg, body_table, image_table, pct, temporal
+from .summary import avg, body_table, image_table, main_comparison, pct, temporal
 from .video import TITLES, comparison, fixed_image
 
 MEASURES = ("psnr", "ssim", "lpips", "nme", "lids_error", "lips_error")
@@ -108,6 +113,8 @@ def archive_method(out, dest):
     ):
         if (out / name).exists():
             copyfile(out / name, folder / name)
+        elif name in ("contact.csv", "neck.csv", "mp4-residual.csv"):
+            (folder / name).unlink(missing_ok=True)
     copyfile(out / "frames/index.json", folder / "render.json")
     if out.name == "rodin":
         return
@@ -198,13 +205,43 @@ def remove_obsolete_selections(dest, previous, scores):
                 path.unlink()
 
 
-def publish(run, dest, ffmpeg):
+def publish(run, dest, ffmpeg, *, projected=False):
+    from .audit import check_inputs, verify
+    from .lighting import verify_studios
+
+    subjects = PROJECTED if projected else DEFAULTS
+    verify_studios()
+    # Validate before touching a previously good report, even for partial runs.
+    selected = [
+        run / a / m
+        for a, methods in subjects.items()
+        for m in methods
+        if (run / a / m / "scores.csv").exists()
+    ]
+    if not selected:
+        raise ValueError(f"No completed benchmark scores in {run}")
+    if dest == (EXPERIMENT if projected else ROOT / "benchmark") and len(selected) != sum(
+        map(len, subjects.values())
+    ):
+        raise ValueError("Incomplete canonical report. Use a separate --dest for a subset.")
+    for out in selected:
+        if not (out.parent / "ref/plan.json").is_file():
+            raise ValueError(f"Missing references for {out}")
+        render = read(out / "frames/index.json")
+        check_inputs(out.parent.name, out.name, render)
+        if out.name != "rodin":
+            diagnostic = read(out / "readiness/readiness.json")
+            if diagnostic["geometry"]["asset"] != render["asset"] or diagnostic[
+                "inputs"
+            ] != diagnostic_inputs(out.parent.name, out.name):
+                raise ValueError(f"Stale diagnostics for {out}")
+    readiness = []
     previous = dest / "results/scores.csv"
     old = rows(previous) if previous.exists() else []
     scores, motion, neck, clips, actors = [], [], [], [], {}
-    for actor, allowed in DEFAULTS.items():
+    for actor, allowed in subjects.items():
         root = run / actor
-        methods = [m for m in allowed if (root / m / "scores.csv").exists()]
+        methods = [m for m in allowed if root / m in selected]
         if not methods or not (root / "ref/plan.json").exists():
             continue
         plan = archive_references(root, dest)
@@ -220,6 +257,8 @@ def publish(run, dest, ffmpeg):
             out = root / method
             scores.extend(archive_scores(out, dest))
             archive_method(out, dest)
+            if method in animated:
+                readiness.append(archive_diagnostics(out, dest))
             if (out / "mp4-residual.csv").exists():
                 clips.append(archived_diagnostics(out, dest))
             if (out / "neck.csv").exists():
@@ -232,8 +271,8 @@ def publish(run, dest, ffmpeg):
     samples = list(responses(dest, scores, points))
     if samples:
         save_csv(dest / "results/response-poses.csv", samples)
-    readiness_csv = dest / "results/readiness.csv"
-    readiness = parse_readiness_rows(rows(readiness_csv)) if readiness_csv.is_file() else []
+    else:
+        (dest / "results/response-poses.csv").unlink(missing_ok=True)
     tables = dict(
         scores=scores,
         summary=list(image_table(scores)),
@@ -246,20 +285,32 @@ def publish(run, dest, ffmpeg):
     for label, records in tables.items():
         if records:
             save_csv(dest / "results" / (label + ".csv"), records)
-    if not scores:
-        raise ValueError(f"No completed benchmark scores in {run}")
-    if dest.resolve() != ROOT / "benchmark":
+        else:
+            (dest / "results" / (label + ".csv")).unlink(missing_ok=True)
+    if dest == ROOT / "benchmark":
+        from .calibrate import calibrate
+
+        calibrate(run, dest)
+    else:
         copyfile(ROOT / "benchmark/index.html", dest / "index.html")
-        copyfile(ROOT / "benchmark/README.md", dest / "README.md")
+        if dest != EXPERIMENT:
+            copyfile((EXPERIMENT if projected else ROOT / "benchmark") / "README.md", dest / "README.md")
     data = dict(
-        actors=actors, names=TITLES, cues=targets()[2], landmarks=viewer_landmarks(points, scores), **tables
+        suite="projected" if projected else "benchmark",
+        repo=Path(os.path.relpath(ROOT, dest)).as_posix() + "/",
+        actors=actors,
+        names={m: TITLES[m] for m in dict.fromkeys(r["method"] for r in scores)},
+        cues=targets()[2],
+        landmarks=viewer_landmarks(points, scores),
+        **tables,
     )
+    if projected:
+        data["comparison"] = main_comparison(actors)
+        data["names"].update({r["method"]: TITLES[r["method"]] for r in data["comparison"]["summary"]})
     text = json.dumps(data, allow_nan=False, separators=(",", ":"))
     (dest / "data.js").write_text("const DATA = " + text + ";\n", encoding="utf-8", newline="\n")
     from .markdown import tables_md
 
     (dest / "RESULTS.md").write_text(tables_md(data), encoding="utf-8", newline="\n")
-    from .audit import verify
-
-    verify(dest)
+    verify(dest, projected=projected)
     remove_obsolete_selections(dest, old, scores)

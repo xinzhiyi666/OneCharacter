@@ -43,13 +43,13 @@ def isolated(rig, out):
     if names != rig.names:
         raise ValueError("Mismatched channels in isolated clip")
     # A hidden tongue with a closed jaw is not equivalent to a missing target.
-    tongue = rig.scene.objects.get("Tongue | dorsum and tip")
+    tongue = rig.anatomy.parts["tongue"]
     neutral = rig.peaks[0]
     result = []
     for name in names:
         ids = np.flatnonzero(np.array(labels) == name)
         peak = int(ids[vals[ids, names.index(name)].argmax()])
-        obj = tongue if name == "tongueOut" and tongue else rig.head
+        obj = tongue[0][0] if name == "tongueOut" and tongue else rig.head
         rig.set(neutral)
         base = xyz(obj.evaluated_get(rig.dg).data.vertices, obj.matrix_world)
         rig.set(vals[peak])

@@ -1,5 +1,7 @@
 """Geometry continuity at increasing sample rates and realized motion coverage."""
 
+from itertools import combinations
+
 import numpy as np
 
 from .protocol import FPS, save_csv, targets
@@ -19,8 +21,13 @@ def jerk(points):
 def describe(points, rate):
     travel = np.linalg.norm(points[-1] - points[0])
     steps = {hz: np.linalg.norm(np.diff(points[:: rate // hz], axis=0), axis=1) for hz in RATES}
+    # Deviation from the linear interpolation of adjacent samples; unlike step
+    # length this vanishes at constant velocity. Smooth curvature can still contribute.
+    residual = np.linalg.norm(np.diff(points, n=2, axis=0), axis=1) / 2.0
     active = travel >= MIN_TRAVEL
     return dict(
+        residual_mm=float(residual.max()),
+        residual_sample=int(residual.argmax()) + 1,
         travel_mm=travel,
         active=int(active),
         **{f"peak{hz}_mm": steps[hz].max() for hz in RATES},
@@ -38,6 +45,19 @@ def metrics(source):
     _, values, cues, peaks = targets()
     pairs, traces, clip = source["pairs"], source["traces"], source["clip"]
     probes, supported = source["probes"], source["supported"]
+    if not np.array_equal(pairs, list(combinations(range(11), 2))):
+        raise ValueError("Expected each of the 55 cue pairs exactly once, in protocol order")
+    if list(probes) != [
+        "mouthSmileLeft",
+        "mouthSmileRight",
+        "eyeBlinkLeft",
+        "eyeBlinkRight",
+        "jawOpen",
+        "browInnerUp",
+    ]:
+        raise ValueError("Missing or reordered motion probes")
+    if supported.shape != (len(peaks[0]),) or supported.dtype != np.bool_:
+        raise ValueError("Expected a boolean support flag for every control")
     if (
         traces.shape != (55, rate + 1, 6, 3)
         or clip.shape != (len(values), 6, 3)

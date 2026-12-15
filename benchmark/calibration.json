@@ -2,36 +2,40 @@
   "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
   "studios": {
     "heartwing": {
-      "amb": 1.617,
+      "amb": 1.633,
       "front": 0.0,
       "left": 0.0,
-      "right": 0.111,
+      "right": 0.0755,
       "top": 0.0
     },
     "skye": {
-      "amb": 1.548,
-      "front": 0.107,
-      "left": 0.06,
+      "amb": 1.6559,
+      "front": 0.092,
+      "left": 0.0576,
       "right": 0.0,
-      "top": 0.131
+      "top": 0.0
     }
   },
   "gray_card": {
-    "sha256": "1c295cf9e3facc9e070edc66e4ef70e74d7e5a58a9c32f5b34b497c16cc7de90",
-    "mean_linear": 0.12840732485838782
+    "sha256": "62d5c0566e69857b2dfd3becfe333dcabdbaff512e8907ce33a19649339dc1bf",
+    "mean_linear": 0.12092551334891147
+  },
+  "gray_card_skye": {
+    "sha256": "275b6c7a738c3aaa336cfb36f6a31defde2d310ccb241a2f7278d3b3e617d5d6",
+    "mean_linear": 0.14511319299634384
   },
   "rodin": {
-    "sha256": "b4eea8ac58cff62ee73e8e0c2ba5f7c566d1c5ff6fe6e0e0abb7dbbf33cde2cf",
+    "sha256": "29398c584211dbf19febbf6c69e9210b0da8c71a7ee68c915bae268ba9968899",
     "matrix": [
       [
-        1.1079978854357773,
+        1.1082954357269357,
         0.0,
-        -95.32874174609316
+        -95.30519674920322
       ],
       [
         0.0,
-        1.1079978854357773,
-        -107.71085770625635
+        1.1082954357269357,
+        -107.95404191716321
       ]
     ]
   }

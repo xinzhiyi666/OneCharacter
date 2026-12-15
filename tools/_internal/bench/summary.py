@@ -4,7 +4,7 @@ from itertools import groupby
 
 import numpy as np
 
-from .protocol import DONORS, rows
+from .protocol import DONORS, ROOT, rows
 
 
 def avg(data, key):
@@ -59,8 +59,55 @@ def image_key(r):
     return r["actor"], r["method"], r["mode"]
 
 
+def main_comparison(actors):
+    """Read only the reference columns, never pool main rows into the experiment."""
+    fields = {
+        "summary": ("psnr", "lpips", "nme"),
+        "response": ("gain_db", "delta_nme"),
+        "temporal": ("residual_p95_mm", "warp_max"),
+        "readiness": ("gates_passed",),
+    }
+    tables = {}
+    for name, columns in fields.items():
+        table = []
+        for row in rows(ROOT / "benchmark/results" / f"{name}.csv"):
+            if row["actor"] not in actors or row["method"] not in ("manual",):
+                continue
+            record = dict(actor=row["actor"], method=row["method"])
+            if name == "summary":
+                record["split"] = row["split"]
+            for key in columns:
+                record[key] = float(row[key]) if row[key] else None
+            table.append(record)
+        tables[name] = table
+    return tables
+
+
 def movement_key(r):
     return r["start"], r["end"], r["probe"]
+
+
+def continuity(records):
+    """One worst sample per pair, not one value per vertex or video frame."""
+    peaks = []
+    for _, group in groupby(records, lambda r: (r["start"], r["end"])):
+        probes = list(group)
+        if len(probes) != 6:
+            raise ValueError("Expected six probe traces per transition")
+        peaks.append(max(probes, key=lambda r: float(r["residual_mm"])))
+    if len(peaks) != 55:
+        raise ValueError("Incomplete transition sequence")
+    worst = max(peaks, key=lambda r: float(r["residual_mm"]))
+    shared = [r for r in peaks if "10" not in (r["start"][:2], r["end"][:2])]
+    return dict(
+        residual_p95_mm=pct(peaks, "residual_mm"),
+        residual_shared45_p95_mm=pct(shared, "residual_mm"),
+        residual_max_mm=float(worst["residual_mm"]),
+        residual_pair=f"{worst['start'][:2]} to {worst['end'][:2]}",
+        residual_probe=worst["probe"],
+        residual_sample=int(worst["residual_sample"]),
+        supported_pairs=sum(int(r["supported"]) for r in peaks),
+    )
 
 
 def temporal(root, methods):
@@ -97,6 +144,7 @@ def temporal(root, methods):
             tongue_open_mm=float(
                 next(c["open_jaw_tongue_mm"] for c in channels if c["channel"] == "tongueOut")
             ),
+            **continuity(items),
             active=sum(int(r["active"]) for r in items),
             total=len(items),
             common=len(shared),

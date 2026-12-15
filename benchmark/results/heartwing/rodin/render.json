@@ -7,6 +7,11 @@
     "tongue": "12542b66395dab3fe58fddf7716fb9415738681df0cde5cc191685c5446662b4",
     "blink": "88cb3662976c400f51913af4c921256fad727850ef6505d7c0a191bff4fcb567"
   },
+  "inputs": {
+    "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
+    "tools/_internal/bench/donors.py": "20c3cef8460be755b1645aa0c96a3725f2b5b8f62323a4d2b7ee86e765aa8100",
+    "tools/_internal/pbr.py": "0c6f09f5ecf1250c3e76ae528cce221fee979a42d8355ebb421d31d30025b633"
+  },
   "optix": true,
   "views": [
     [
@@ -32,10 +37,11 @@
   ],
   "pbr": true,
   "studio_lights": {
-    "amb": 1.617,
+    "amb": 1.633,
     "front": 0.0,
     "left": 0.0,
-    "right": 0.111,
+    "right": 0.0755,
     "top": 0.0
-  }
+  },
+  "lighting": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572"
 }

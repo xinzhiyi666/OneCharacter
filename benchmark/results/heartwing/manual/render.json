@@ -2,18 +2,20 @@
   "version": "5.2.0 LTS",
   "optix": true,
   "asset": "d4ce338afa4168154cccfb35ea324c26216ec9f3eccd5f8bc27acc90ec8addd9",
-  "inputs": {},
-  "renderer": "aee73c4179e9ca4def161751d5da1afcd885f0814e1ae69df3d74e4a7ba0cd25",
-  "adapter": "2c67bcf10026da57d960a9aa2745c75396c598ce826e825f59f321f5099697dd",
+  "inputs": {
+    "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
+    "tools/_internal/bench/rig.py": "ff8ee8c7eae1228c1fdca596ffc7517d4f00e07f77fbf5b63e241d522603d1e9"
+  },
   "resolution": 512,
   "width_m": 0.35,
   "studio_lights": {
-    "amb": 1.617,
+    "amb": 1.633,
     "front": 0.0,
     "left": 0.0,
-    "right": 0.111,
+    "right": 0.0755,
     "top": 0.0
   },
+  "lighting": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572",
   "center_m": [
     0.0,
     -0.05999999865889549,

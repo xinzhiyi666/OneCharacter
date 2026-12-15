@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "manual": {
+    "topology": "af07fc93acf029a88bd4978b1eceb98adc9299d1c6352fa6ca35670f8534043e",
+    "skin_slot": 0,
+    "left_eye_center_mm": [
+      38,
+      -90,
+      1739
+    ],
+    "right_eye_center_mm": [
+      -32,
+      -90,
+      1739
+    ],
+    "iris_radius_mm": 5,
+    "aux_vertices": 420,
+    "lower_teeth": [
+      "2fa78119a82a9cd2e540d20c0f888d55521799175827639302fad9023edc5b97",
+      "cea76499e023ddc66a75f6fb16e9ac1b87c92f2f60da682cd02848c798794674",
+      "04a4ec1029549248b710db5fc7d3ddfba7af09b16f16f3922e07a99151b84975",
+      "ba47efa037aec79372f8d4690740d02f1ec0132573caad3cf933a93b41750bde",
+      "c2a93246bd0ed2235bc5715469b74b4b81bc9e246f25a42ace561a7079cd6870",
+      "81caf10ff5d5da0fb3f0255ee808026e742c1eeea08ccb6549934339ded9e39f",
+      "f9482438e1a658d511f1d894942425911830f8332137e30e10a6568de29180cf",
+      "5b61b2d0d392f6d9f9bc6333d6fc88bb53280242645807b5e701eb9d1ca97aab",
+      "5aa15427a1dfc8077769278d2539b8676c4d0450d274e1fb553f1f5ca70fc927",
+      "29a3642c8582539e6cc00a83f531071a33e759dffdb0c908659090607d2de1f7"
+    ],
+    "tongue": [
+      "1ab128f8feb0e50bf6f393312f56a24715d76fb8aa31bc2c5d9d707d4128ad5d"
+    ],
+    "other_oral": [
+      "3b3122a5661ce1bdd848cc19aaaf6542280d08bee47d538a26da1fbac2e9bdf5",
+      "cede0d3b3254e683e20823a03e9e2bfbee1822589ffab9eb97f28ab16491c5bc",
+      "eb37355dd8a10bbf06e41b907ba0135f3ca8cc7a09fa87e6b1da71c0b15cec7b",
+      "099b61df5e7f046b91192064b4f09419faeb062af096ad20ce20890753a78a1d",
+      "40f8434efefc1c1fa34e6591b12f32c224bc51cb2f797152dc8c2126ae8c4ff9",
+      "9987722658c51836517c6adf383e2d95f54494396fada7f7446d3fc8ac38682a",
+      "d4f2860208818437b25a87c19ac66253a04675cbb9708ef018c4bfadc5e011ec",
+      "1b64022a991c21d7ddc8ceee436ec8ff8973470553fa8e66fb189204b1e787f3",
+      "7a093e9eb927a07471a13c52d604ed2c30ae41bfb765eb647eef4727a0df3aed",
+      "156d7a08f9b959b422075eb21d41e739e4c9a07edb952a83fcb798de853d41ec",
+      "9d40f3d83a87cdd984034b2653864f8b8badba137856ab002f62bbafb3d89f9e"
+    ]
+  },
+  "proxy": {
+    "skin_slot": 0
+  }
+}

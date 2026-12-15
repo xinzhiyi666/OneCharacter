@@ -1,6 +1,13 @@
-# Heartwing controls
+# Character controls
 
-These are independent inputs to the [build and preview workflow](../../README.md#inputs-and-preparation), not labels inferred from the five images. CSVs use an LF line ending, a zero-based `frame` and `seconds = round(frame / 24, 6)`. Add one to get the Blender frame. The two historical exports document the original choices.
+The animation curves are independent inputs to the [build and preview workflow](../../README.md#inputs-and-preparation), not labels inferred from the illustrations. CSVs use an LF line ending, a zero-based `frame` and `seconds = round(frame / 24, 6)`. Add one to get the Blender frame. The two historical exports document the original choices.
+
+## Benchmark inputs
+
+The following records are for evaluation only. Neither is required to build or drive the neutral character.
+
+- [Face regions](face/anatomy.json) bind specific topologies to eye, dental, tongue and skin regions. The [diagnostic protocol](../../benchmark/README.md#head-diagnostics) explains the coordinate system and what is measured. A topology change requires new annotations, not just a new checksum.
+- [Studio calibration](lighting/studios.json) is derived from each actor's neutral drawing and five procedural clay passes. Store the bases at 0.25 unit power in 16-bit linear PNG; the fitter restores unit scale and rejects clipped images. Regenerate all six files with `python tools/benchmark.py lighting` before a fresh run. No candidate renders or expression references enter the fit.
 
 ## Face
 

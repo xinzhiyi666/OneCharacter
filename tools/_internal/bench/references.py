@@ -7,9 +7,11 @@ import numpy as np
 
 from .models import cached_model
 from .protocol import (
+    EYE_LINE_PX,
     FACE_CSV,
     INPUTS,
     MODEL_HASH,
+    OUTER_EYE_SPAN_PX,
     SIZE,
     candidates,
     dump,
@@ -74,8 +76,8 @@ def images(actor):
 def framing(points):
     # Normalize unequal illustration framing without fitting any rendered pixels.
     left, right = points[[33, 263]]
-    scale = SIZE * 0.375 / np.linalg.norm(right - left)
-    shift = SIZE * np.array([0.5, 0.42]) - 0.5 * (left + right) * scale
+    scale = OUTER_EYE_SPAN_PX / np.linalg.norm(right - left)
+    shift = np.array([SIZE * 0.5, EYE_LINE_PX]) - 0.5 * (left + right) * scale
     return np.column_stack([np.eye(2) * scale, shift])
 
 

@@ -99,14 +99,14 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <header>
 <h1>OneCharacter <span>/ Facial benchmark</span></h1>
 <nav class="group tabs" id="actors" aria-label="Identity"></nav>
-<nav class="group links"><a href="README.md">Protocol</a><a href="results/scores.csv" download>Scores CSV</a><a href="results/temporal.csv" download>Motion CSV</a><a href="results/readiness.csv" download>Readiness CSV</a></nav>
+<nav class="group links"><a href="README.md">Protocol</a><a href="results/scores.csv" download>Scores CSV</a><a href="results/temporal.csv" download>Motion CSV</a><a href="results/readiness.csv" download>Head checks CSV</a></nav>
 </header>
 <main>
 <section>
 <div class="row">
 <h2 id="identity"></h2>
 <div class="group">
-<label>Poses <select id="split">
+<label>Appearance <select id="split">
 <option value="all11">All 11</option><option value="shared10">Excluding tongue (10)</option>
 <option value="nonneutral10">Excluding neutral (10)</option>
 <option value="source5">Rodin source poses (5)</option>
@@ -115,11 +115,11 @@ select{max-width:220px}figcaption small{font-size:11px}}
 </div>
 </div>
 <div class="scroll" id="summary"></div>
-<p class="note">Unified 5-axis paper summary: <strong>(1) Identity &amp; Appearance</strong> (Joint PSNR, LPIPS, NME on the selected pose split), <strong>(2) Expression Response</strong> (Gain vs frozen neutral &amp; ΔNME on 9 shared non-neutral poses), <strong>(3) Motion Continuity</strong> (3D threshold Jump &amp; 2D peak RGB Flicker), <strong>(4) Neck Continuity</strong> (P95 skin slip across 27 motions, with rigid control in parentheses), and <strong>(5) 3D Asset Readiness</strong> (5 binary hard gates). Full raw diagnostics remain in <code>results/*.csv</code>.</p>
+<p class="note">PSNR averages the best frame and view per pose. Response uses a fixed camera. The appearance subset changes only PSNR, LPIPS and NME. <span id="context"></span></p>
 <details id="scans"><summary id="scan-score"></summary><div class="scroll" id="scan-files"></div></details>
 <details id="sources"><summary>Source assets &amp; pose support</summary><div class="scroll" id="source-list"></div></details>
 <details id="response">
-<summary>Driven vs frozen neutral · 9 shared expressions</summary>
+<summary>Expression response · fixed camera, 9 poses</summary>
 <div class="scroll" id="driven"></div>
 <p class="note" id="driven-note"></p>
 </details>
@@ -136,9 +136,9 @@ select{max-width:220px}figcaption small{font-size:11px}}
 </div>
 <nav id="strip" aria-label="Expression"></nav>
 <div class="grid" id="frames"></div>
-<p class="note" id="trace"></p>
 <details id="parameters">
 <summary>Camera settings and native renders</summary>
+<p class="note" id="trace"></p>
 <div class="scroll" id="cameras"></div>
 </details>
 </section>
@@ -149,8 +149,10 @@ select{max-width:220px}figcaption small{font-size:11px}}
 </div>
 <video controls muted playsinline preload="metadata" aria-label="Synchronized expression playback"></video>
 <label class="scrub">Frame <input id="scrub" type="range" min="0" max="287" step="1" value="0"><output id="frame" for="scrub">F000 / 287</output></label>
+<details id="motion-details">
+<summary>Transition diagnostics and worst frames</summary>
 <div class="scroll" id="transitions"></div>
-<p class="note">3D Jump is the left-smile-probe displacement across an input threshold ε = 0.00002 during laugh release (Step 24→192 Hz shows whether peak step converges ~8× under 8× sampling). 2D Flicker reports motion-compensated RGB residual (P95 / Peak) on moving pairs only; full jerk and coverage metrics remain in <a href="results/temporal.csv">temporal.csv</a>.</p>
+<p class="note">3D residual is the distance to the midpoint of adjacent samples at 192 Hz. Take the peak across six probes per transition, then the 95th percentile across all 55 pairs. Smooth curvature can contribute; a static face scores zero. The laugh threshold test is separate. 2D flicker uses motion-compensated RGB on moving pairs. <a href="results/temporal.csv">Coverage and jerk</a>.</p>
 <div class="row"><h3>Left smile probe · 192 Hz</h3><div id="legend" class="group"></div>
 <select id="metric" aria-label="Probe measurement"><option value="step">Step size (mm)</option><option value="distance">Distance to neutral (mm)</option></select></div>
 <canvas id="plot" aria-label="Distance to neutral over a one-second laugh release, 192 Hz"></canvas>
@@ -158,25 +160,45 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <div class="row"><h3>Transition evidence</h3><label>Method <select id="sample"></select></label></div>
 <div class="grid" style="--n:4" id="samples"></div>
 <p class="note" id="history"></p>
+</details>
 </section>
 <section id="readiness">
-<h2>3D asset readiness</h2>
+<details id="head-details">
+<summary>Head checks and measurements</summary>
 <div class="scroll" id="readiness-table"></div>
-<p class="note">Five objective hard gates for game-ready 3D assets: 3D head closure (depth ≥ 150 mm, back &amp; profile outward-facing ≥ 60%), conformal UV unwrap (P95 Jacobian anisotropy ≤ 3.5, smear ≤ 15%), split-lip oral cavity at 03 Laugh (interior ≥ 25%, lip stretch P99 ≤ 25×), articulated teeth &amp; eyes (teeth ≥ 2 mm, eye ≥ 3 mm), and relightable PBR skin (dark-room luma ≤ 25, left-vs-right single-light RMS ≥ 25 and asymmetry ≥ 20). <a href="results/readiness.csv">Readiness CSV</a> · <a href="../experiments/projected-controls/README.md">Projected controls failure evidence (TPS &amp; 2.5D)</a></p>
+<p class="note">Five pilot checks on the evaluated head: 3D head closure (depth ≥ 150 mm, back &amp; profile outward-facing ≥ 60%), conformal UV unwrap (P95 Jacobian anisotropy ≤ 3.5, smear ≤ 15%), oral recess or registered dental surfaces at 03 Laugh (interior ≥ 25%, lip stretch P99 ≤ 25×), articulated teeth &amp; eyes (lower teeth ≥ 2 mm, each eye ≥ 3 mm; P95 over registered vertices), and direct light response (dark-room luma ≤ 25, left-vs-right single-light RMS ≥ 25 and asymmetry ≥ 20). <a href="results/readiness.csv">Head checks CSV</a> · <a id="other-suite" href="../experiments/projected-controls/README.md">Projected controls experiment</a></p>
+</details>
 <div id="readiness-strips"></div>
 </section>
 <section id="body">
-<h2>Neck attachment</h2>
+<details><summary>Neck attachment</summary>
 <div class="scroll" id="neck"></div>
 <p class="note">P95 across 2,046 frames (27 Mixamo motions) of 72-sector spatial P95 slip. Compare each rig with its own rigid control. <a href="results/neck.csv">Per-motion measurements</a></p>
+</details>
 </section>
-<footer>OneCharacter / v1 pilot. Development references, not a blinded test. Character assets are for noncommercial study under the <a href="../LICENSE.md">asset license</a>.</footer>
+<footer>OneCharacter / v2 pilot. Development references, not a blinded test. Character assets are for noncommercial study under the <a href="../LICENSE.md">asset license</a>.</footer>
 </main>
 <script src="data.js"></script>
 <script>
 
 const $ = id => document.getElementById(id);
 const {actors, names, cues} = DATA;
+const projected = DATA.suite === 'projected';
+const repo = DATA.repo || (projected ? '../../' : '../');
+document.querySelector('footer a').href = repo+'LICENSE.md';
+$('other-suite').href = repo+(projected?'benchmark/RESULTS.md':'experiments/projected-controls/README.md');
+if(projected){
+  document.title = 'OneCharacter | Projected controls';
+  document.querySelector('h1 span').textContent = '/ Projected controls experiment';
+  $('other-suite').textContent = 'Main benchmark';
+  $('context').innerHTML='Italics: <a href="'+repo+'benchmark/RESULTS.md">PBR controls</a>. The projections reuse the neutral image.';
+}else{
+  $('context').textContent='Neck slip includes the rigid control in parentheses. Head checks are not engine certification.';
+}
+for(const a of document.querySelectorAll('a[href^="results/"][href$=".csv"]')){
+  const key=a.getAttribute('href').split('/').pop().split('.')[0];
+  if(!DATA[key]?.length) a.remove();
+}
 let actor = Object.keys(actors)[0], pose = 2, clip = 'expressions';
 const identity = () => actors[actor];
 const title = s => s[0].toUpperCase() + s.slice(1);
@@ -201,36 +223,37 @@ function table(node,headers,rows,main=-1) {
       '</tr>').join('')+'</tbody></table>';
 }
 function source(path){
-  return '<a href="../'+path+'" title="'+path+'">'+path.split('/').pop()+'</a>';
+  return '<a href="'+repo+path+'" title="'+path+'">'+path.split('/').pop()+'</a>';
 }
 function summary() {
   const split=$('split').value;
   const lines=[], srcLines=[];
-  for(const m of identity().animated){
-    const r=DATA.summary.find(x=>x.actor===actor&&x.method===m&&x.split===split);
-    if(!r)continue;
-    const resp=DATA.response.find(x=>x.actor===actor&&x.method===m);
-    const temp=DATA.temporal.find(x=>x.actor===actor&&x.method===m);
-    const rdy=(DATA.readiness||[]).find(x=>x.actor===actor&&x.method===m);
-    const nk=DATA.neck.find(x=>x.actor===actor&&x.method===m&&x.action==='All');
-    const gain=resp?(resp.gain_db>=0?'+':'')+fmt(resp.gain_db):'—';
-    const ready=rdy?(rdy.gates_passed===5?rdy.gates_passed+'/5'+(rdy.verdict.includes('head')?' (head)':''):'<span class="warn">'+rdy.gates_passed+'/5</span>'):'—';
-    lines.push([
-      names[m],
-      fmt(r.psnr),
-      fmt(r.lpips,3),
-      pct(r.nme),
-      gain,
+  function add(data,m,reference=false){
+    const find=(items)=>items.find(r=>r.actor===actor&&r.method===m);
+    const r=find(data.summary.filter(row=>row.split===split));
+    if(!r)return;
+    const resp=find(data.response),temp=find(data.temporal),head=find(data.readiness);
+    const line=[
+      names[m],fmt(r.psnr),fmt(r.lpips,3),pct(r.nme),
+      resp?(resp.gain_db>=0?'+':'')+fmt(resp.gain_db):'—',
       resp?pct(resp.delta_nme):'—',
-      temp?fmt(temp.epsilon_mm,4):'—',
-      temp?fmt(temp.warp_max):'—',
-      nk?fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+')':'—',
-      ready
-    ]);
-    srcLines.push([names[m],r.supported+'/'+r.count,fmt(r.ssim,3),source(identity().sources[m][0])]);
+      temp?fmt(temp.residual_p95_mm,5):'—',
+      temp?fmt(temp.warp_max):'—'
+    ];
+    if(!projected){
+      const nk=find(DATA.neck.filter(x=>x.action==='All'));
+      line.push(nk?fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+')':'—');
+    }
+    line.push(head?'<span class="'+(head.gates_passed<5?'warn':'')+'">'+head.gates_passed+'/5</span>':'—');
+    lines.push(reference?line.map(v=>'<em>'+v+'</em>'):line);
+    if(!reference)srcLines.push([names[m],r.supported+'/'+r.count,identity().sources[m].map(source).join('<br>')]);
   }
-  table($('summary'),['Method','PSNR (dB) ↑','LPIPS ↓','NME ↓','Resp. Gain ↑','ΔNME ↓','3D Jump (mm) ↓','2D Flicker ↓','Neck Slip (mm) ↓','3D Ready'],lines,1);
-  table($('source-list'),['Method','Pose support','SSIM ↑','Source file'],srcLines);
+  identity().animated.forEach(m=>add(DATA,m));
+  if(projected)for(const m of ['manual'])add(DATA.comparison,m,true);
+  const columns=['Method','PSNR (dB) ↑','LPIPS ↓','NME ↓','Resp. Gain ↑','ΔNME ↓','3D Residual (mm) ↓','2D Flicker ↓'];
+  if(!projected)columns.push('Neck Slip (mm) ↓');
+  table($('summary'),[...columns,'Head checks'],lines,1);
+  table($('source-list'),['Method','Pose support','Source files'],srcLines);
   const scan=DATA.summary.find(r=>r.actor===actor&&r.method==='rodin'&&r.split==='source5');
   $('scans').hidden=!scan;
   if(scan){
@@ -261,10 +284,7 @@ function frames(){
     if(!r)continue;
     const label=names[m];
     const pair=(a,b)=>'<span class="reading"><span>'+a+'</span><span>'+b+'</span></span>';
-    const note=pair(r.frame==null?'Static scan':'F'+r.frame,'Y '+r.yaw+'° / P '+r.pitch+'°')+
-      pair('SSIM '+fmt(r.ssim,3),'LPIPS '+fmt(r.lpips,3))+
-      pair('Lid '+pct(r.lids_error),'Lip '+pct(r.lips_error))+
-      pair('NME '+pct(r.nme),r.supported?'':'<span class="warn">No tongue</span>');
+    const note=pair(r.frame==null?'Static scan':'F'+r.frame,r.supported?'':'<span class="warn">No tongue</span>');
     pictures.push(image(r.image,label,fmt(r.psnr)+' dB',note,mask(pose)+'.png'));
     settings.push([label,r.frame??'n/a',r.yaw,r.pitch,fmt(r.dx),fmt(r.dy),fmt(100*r.zoom)+'%',fmt(r.roll),
         '<a target="_blank" rel="noopener" href="'+r.render+'">Native PNG</a>',
@@ -312,10 +332,10 @@ $('transitions').onclick=e=>{
   seekFrame();
   video.scrollIntoView({block:'center'});
 };
-const palette={manual:'#bd4728'};
+const palette={tps:'#007460',proxy:'#bd4728',manual:'#bd4728'};
 function draw(x=null){
   const series=Object.entries(identity().traces).map(([m,t])=>[m,t[$('metric').value]]);
-  if(!series.length)return;
+  if(!series.length||!$('motion-details').open)return;
   const canvas=$('plot'), ctx=canvas.getContext('2d');
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
   canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
@@ -347,6 +367,7 @@ function draw(x=null){
 $('plot').onpointermove=e=>draw(e.offsetX);
 $('plot').onpointerleave=()=>draw();
 $('metric').onchange=()=>draw();
+$('motion-details').ontoggle=()=>draw();
 window.addEventListener('resize',()=>draw());
 function evidence(){
   const m=$('sample').value;
@@ -359,7 +380,8 @@ function evidence(){
   const link='results/'+actor+'/'+m+'/';
   const history=DATA.archived.find(x=>x.actor===actor&&x.method===m);
   const test=r.muted_epsilon_mm==null?'':'Left smile jump: '+fmt(r.epsilon_mm,5)+' mm with the laugh corrective, '+fmt(r.muted_epsilon_mm,5)+' mm when muted for this measurement only.<br>';
-  $('history').innerHTML=test+'<a href="'+link+'laugh-release.csv">Threshold test</a> · <a href="'+link+'release-trace.csv">Probe samples</a> · <a href="'+link+'geometry.npz" download>3D traces</a> · <a href="'+link+'channels.csv">Isolated responses</a> · <a href="'+link+
+  const worst='Worst 3D pair '+r.residual_pair+' · '+r.residual_probe+' · sample '+r.residual_sample+' at 192 Hz. ';
+  $('history').innerHTML=worst+test+'<a href="'+link+'laugh-release.csv">Threshold test</a> · <a href="'+link+'release-trace.csv">Probe samples</a> · <a href="'+link+'geometry.npz" download>3D traces</a> · <a href="'+link+'channels.csv">Isolated responses</a> · <a href="'+link+
     'transitions.csv">All transitions</a> · <a href="'+link+'render-residual.csv">Controlled residuals</a>'+
     (history?' · <a href="'+link+'mp4-residual.csv">Original edit</a>: '+history.pairs+' moving pairs, peak at F'+history.worst_frame+
     ' (<a href="'+base+'edit-before.png">before</a> / <a href="'+base+'edit-after.png">after</a>; not synchronized with other edits).':'');
@@ -371,11 +393,13 @@ function selectActor(a){
   summary();
   const driven=DATA.response.filter(r=>r.actor===actor);
   $('response').hidden=!driven.length;
-  table($('driven'),['Method','Fixed PSNR (dB)','Gain (dB) ↑','Improved','ΔNME ↓'],
-    driven.map(r=>[names[r.method],fmt(r.fixed_db),(r.gain_db>=0?'+':'')+fmt(r.gain_db),r.improved+'/'+r.count,pct(r.delta_nme)]),2);
   if(driven.length){
-    $('driven-note').innerHTML='Same rig and fixed camera across 9 shared non-neutral poses (02–09, 11; 9/9 detected). Frozen-neutral baseline ΔNME = '+
-      pct(driven[0].frozen_nme)+'. <a href="results/response-poses.csv">Per-pose measurements</a> · <a href="results/landmarks.json">Detected landmarks</a>';
+    const misses=driven.filter(r=>r.detected<r.count);
+    table($('driven'),['Method','Driven (dB)','Frozen (dB)','Improved'],
+      driven.map(r=>[names[r.method],fmt(r.fixed_db),fmt(r.frozen_db),r.improved+'/'+r.count]));
+    $('driven-note').innerHTML='Same pose set (02–09, 11), no per-pose alignment. '+
+      misses.map(r=>names[r.method]+': '+r.detected+'/'+r.count+' detected. ').join('')+
+      '<a href="results/response-poses.csv">Per-pose measurements</a> · <a href="results/landmarks.json">Detected landmarks</a>';
   }
   const items={};
   cues.forEach((cue,i)=>{
@@ -391,24 +415,29 @@ function selectActor(a){
   $('motion').hidden=!identity().animated.length;
   if(identity().animated.length)playback(clip);
   const motion=DATA.temporal.filter(r=>r.actor===actor);
-  table($('transitions'),['Method','3D Jump (mm) ↓','Step 24 → 192 Hz (mm)','2D Flicker (P95 / Peak RGB) ↓','Worst Frame'],
-    motion.map(r=>[names[r.method],fmt(r.epsilon_mm,4),fmt(r.left24_mm,3)+' → '+fmt(r.left192_mm,3),
+  table($('transitions'),['Method','3D P95 / Max (mm)','Supported / Active','2D Flicker (P95 / Peak RGB)','Worst frame'],
+    motion.map(r=>[names[r.method],fmt(r.residual_p95_mm,5)+' / '+fmt(r.residual_max_mm,5),
+      r.supported_pairs+'/55 · '+r.active+'/'+r.total,
       fmt(r.warp_p95)+' / '+fmt(r.warp_max),
       '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),1);
   $('legend').innerHTML=identity().animated.map(m=>'<span style="border-color:'+palette[m]+'">'+names[m]+'</span>').join('');
   if(identity().animated.length){draw();evidence()}
   const ready=(DATA.readiness||[]).filter(r=>r.actor===actor);
   $('readiness').hidden=!ready.length;
-  table($('readiness-table'),['Method','Closure (Back %) ↑','UV (P95) ↓','Oral (% / Stretch ↓)','Parts (T / E / Tg mm)','Relight (Dark ↓ / L-R ↑)','Verdict'],
-    ready.map(r=>[names[r.method],fmt(r.back_frontface_pct,1)+'%',fmt(r.uv_anisotropy_p95),
-      fmt(r.oral_cavity_pct,1)+'% / '+fmt(r.mouth_stretch_p99,1)+'×',
-      fmt(r.teeth_move_mm,1)+' / '+fmt(r.eye_move_mm,1)+' / '+fmt(r.tongue_move_mm,1),
-      fmt(r.dark_luma,1)+' / '+fmt(r.relight_lr_rms,1),
-      r.gates_passed===5?r.verdict:'<span class="warn">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span>']),6);
+  const gates=['gate_closure','gate_uv','gate_oral','gate_parts','gate_relight'];
+  table($('readiness-table'),['Method','Closure','UV','Mouth','Teeth & eyes','Light'],
+    ready.map(r=>[names[r.method],...gates.map(g=>r[g]?'Pass':'<span class="warn">Fail</span>')]));
+  if(!projected)$('head-details').append($('readiness-strips'));
   $('readiness-strips').innerHTML=ready.map(r=>
-    '<figure><a href="'+r.strip+'" target="_blank" rel="noopener"><img src="'+r.strip+'" alt="'+names[r.method]+' 3D readiness strip"></a>'+
-    '<figcaption><div class="row"><strong>'+names[r.method]+'</strong><span class="'+(r.gates_passed===5?'value':'warn')+'">'+r.verdict+'</span></div>'+
-    '<small>0° Front · +90° Profile · 180° Back · 03 Laugh Mouth · Dark (No Lights) · Left Light · Right Light</small></figcaption></figure>'
+    '<figure><a href="'+r.strip+'" target="_blank" rel="noopener"><img src="'+r.strip+'" alt="'+names[r.method]+' head diagnostics"></a>'+
+    '<figcaption><div class="row"><strong>'+names[r.method]+'</strong><span class="'+(r.gates_passed===5?'value':'warn')+'">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span></div>'+
+    (!r.oral_samples?'<small>No measurable 36 mm aperture in the frontal laugh render.</small>':
+      r.oral_overlay_hits===r.oral_samples&&r.oral_jaw_delta_mm===0&&[0,null].includes(r.oral_tongue_delta_mm)?
+      '<small>'+fmt(r.oral_cavity_pct)+'% reach 8 mm depth on the overlay. No separate tooth is visible at these samples. The available jaw and tongue probes give zero median change in visible depth.</small>':'')+
+    '<small>0° Front · +90° Profile · 180° Back · 03 Laugh Mouth · Dark (No Lights) · Left Light · Right Light</small>'+
+    '<small><a href="results/'+actor+'/'+r.method+'/readiness.json">Measurements</a> · '+
+    '<a href="Media/images/'+actor+'/'+r.method+'/mouth-probe.png">Mouth probe</a> · '+
+    '<a href="Media/images/'+actor+'/'+r.method+'/face-mask.png">Lighting mask</a></small></figcaption></figure>'
   ).join('');
   const body=DATA.neck.filter(r=>r.actor===actor&&r.action==='All');
   $('body').hidden=!body.length;

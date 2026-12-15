@@ -13,6 +13,8 @@ from .references import load_image
 TITLES = {
     "manual": "Manual v02",
     "rodin": "Rodin scans",
+    "tps": "TPS projection",
+    "proxy": "2.5D puppet",
 }
 
 

@@ -17,12 +17,6 @@ def raw(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=str(SOURCE / kind / f"skye-{kind}-pbr-detail-10.glb"))
-    (model,) = bpy.context.selected_objects
-    tree = model.active_material.node_tree
-    (tex,) = [n for n in tree.nodes if n.type == "TEX_IMAGE"]
-    shader = tree.nodes.new("ShaderNodeEmission")
-    tree.links.new(tex.outputs["Color"], shader.inputs["Color"])
-    tree.links.new(shader.outputs[0], tree.nodes["Material Output"].inputs["Surface"])
 
     camera = bpy.data.cameras.new("Review")
     scene.camera = bpy.data.objects.new("Back", camera)
@@ -30,8 +24,18 @@ def raw(kind):
     return scene
 
 
-def rear_input():
+def rear_input(dest):
+    from _internal.rodin_hair import selection_image
+
     scene = raw("body")
+    # This specific image predates the PBR exports: preserve the Rodin input.
+    model = next(o for o in scene.objects if o.type == "MESH")
+    tree = model.active_material.node_tree
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = selection_image(SOURCE / "body/skye-body-pbr-detail-10.glb")
+    shader = tree.nodes.new("ShaderNodeEmission")
+    tree.links.new(tex.outputs["Color"], shader.inputs["Color"])
+    tree.links.new(shader.outputs[0], tree.nodes["Material Output"].inputs["Surface"])
     camera = scene.camera.data
     camera.type, camera.ortho_scale = "ORTHO", 0.395
     scene.camera.location = (0, 3, 1.72)
@@ -46,7 +50,7 @@ def rear_input():
     scene.view_settings.view_transform = "Standard"
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.filepath = str(SOURCE / "neutral/skye-neutral-back-source.png")
+    scene.render.filepath = str(dest / "skye-neutral-back-source.png")
     bpy.ops.render.render(write_still=True)
 
 
@@ -54,7 +58,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=["rear-input"])
     parser.add_argument("--optix", action="store_true")
-    parser.add_argument("--dest", type=Path, default=ROOT / "benchmark")
+    parser.add_argument("--dest", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.operation == "rear-input":
-        rear_input()
+        rear_input((args.dest or ROOT / "scratch/skye-rear").resolve())

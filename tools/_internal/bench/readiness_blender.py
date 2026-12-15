@@ -1,10 +1,4 @@
-"""Blender-side 3D asset readiness diagnostics and panel renderer (bpy + numpy only).
-
-Invoked by tools/check_readiness.py inside Blender:
-    blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
-        -P tools/_internal/bench/readiness_blender.py -- \
-        --actor heartwing --method manual --out-dir scratch/readiness/heartwing/manual --optix
-"""
+"""Disposable worker for the seven diagnostic panels and region measurements."""
 
 import argparse
 import sys
@@ -18,59 +12,12 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from _internal.bench.capture import CENTER, WIDTH_M, orbit, studio
-from _internal.bench.protocol import ROOT, dump, targets
-from _internal.bench.readiness import triangle_stretch, uv_anisotropy
+from _internal.bench.protocol import dump, sha
+from _internal.bench.readiness import MOUTH_PANEL_M, triangle_stretch, uv_anisotropy
 from _internal.bench.rig import Rig, xyz
+from _internal.bench.visibility import face_mask, mouth
 
 PANEL_SIZE = 256
-ORAL_KEYWORDS = (
-    "teeth",
-    "dental",
-    "maxillary",
-    "mandibular",
-    "palatal",
-    "tongue",
-    "fluid",
-    "occ",
-    "laugh",
-    "open vowel",
-)
-HAIR_KEYWORDS = ("hair", "crown")
-
-
-class ProjectedRig:
-    """Thin Rig adapter for experimental TPS / 2.5D puppet .blend files."""
-
-    def __init__(self, path):
-        self.path = Path(path)
-        bpy.ops.wm.open_mainfile(filepath=str(self.path), use_scripts=False)
-        self.scene = bpy.context.scene
-        self.scene.frame_set(1)
-        self.names, self.values, self.cues, self.peaks = targets()
-        self.manual = False
-        self.head = next(o for o in self.scene.objects if o.type == "MESH" and not o.hide_render)
-        self.keys = self.head.data.shape_keys
-        self.ctrl = self.keys.key_blocks
-        self.dg = bpy.context.evaluated_depsgraph_get()
-        self.set(self.peaks[0])
-
-    def set(self, values):
-        for name, v in zip(self.names, values, strict=True):
-            if name in self.ctrl:
-                self.ctrl[name].value = float(v)
-        self.keys.update_tag()
-        self.dg.update()
-
-
-def load_rig(actor, method, experiment_root=None):
-    if method in ("tps", "proxy"):
-        root = Path(experiment_root or (ROOT / "scratch/experiments/projected-controls"))
-        fname = "tps.blend" if method == "tps" else "puppet-25d.blend"
-        path = root / actor / fname
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing experimental blend: {path}")
-        return ProjectedRig(path)
-    return Rig(method, actor)
 
 
 def _active_uv_for_material(mat, mesh):
@@ -124,13 +71,6 @@ def _active_uv_for_material(mat, mesh):
     return found[0] if found else fallback
 
 
-def _primary_skin_material_index(mesh):
-    for i, m in enumerate(mesh.materials):
-        if m and m.name.startswith("M_Face"):
-            return i
-    return 0 if len(mesh.materials) else -1
-
-
 def _triangulate_polys(mesh, poly_filter):
     v_tris = []
     l_tris = []
@@ -156,7 +96,7 @@ def measure_uv(rig):
     eo = rig.head.evaluated_get(dg)
     mesh = eo.data
     verts_m = xyz(mesh.vertices, eo.matrix_world) * 0.001
-    skin_idx = _primary_skin_material_index(mesh)
+    skin_idx = rig.anatomy.skin
     mat = mesh.materials[skin_idx] if skin_idx >= 0 else None
     uv_name = _active_uv_for_material(mat, mesh)
     if not uv_name:
@@ -231,24 +171,15 @@ def measure_closure(rig):
     else:
         depth_mm = 0.0
 
-    has_hair_obj = any(
-        o.type == "MESH"
-        and not o.hide_render
-        and any(k in o.name.lower() for k in HAIR_KEYWORDS)
-        for o in scene.objects
-    )
-    head_max_z = max((z for _, z, _ in front_hits), default=0.0)
-    has_3d_hair = int(has_hair_obj or head_max_z >= 1.875)
-
     return dict(
         head_depth_mm=round(depth_mm, 2),
         back_frontface_pct=round(back_pct, 2),
         profile_frontface_pct=round(prof_pct, 2),
-        has_3d_hair=has_3d_hair,
     )
 
 
-def _locate_mouth_box(rig):
+def measure_mouth_stretch(rig):
+    """Keep the original rest-skin triangle selection independent of the visible aperture."""
     rig.set(rig.peaks[0])
     dg0 = bpy.context.evaluated_depsgraph_get()
     eo0 = rig.head.evaluated_get(dg0)
@@ -267,115 +198,23 @@ def _locate_mouth_box(rig):
     if len(movers) >= 5:
         x_mid = float(np.median(v0[movers, 0]))
         z_lip0 = float(np.percentile(v0[movers, 2], 85))
-        z_low = float(np.percentile(v1[movers, 2], 70))
     else:
-        x_mid, z_lip0, z_low = 0.0, 1.675, 1.655
-    if z_lip0 - z_low < 0.008:
-        z_low = z_lip0 - 0.015
-    return x_mid, z_lip0, z_low, v0, v1
-
-
-def _is_oral_hit(obj, poly_idx):
-    name = obj.name.lower()
-    if any(k in name for k in ORAL_KEYWORDS):
-        return True
-    mesh = obj.data
-    if 0 <= poly_idx < len(mesh.polygons):
-        mat_idx = mesh.polygons[poly_idx].material_index
-        if 0 <= mat_idx < len(mesh.materials) and mesh.materials[mat_idx]:
-            mname = mesh.materials[mat_idx].name.lower()
-            if any(k in mname for k in ORAL_KEYWORDS):
-                return True
-    return False
-
-
-def measure_oral_and_stretch(rig):
-    x_mid, z_lip0, z_low, v0, v1 = _locate_mouth_box(rig)
+        x_mid, z_lip0 = 0.0, 1.675
 
     rig.set(rig.peaks[0])
     dg0 = bpy.context.evaluated_depsgraph_get()
     eo0 = rig.head.evaluated_get(dg0)
     mesh0 = eo0.data
-    skin_idx = _primary_skin_material_index(mesh0)
+    skin_idx = rig.anatomy.skin
 
     def is_mouth_poly(p):
         if skin_idx >= 0 and p.material_index != skin_idx:
             return False
         c = v0[p.vertices[0]]
-        return (
-            abs(c[0] - x_mid) <= 0.036
-            and c[1] < -0.055
-            and (z_lip0 - 0.022) <= c[2] <= (z_lip0 + 0.015)
-        )
+        return abs(c[0] - x_mid) <= 0.036 and c[1] < -0.055 and (z_lip0 - 0.022) <= c[2] <= (z_lip0 + 0.015)
 
     mouth_tris, _ = _triangulate_polys(mesh0, is_mouth_poly)
-    stretch = triangle_stretch(v0, v1, mouth_tris)
-
-    rig.set(rig.peaks[2])
-    dg = bpy.context.evaluated_depsgraph_get()
-    scene = rig.scene
-
-    rim_ys = []
-    for x in np.linspace(x_mid - 0.018, x_mid + 0.018, 13):
-        for z in (z_lip0 + 0.008, z_low - 0.006):
-            hit, loc, _, _, _, _ = scene.ray_cast(
-                dg, Vector((float(x), -1.0, float(z))), Vector((0.0, 1.0, 0.0))
-            )
-            if hit:
-                rim_ys.append(float(loc.y))
-    y_rim = float(np.median(rim_ys)) if rim_ys else -0.10
-
-    ax = np.linspace(x_mid - 0.018, x_mid + 0.018, 32)
-    az = np.linspace(z_low + 0.002, z_lip0 + 0.002, 24)
-    recess_mm = []
-    oral_hits = 0
-    total_hits = 0
-    for x in ax:
-        for z in az:
-            hit, loc, _, poly_idx, obj, _ = scene.ray_cast(
-                dg, Vector((float(x), -1.0, float(z))), Vector((0.0, 1.0, 0.0))
-            )
-            if not hit:
-                continue
-            total_hits += 1
-            depth = max(0.0, (float(loc.y) - y_rim) * 1000.0)
-            recess_mm.append(depth)
-            if depth >= 8.0 or _is_oral_hit(obj, poly_idx):
-                oral_hits += 1
-
-    oral_pct = 100.0 * oral_hits / max(1, total_hits)
-    oral_depth = float(np.percentile(recess_mm, 75)) if recess_mm else 0.0
-
-    return (
-        dict(
-            oral_cavity_pct=round(oral_pct, 2),
-            oral_depth_mm=round(oral_depth, 2),
-            mouth_stretch_p99=round(stretch["p99"], 3),
-        ),
-        (x_mid, 0.5 * (z_lip0 + z_low)),
-    )
-
-
-def _max_scene_disp(rig, v0, v1, obj_filter=None):
-    rig.set(v0)
-    dg0 = bpy.context.evaluated_depsgraph_get()
-    pts0 = {}
-    for o in rig.scene.objects:
-        if o.type == "MESH" and not o.hide_render:
-            if obj_filter and not obj_filter(o):
-                continue
-            eo = o.evaluated_get(dg0)
-            pts0[o.name] = xyz(eo.data.vertices, eo.matrix_world)
-    rig.set(v1)
-    dg1 = bpy.context.evaluated_depsgraph_get()
-    best = 0.0
-    for o in rig.scene.objects:
-        if o.type == "MESH" and not o.hide_render and o.name in pts0:
-            eo = o.evaluated_get(dg1)
-            p1 = xyz(eo.data.vertices, eo.matrix_world)
-            if p1.shape == pts0[o.name].shape and len(p1):
-                best = max(best, float(np.linalg.norm(p1 - pts0[o.name], axis=1).max()))
-    return best
+    return round(triangle_stretch(v0, v1, mouth_tris)["p99"], 3)
 
 
 def measure_parts(rig):
@@ -385,69 +224,25 @@ def measure_parts(rig):
     v_jaw_lo[names.index("jawOpen")] = 0.2
     v_jaw_hi = np.zeros(len(names))
     v_jaw_hi[names.index("jawOpen")] = 1.0
-    v_eye = np.zeros(len(names))
-    v_eye[names.index("eyeLookInLeft")] = 1.0
-    v_eye[names.index("eyeLookOutRight")] = 1.0
+    left_in = v0.copy()
+    left_in[names.index("eyeLookInLeft")] = 1.0
+    right_out = v0.copy()
+    right_out[names.index("eyeLookOutRight")] = 1.0
     v_t0 = np.zeros(len(names))
     v_t0[names.index("jawOpen")] = 0.36
     v_t1 = v_t0.copy()
     v_t1[names.index("tongueOut")] = 1.0
 
-    teeth_obj = _max_scene_disp(
-        rig,
-        v_jaw_lo,
-        v_jaw_hi,
-        lambda o: any(k in o.name.lower() for k in ("mandibular", "maxillary", "teeth")),
-    )
-    teeth_mat = 0.0
-    mesh = rig.head.data
-    teeth_slots = {i for i, m in enumerate(mesh.materials) if m and "teeth" in m.name.lower()}
-    if teeth_slots:
-        tverts = sorted({vi for p in mesh.polygons if p.material_index in teeth_slots for vi in p.vertices})
-        rig.set(v_jaw_lo)
-        dg = bpy.context.evaluated_depsgraph_get()
-        p0 = xyz(rig.head.evaluated_get(dg).data.vertices, rig.head.matrix_world)[tverts]
-        rig.set(v_jaw_hi)
-        dg = bpy.context.evaluated_depsgraph_get()
-        p1 = xyz(rig.head.evaluated_get(dg).data.vertices, rig.head.matrix_world)[tverts]
-        teeth_mat = float(np.linalg.norm(p1 - p0, axis=1).max())
-
-    eye_move = _max_scene_disp(rig, v0, v_eye)
-    tongue_move = _max_scene_disp(rig, v_t0, v_t1)
-
+    movement = rig.anatomy.movement
+    left = movement("left_eye", v0, left_in)
+    right = movement("right_eye", v0, right_out)
     return dict(
-        teeth_move_mm=round(max(teeth_obj, teeth_mat), 2),
-        eye_move_mm=round(eye_move, 2),
-        tongue_move_mm=round(tongue_move, 2),
+        teeth_move_mm=round(movement("lower_teeth", v_jaw_lo, v_jaw_hi), 2),
+        eye_left_mm=round(left, 2),
+        eye_right_mm=round(right, 2),
+        eye_move_mm=round(min(left, right), 2),
+        tongue_move_mm=round(movement("tongue", v_t0, v_t1), 2),
     )
-
-
-def _frontal_face_mask(rig, size=PANEL_SIZE):
-    """Raycast frontal pixels hitting the primary facial skin material on rig.head."""
-    rig.set(rig.peaks[0])
-    dg = bpy.context.evaluated_depsgraph_get()
-    scene = rig.scene
-    skin_idx = _primary_skin_material_index(rig.head.data)
-    mask = np.zeros((size, size), dtype=np.uint8)
-    step = WIDTH_M / size
-    for row in range(0, size, 2):
-        z = CENTER.z + (0.5 * size - (row + 0.5)) * step
-        if not (1.62 <= z <= 1.81):
-            continue
-        for col in range(0, size, 2):
-            x = CENTER.x + ((col + 0.5) - 0.5 * size) * step
-            if abs(x) > 0.065:
-                continue
-            hit, loc, norm, poly_idx, obj, _ = scene.ray_cast(
-                dg, Vector((float(x), -1.0, float(z))), Vector((0.0, 1.0, 0.0))
-            )
-            if not hit or obj != rig.head or loc.y >= 0.0 or norm.dot(Vector((0.0, -1.0, 0.0))) <= 0.1:
-                continue
-            if skin_idx >= 0 and 0 <= poly_idx < len(obj.data.polygons):
-                if obj.data.polygons[poly_idx].material_index != skin_idx:
-                    continue
-            mask[row : row + 2, col : col + 2] = 255
-    return mask
 
 
 def render_panels(rig, mouth_center, out_dir, actor="heartwing", optix=True):
@@ -476,7 +271,7 @@ def render_panels(rig, mouth_center, out_dir, actor="heartwing", optix=True):
     # Zoomed 03 Laugh mouth view
     rig.set(rig.peaks[2])
     mx, mz = mouth_center
-    scene.camera.data.ortho_scale = 0.14
+    scene.camera.data.ortho_scale = MOUTH_PANEL_M
     scene.camera.rotation_euler = (radians(90.0), 0.0, 0.0)
     scene.camera.location = Vector((mx, -3.0, mz))
     shoot("04_mouth.png")
@@ -485,7 +280,7 @@ def render_panels(rig, mouth_center, out_dir, actor="heartwing", optix=True):
     rig.set(rig.peaks[0])
     scene.camera.data.ortho_scale = WIDTH_M
     orbit(scene.camera, 0, 0)
-    mask = _frontal_face_mask(rig, PANEL_SIZE)
+    mask = face_mask(rig, PANEL_SIZE)
     np.save(out_dir / "face_mask.npy", mask)
 
     for obj in scene.objects:
@@ -528,22 +323,28 @@ def main():
     parser.add_argument("--method", required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--experiment-root", type=Path, default=None)
+    parser.add_argument("--mouth-box", type=float, nargs=3, required=True, metavar=("X", "HIGH", "LOW"))
     parser.add_argument("--optix", action="store_true")
     args = parser.parse_args(argv)
     args.out_dir = args.out_dir.resolve()
     if args.experiment_root is not None:
         args.experiment_root = args.experiment_root.resolve()
 
-    rig = load_rig(args.actor, args.method, experiment_root=args.experiment_root)
+    rig = Rig(args.method, args.actor, args.experiment_root)
     closure = measure_closure(rig)
     uv = measure_uv(rig)
-    oral, mouth_center = measure_oral_and_stretch(rig)
+    x, high, low = args.mouth_box
+    oral = mouth(rig, x, high, low)
+    oral["mouth_stretch_p99"] = measure_mouth_stretch(rig)
     parts = measure_parts(rig)
-    render_panels(rig, mouth_center, args.out_dir, actor=args.actor, optix=args.optix)
+    render_panels(rig, (x, (high + low) / 2), args.out_dir, actor=args.actor, optix=args.optix)
 
     metrics = dict(
         actor=args.actor,
         method=args.method,
+        asset=sha(rig.path),
+        engine=bpy.app.version_string,
+        optix=args.optix,
         **closure,
         **uv,
         **oral,

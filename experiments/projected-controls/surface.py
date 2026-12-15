@@ -52,7 +52,7 @@ def prepare_actor(actor, out_root, base, guide_xy):
         if points is None:
             raise ValueError(f"Neutral illustration not detected for {actor}: {ref_path}")
 
-    # 1. 2.5D depth sheet: single closed surface with no teeth, separate eyes, tongue or backside.
+    # 1. 2.5D depth sheet: single open surface with no teeth, separate eyes, tongue or backside.
     # Omit iris centers (keep 468 mesh points) and pad the exterior with a static border.
     pts468 = points[:468]
     u = np.linspace(0.5, SIZE - 0.5, 13)

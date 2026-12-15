@@ -3,14 +3,12 @@ import bpy
 import numpy as np
 
 
-def _diffuse_image(material):
-    images = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
-    for img in images:
-        if "diffuse" in img.name.lower():
-            return img
-    if len(images) == 1:
-        return images[0]
-    raise ValueError(f"Expected a diffuse texture in {material.name}, found {[i.name for i in images]}")
+def selection_image(path):
+    # Shaded and PBR exports share UVs. The authored cutoffs refer to the
+    # Shaded pixels, never to the relightable albedo or its normal/ORM maps.
+    image = bpy.data.images.load(str(path.parent / "selection-shaded.png"), check_existing=False)
+    image.colorspace_settings.name = "sRGB"
+    return image
 
 
 def _crown_component(triangles, count, crown):
@@ -67,9 +65,10 @@ def extract_surface(path, name, select, transform):
     obj, = bpy.context.selected_objects
     source = obj.data
     material = obj.active_material
-    image = _diffuse_image(material)
-    if len(source.polygons) != 500000 or len(source.loops) != 1500000 or not image.packed_file:
-        raise ValueError("Expected a 500k-triangle Rodin GLB with its embedded diffuse texture")
+    maps = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE"]
+    if (len(source.polygons) != 500000 or len(source.loops) != 1500000
+            or len(maps) != 3 or not all(m and m.packed_file for m in maps)):
+        raise ValueError("Expected a 500k-triangle Rodin GLB with packed PBR maps")
 
     # Rejoin coincident positions for connectivity, but keep every face corner's UV.
     coords = np.empty((len(source.vertices), 3), np.float32)
@@ -80,7 +79,11 @@ def extract_surface(path, name, select, transform):
     source.uv_layers.active.uv.foreach_get("vector", uv.ravel())
     points, inverse = np.unique(coords, axis=0, return_inverse=True)
     triangles = inverse.ravel()[corners]
-    keep = select(points, triangles, uv, image)
+    image = selection_image(path)
+    try:
+        keep = select(points, triangles, uv, image)
+    finally:
+        bpy.data.images.remove(image)
     used, indices = np.unique(triangles[keep], return_inverse=True)
 
     mesh = bpy.data.meshes.new(name)

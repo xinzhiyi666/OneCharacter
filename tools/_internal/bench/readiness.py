@@ -2,7 +2,7 @@
 
 import numpy as np
 
-# Objective hard-gate thresholds (method-agnostic, grounded in 3D asset physics).
+# Fixed pilot thresholds, not a test of rigging quality or engine compatibility.
 MIN_HEAD_DEPTH_MM = 150.0
 MIN_BACK_FRONTFACE_PCT = 60.0
 MIN_PROFILE_FRONTFACE_PCT = 60.0
@@ -21,8 +21,48 @@ GATE_LABELS = (
     ("gate_uv", "UV Unwrap"),
     ("gate_oral", "Oral Cavity"),
     ("gate_parts", "Teeth & Eyes"),
-    ("gate_relight", "Relightable PBR"),
+    ("gate_relight", "Direct light response"),
 )
+
+
+# Measurements and the close-up overlay share the same physical dimensions.
+MOUTH_PANEL_M = 0.14
+MOUTH_HALF_WIDTH_M = 0.018
+RIM_OFFSETS_M = (0.006, -0.008)
+
+
+def mouth_box(landmarks, view):
+    """Unproject the two inner lips in the rig's own frontal orthographic render."""
+    size = view["resolution"]
+    x, _, z = view["center_m"]
+    px = np.array([landmarks[str(i)] for i in (78, 13, 14, 308)])
+    if px.shape != (4, 2) or not np.isfinite(px).all() or np.any((px < 0) | (px >= size)):
+        raise ValueError("Invalid 03 Laugh landmarks")
+    left, top, bottom, right = (px / size - 0.5) * view["width_m"] * [1, -1] + [x, z]
+    mid = (top[0] + bottom[0]) / 2
+    if top[1] <= bottom[1] or min(mid - left[0], right[0] - mid) < MOUTH_HALF_WIDTH_M:
+        # A detected but closed/narrow mouth cannot support the prescribed probe.
+        # Keep the panel centered on it, with zero height denoting no samples.
+        z = float((top[1] + bottom[1]) / 2)
+        return float(mid), z, z
+    return float(mid), float(top[1]), float(bottom[1])
+
+
+def oral_metrics(rim, depths, registered, overlay):
+    # Camera Y = -1 m. A missing surface or a hit behind the head origin (Y >= 0)
+    # cannot earn credit. Keep every ray in the denominator, even through a hole.
+    valid_rim = (rim > 0) & (rim < 1)
+    if not valid_rim.any(axis=1).all():
+        raise ValueError("Missing upper or lower rim in 03 Laugh")
+    valid = (depths > 0) & (depths < 1)
+    recess = np.where(valid, np.maximum(0, depths - np.median(rim[valid_rim])) * 1000, 0)
+    return dict(
+        oral_cavity_pct=round(float(np.mean(valid & (registered | (recess >= 8)))) * 100, 2),
+        oral_depth_mm=round(float(np.percentile(recess, 75)), 2),
+        oral_samples=int(depths.size),
+        oral_registered_hits=int((registered & valid).sum()),
+        oral_overlay_hits=int((overlay & valid).sum()),
+    )
 
 
 def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
@@ -172,7 +212,7 @@ def relight_metrics(dark_rgb, left_rgb, right_rgb, mask):
 
 
 def evaluate_gates(row):
-    """Apply objective 3D game-readiness hard gates to a measured track record."""
+    """Five head diagnostics, not a whole-character deployment verdict."""
     gate_closure = int(
         float(row["head_depth_mm"]) >= MIN_HEAD_DEPTH_MM
         and float(row["back_frontface_pct"]) >= MIN_BACK_FRONTFACE_PCT
@@ -187,8 +227,7 @@ def evaluate_gates(row):
         and float(row["mouth_stretch_p99"]) <= MAX_MOUTH_STRETCH_P99
     )
     gate_parts = int(
-        float(row["teeth_move_mm"]) >= MIN_TEETH_MOVE_MM
-        and float(row["eye_move_mm"]) >= MIN_EYE_MOVE_MM
+        float(row["teeth_move_mm"]) >= MIN_TEETH_MOVE_MM and float(row["eye_move_mm"]) >= MIN_EYE_MOVE_MM
     )
     gate_relight = int(
         float(row["dark_luma"]) <= MAX_DARK_LUMA
@@ -205,14 +244,7 @@ def evaluate_gates(row):
     )
     passed = sum(gates.values())
     failed = [label for key, label in GATE_LABELS if not gates[key]]
-    has_hair = int(row.get("has_3d_hair", 0))
-
-    if passed == 5:
-        verdict = "Pass (5/5)" if has_hair else "Pass · head only (5/5)"
-    elif passed == 4 and not gate_relight:
-        verdict = "Baked-lit 3D (4/5)"
-    else:
-        verdict = f"Fail ({passed}/5)"
+    verdict = f"{passed}/5"
 
     return dict(
         **gates,
@@ -220,43 +252,3 @@ def evaluate_gates(row):
         verdict=verdict,
         failed_gates="; ".join(failed),
     )
-
-
-READINESS_INT_COLS = (
-    "has_3d_hair",
-    "gate_closure",
-    "gate_uv",
-    "gate_oral",
-    "gate_parts",
-    "gate_relight",
-    "gates_passed",
-)
-READINESS_FLOAT_COLS = (
-    "head_depth_mm",
-    "back_frontface_pct",
-    "profile_frontface_pct",
-    "uv_anisotropy_p95",
-    "uv_smear_pct",
-    "oral_cavity_pct",
-    "oral_depth_mm",
-    "mouth_stretch_p99",
-    "teeth_move_mm",
-    "eye_move_mm",
-    "tongue_move_mm",
-    "dark_luma",
-    "relight_lr_rms",
-    "relight_lr_asym",
-)
-
-
-def parse_readiness_rows(records):
-    """Convert CSV string rows into typed dicts for data.js and audit checks."""
-    out = []
-    for r in records:
-        item = dict(r)
-        for k in READINESS_FLOAT_COLS:
-            item[k] = float(r[k])
-        for k in READINESS_INT_COLS:
-            item[k] = int(r[k])
-        out.append(item)
-    return out

@@ -6,8 +6,8 @@ from mathutils import Matrix
 
 from ..pbr import convert_scene_to_pbr
 from .capture import orbit, studio
-from .lighting import ACTOR_STUDIOS
-from .protocol import INPUTS, SCANS, VIEWS, dump, sha, stem
+from .lighting import settings as light_settings
+from .protocol import INPUTS, SCANS, VIEWS, dump, render_dependencies, sha, stem
 
 
 def import_scan(name):
@@ -48,9 +48,10 @@ def capture_scans(out, optix):
         dict(
             blender=bpy.app.version_string,
             sources=sources,
+            inputs=render_dependencies(actor, "rodin"),
             optix=optix,
             views=VIEWS,
             pbr=True,
-            studio_lights=ACTOR_STUDIOS[actor],
+            **light_settings(actor),
         ),
     )

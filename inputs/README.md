@@ -49,6 +49,8 @@ Result cards reviewed 2026-12-12. The text below is what the service displayed, 
 
 All six Heartwing GLBs (`body`, `neutral`, `laugh`, `surprise`, `blink`, and `tongue`) are standard 2K PBR exports (`base_basic_pbr.glb`) downloaded directly from the Hyper3D Rodin export panel on the same six completed jobs, replacing the earlier Shaded-only drafts.
 
+**Segmentation inputs.** The neutral Heartwing bust, Skye neutral bust and Skye body also include `selection-shaded.png`. Each is the original packed 2048-square color image from the same job's Shaded GLB (first embedded image, exports recorded in commit `498438d`). The geometry, UV and index buffers match the PBR exports. These historical pixels define authored hair and collar thresholds and Skye's rear conditioning view; substituting the PBR base color changes which triangles survive. They are never applied to the finished model. Render materials come from the native PBR GLBs.
+
 ## 3. Second identity: Skye
 
 Crop `inputs/skye/raw/expressions/skye-expressions-v02-frontal.png` at **(4, 110, 392, 396)**, top-left origin, width then height. The result is `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-v02-neutral-source.png`.
@@ -72,14 +74,14 @@ The first [single-view trial](https://hyper3d.ai/workspace/rodin/fe3ab23c-ed96-4
 blender -b --factory-startup --python-exit-code 1 -P tools/_internal/skye_views.py -- rear-input
 ```
 
-This renders the back of the body in Blender without extra lighting to `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-back-source.png` at 1024 square. It does not require a second drawing, posed expression or real photo.
+This renders the back of the body in Blender without extra lighting to `scratch/skye-rear/skye-neutral-back-source.png` at 1024 square. Compare decoded pixels with `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-back-source.png`; PNG timestamps can differ. It does not require a second drawing, posed expression or real photo.
 
 ## 4. AccuRIG and motion preparation
 
 1. **Convert the whole v01, including the original head.** Import `rodin/3d-modeling/body/heartwing-rodin-v01-pbr.glb` in Blender 5.2.0 LTS with `merge_vertices=True`. The importer yields 361,165 vertices. Weld coincident UV-split positions with `bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)` in metres; keep the corner UVs. Do not decimate or replace the head. Export `Heartwing-v01.fbx` (FBX 7400, Y up, unit scale factor 1, mesh node scale 100). A repeat import and weld matched every vertex coordinate and all triangle indices of the archived unbound FBX: 249,999 positions, 499,998 triangles, height 1.899392 m.
 2. **Bind in Reallusion AccuRIG 2.1.1.** Use the same unbound mesh and the body and hand markers in [`inputs/heartwing/controls/body/Heartwing-v01.ini`](heartwing/controls/body/Heartwing-v01.ini) (five fingers per hand). Check the head, neck, wrists and fingers. Export FBX for **Blender / Character Only**, Original with Embed Textures selected. Keep the JSON and `textures/` beside the file: the resulting FBX 7200 contains no embedded images. The JSON reports version `1.10.1822.1` and generation `AccuRig`; this is not the installed app version. This was a fresh native bind, not a transfer from the proxy or the baseline.
 3. **Prepare the Blender input.** Import `Heartwing-v01-AccuRIG.fbx` without animation. Preserve the complete native mesh, 61 skin groups and 101 bones. Restore the packed 4-channel PBR material (Base Color, Metallic/Roughness, Normal) from v01 instead of the exporter's Glow assignment. Remove only the duplicate `V_None` morph identical to Basis. Check that all vertices are weighted. Head and neck are skinned; the jaw and eye bone names do not imply a facial rig.
-4. **Check the neutral bind.** `accurig/heartwing-accurig-body.blend` keeps the original head and contains no Actions. The reviewed unbound FBX matched the conversion below in positions, triangulation, corner UVs and texture. Reimporting the archived native bind reproduced the skeleton, mesh and weights of the prepared body. A fresh vendor solve can still differ.
+4. **Check the neutral bind.** `accurig/heartwing-accurig-body.blend` keeps the original head and contains no Actions. The reviewed unbound FBX matched the conversion below in positions, triangulation and corner UVs. The existing bind was refreshed with the native PBR material only; its bone matrices, vertex positions, UVs, topology and skin weights were unchanged. Reimporting the archived native bind reproduced the skeleton, mesh and weights of the prepared body. A fresh vendor solve can still differ.
 
 From the repository root, run the first command, complete step 2 in AccuRIG, then run the second command with the actual export path:
 

@@ -1,14 +1,13 @@
 """Cycles render pass: a common studio, 288 frontal samples and a small orbit."""
 
 from math import radians
-from pathlib import Path
 
 import bpy
 from mathutils import Euler, Vector
 
-from . import rig as rig_module
-from .lighting import ACTOR_STUDIOS, AMB_BASE_STRENGTH, LIGHT_BASIS, STUDIO_BACKDROP
-from .protocol import FACE_CSV, VIEWS, dump, read, sha, stem
+from .lighting import AMB_BASE_STRENGTH, LIGHT_BASIS, STUDIO_BACKDROP, studios
+from .lighting import settings as light_settings
+from .protocol import FACE_CSV, VIEWS, dump, read, render_dependencies, sha, stem
 
 RESOLUTION = 512
 WIDTH_M = 0.35
@@ -21,7 +20,7 @@ def orbit(camera, yaw, pitch):
     camera.location = CENTER + rotation.to_matrix() @ Vector((0, 0, 3))
 
 
-def studio(scene, optix, actor="heartwing"):
+def studio(scene, optix, actor="heartwing", *, weights=None):
     scene.render.engine = "CYCLES"
     scene.camera.data.type = "ORTHO"
     scene.camera.data.ortho_scale = WIDTH_M
@@ -63,7 +62,8 @@ def studio(scene, optix, actor="heartwing"):
         if obj.type == "LIGHT":
             obj.hide_render = True
 
-    weights = ACTOR_STUDIOS[actor]
+    if weights is None:
+        weights = studios()[actor]
     world = bpy.data.worlds.new(f"Benchmark_{actor}")
     scene.world = world
     world.use_nodes = True
@@ -120,14 +120,6 @@ def gray_card(path, optix, actor="heartwing"):
     bpy.ops.render.render(write_still=True)
 
 
-def dependencies(out):
-    """Pin every extra input used by a derived rig, not only its template Blend."""
-    code = Path(__file__).parent
-    method = out.name
-    paths = []
-    return {p.name: sha(p) for p in paths}
-
-
 def render(rig, folder, plan, optix):
     if plan["controls"] != sha(FACE_CSV):
         raise ValueError("Reference plan is stale")
@@ -143,12 +135,10 @@ def render(rig, folder, plan, optix):
         version=bpy.app.version_string,
         optix=optix,
         asset=sha(rig.path),
-        inputs=dependencies(folder.parent),
-        renderer=sha(Path(__file__)),
-        adapter=sha(Path(rig_module.__file__)),
+        inputs=render_dependencies(actor, rig.method),
         resolution=RESOLUTION,
         width_m=WIDTH_M,
-        studio_lights=ACTOR_STUDIOS[actor],
+        **light_settings(actor),
         center_m=list(CENTER),
         views=[list(v) for v in VIEWS],
         first=first,

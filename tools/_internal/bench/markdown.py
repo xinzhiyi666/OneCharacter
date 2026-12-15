@@ -7,90 +7,101 @@ def _find(rows, **match):
     return next((r for r in rows if all(r.get(k) == v for k, v in match.items())), None)
 
 
-def _ready_badge(row):
-    if not row:
-        return "—"
-    label = f"{row['gates_passed']}/5"
-    if "head only" in str(row.get("verdict", "")):
-        return f"{label} *(head)*"
-    return label
+def _paper_row(data, actor, method, *, neck_column):
+    key = dict(actor=actor, method=method)
+    static = method == "rodin"
+    image = _find(data["summary"], **key, split="source5" if static else "all11")
+    response = _find(data["response"], **key)
+    motion = _find(data["temporal"], **key)
+    head = _find(data["readiness"], **key)
+    neck = _find(data.get("neck", []), **key, action="All")
+    label = f"{actor.title()} · {TITLES[method]}"
+    cells = [
+        label + (" (static, 5)" if static else ""),
+        f"{image['psnr']:.2f}",
+        f"{image['lpips']:.3f}" if image["lpips"] is not None else "—",
+        f"{image['nme'] * 100:.2f}" if image["nme"] is not None else "—",
+        f"{response['gain_db']:+.2f}" if response else "—",
+        f"{response['delta_nme'] * 100:.2f}" if response and response["delta_nme"] is not None else "—",
+        f"{motion['residual_p95_mm']:.5f}" if motion else "—",
+        f"{motion['warp_max']:.2f}" if motion else "—",
+    ]
+    if neck_column:
+        cells.append(f"{neck['skinned_p95_mm']:.2f} ({neck['rigid_p95_mm']:.2f})" if neck else "—")
+    cells.append(f"{head['gates_passed']:g}/5" if head else "—")
+    return cells
 
 
 def tables_md(data):
-    lines = [
-        "# Benchmark evidence",
-        "",
-        "Open [the offline report](index.html) locally to inspect each selection. "
-        "[Protocol & metric taxonomy](README.md) | [Scores CSV](results/scores.csv) | "
-        "[Subsets CSV](results/summary.csv) | [Response CSV](results/response.csv) | "
-        "[Motion CSV](results/temporal.csv) | [3D readiness CSV](results/readiness.csv) | "
-        "[Neck CSV](results/neck.csv)",
-        "",
-        "## Paper summary (5 orthogonal axes)",
-        "",
-        "One unified table covering all five paper evaluation axes: "
-        "**(1) Identity & Appearance** (`PSNR`, `LPIPS`, `NME` over all 11 poses; `source5` for static scans), "
-        "**(2) Expression Response** (`Gain` vs frozen neutral & `ΔNME` on 9 shared non-neutral poses), "
-        "**(3) Motion Continuity** (`3D Jump` across threshold ε & `2D Flicker` peak compensated RGB residual), "
-        "**(4) Neck Continuity** (`Neck Slip` P95 mm across 27 motions, with rigid control in parentheses), and "
-        "**(5) 3D Asset Readiness** (5 binary hard gates). "
-        "Auxiliary diagnostics (`SSIM`, lid/lip apertures, 24/192 Hz step convergence, jerk, per-motion neck) remain archived and verified in `results/*.csv`.",
-        "",
-        "| Actor / Method | PSNR ↑ (dB) | LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Jump ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | 3D Ready |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
+    experiment = data.get("suite") == "projected"
+    base = data.get("repo", "../../" if experiment else "../")
+    files = [
+        ("Scores", "scores"),
+        ("Subsets", "summary"),
+        ("Response", "response"),
+        ("Motion", "temporal"),
+        ("Head checks", "readiness"),
+        ("Neck", "neck"),
     ]
-    summary = data["summary"]
-    response = data["response"]
+    headings = [
+        "Actor / Method",
+        "PSNR ↑ (dB)",
+        "LPIPS ↓",
+        "NME ↓ (%)",
+        "Resp. Gain ↑ (dB)",
+        "ΔNME ↓ (%)",
+        "3D Residual ↓ (mm)",
+        "2D Flicker ↓ (RGB)",
+    ]
+    if not experiment:
+        headings.append("Neck Slip ↓ (mm)")
+    headings.append("Head Checks")
+    lines = [
+        "# Projected controls experiment" if experiment else "# Benchmark evidence",
+        "",
+        "[Offline report](index.html) | [Protocol](README.md) | "
+        + " | ".join(f"[{title} CSV](results/{name}.csv)" for title, name in files if data.get(name)),
+        "",
+        "## Paper summary" if experiment else "## Paper summary (5 axes)",
+        "",
+        (
+            f"Projections reuse the neutral drawing. Italics show [PBR controls]({base}benchmark/RESULTS.md) "
+            "for comparison only. High image scores do not imply a complete head."
+            if experiment
+            else "Appearance · Expression response · Motion continuity · Neck continuity · Head checks"
+        ),
+        "",
+        "| " + " | ".join(headings) + " |",
+        "| --- | " + "---: | " * (len(headings) - 2) + ":---: |",
+    ]
     temporal = data["temporal"]
-    readiness = data.get("readiness", [])
-    neck = data.get("neck", [])
-
+    readiness = data["readiness"]
     for actor, info in data["actors"].items():
-        actor_title = actor.title()
         for method in info["methods"]:
-            split = "source5" if method == "rodin" else "all11"
-            s = _find(summary, actor=actor, method=method, split=split)
-            if not s:
-                continue
-            resp = _find(response, actor=actor, method=method)
-            temp = _find(temporal, actor=actor, method=method)
-            rdy = _find(readiness, actor=actor, method=method)
-            nk = _find(neck, actor=actor, method=method, action="All")
-
-            name = f"{actor_title} · {TITLES[method]}"
+            cells = _paper_row(data, actor, method, neck_column=not experiment)
             if method == "rodin":
-                name = f"*{name} (static, 5)*"
-            psnr_str = f"{s['psnr']:.2f}"
-            lpips_str = f"{s['lpips']:.3f}" if s.get("lpips") not in (None, "") else "—"
-            nme_str = f"{s['nme'] * 100:.2f}" if s.get("nme") not in (None, "") else "—"
-            gain_str = f"{resp['gain_db']:+.2f}" if resp else "—"
-            dnme_str = (
-                f"{resp['delta_nme'] * 100:.2f}"
-                if resp and resp.get("delta_nme") is not None
-                else "—"
-            )
-            jump_str = f"{temp['epsilon_mm']:.4f}" if temp else "—"
-            flicker_str = f"{temp['warp_max']:.2f}" if temp else "—"
-            neck_str = (
-                f"{nk['skinned_p95_mm']:.2f} *({nk['rigid_p95_mm']:.2f})*"
-                if nk
-                else "—"
-            )
-            ready_str = _ready_badge(rdy)
-            if method == "rodin":
-                psnr_str, lpips_str, nme_str = f"*{psnr_str}*", f"*{lpips_str}*", f"*{nme_str}*"
-            lines.append(
-                f"| {name} | {psnr_str} | {lpips_str} | {nme_str} | {gain_str} | {dnme_str} | "
-                f"{jump_str} | {flicker_str} | {neck_str} | {ready_str} |"
-            )
+                cells = [f"*{v}*" if v != "—" else v for v in cells]
+            lines.append("| " + " | ".join(cells) + " |")
+        if experiment:
+            comparison = data["comparison"]
+            for method in ("manual",):
+                if _find(comparison["summary"], actor=actor, method=method, split="all11"):
+                    cells = _paper_row(comparison, actor, method, neck_column=False)
+                    lines.append("| " + " | ".join(f"*{v}*" for v in cells) + " |")
 
     lines.extend(
         [
             "",
-            "> [!NOTE]",
-            "> Joint PSNR uses one bounded frame and camera search per pose (best match, not blind prediction). "
-            "Response, continuity, and readiness use fixed framing. Compare each rig's `Neck Slip` against its own rigid control in parentheses. "
-            "See [projected controls](../experiments/projected-controls/README.md)."
+            "PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for "
+            "response. 3D residual is the P95 of 55 transition peaks at 192 Hz. "
+            + ("" if experiment else "Neck slip includes the rigid control in parentheses. ")
+            + "Head checks do not certify engine readiness.",
+            "",
+            (
+                "Each strip shows front, side, back, mouth, dark, left light and right light."
+                if experiment
+                else f"[Separate projected-controls experiment]({base}experiments/projected-controls/README.md)."
+            ),
             "",
         ]
     )
@@ -111,52 +122,88 @@ def tables_md(data):
             ]
         )
 
-        # Compact source list
-        src_parts = []
-        for method in info["methods"]:
-            links = ", ".join(f"[{p.split('/')[-1]}](../{p})" for p in info["sources"][method])
-            src_parts.append(f"**{TITLES[method]}**: {links}")
-        lines.append("Sources — " + " · ".join(src_parts) + ".")
-        lines.append("")
-
-        # Compact 5-gate 3D readiness breakdown (1 representative metric per gate)
         actor_ready = [r for r in readiness if r["actor"] == actor]
+        if experiment:
+            for r in actor_ready:
+                method = TITLES[r["method"]]
+                failed = f" · {r['failed_gates']}" if r["failed_gates"] else ""
+                lines.extend(
+                    [
+                        f"**{method}** · {r['verdict']}{failed}",
+                        "",
+                        f"[![{actor.title()} {method} diagnostic strip]({r['strip']})]({r['strip']})",
+                        "",
+                    ]
+                )
+
+        lines.extend(["<details><summary>Sources and head checks</summary>", ""])
+        for method in info["methods"]:
+            links = ", ".join(f"[{p.split('/')[-1]}]({base}{p})" for p in info["sources"][method])
+            lines.extend([f"**{TITLES[method]}**: {links}", ""])
         if actor_ready:
             lines.extend(
                 [
-                    "### 3D asset readiness (5 hard gates)",
-                    "",
-                    "| Method | Closure (Back %) ↑ | UV (P95) ↓ | Oral (% / Stretch ↓) | Parts (T / E / Tg mm) | Relight (Dark ↓ / L-R ↑) | Verdict | Proof |",
-                    "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+                    "| Method | Closure | UV | Mouth | Teeth & eyes | Light | Evidence |",
+                    "| --- | --- | --- | --- | --- | --- | --- |",
                 ]
             )
             for r in actor_ready:
+                method = r["method"]
+                checks = [
+                    "Pass" if r[f"gate_{k}"] else "**Fail**"
+                    for k in ("closure", "uv", "oral", "parts", "relight")
+                ]
                 lines.append(
-                    f"| {TITLES[r['method']]} | {r['back_frontface_pct']:.1f}% | "
-                    f"{r['uv_anisotropy_p95']:.2f} | "
-                    f"{r['oral_cavity_pct']:.1f}% / {r['mouth_stretch_p99']:.1f}× | "
-                    f"{r['teeth_move_mm']:.1f} / {r['eye_move_mm']:.1f} / {r['tongue_move_mm']:.1f} | "
-                    f"{r['dark_luma']:.1f} / {r['relight_lr_rms']:.1f} | "
-                    f"{r['verdict']} | [7-panel strip]({r['strip']}) |"
+                    f"| {TITLES[method]} | " + " | ".join(checks) + f" | [7-panel strip]({r['strip']}) |"
                 )
             lines.append("")
+            for r in actor_ready:
+                method = r["method"]
+                lines.append(
+                    f"- {TITLES[method]}: [measurements](results/{actor}/{method}/readiness.json) · "
+                    f"[mouth probe](Media/images/{actor}/{method}/mouth-probe.png) · "
+                    f"[lighting mask](Media/images/{actor}/{method}/face-mask.png)"
+                )
+                if not r["oral_samples"]:
+                    lines.append("  No measurable 36 mm aperture in the frontal laugh render.")
+                elif (
+                    r["oral_overlay_hits"] == r["oral_samples"]
+                    and r["oral_jaw_delta_mm"] == 0
+                    and r["oral_tongue_delta_mm"] in (0, None)
+                ):
+                    lines.append(
+                        f"  An overlay covers all {r['oral_samples']} samples. {r['oral_cavity_pct']:.2f}% reach "
+                        "the 8 mm recess; none hits a separate tooth. At peak laugh the available jaw and "
+                        "tongue probes give zero median change in visible depth. The checks do not certify "
+                        "visible articulation."
+                    )
+        lines.extend(["", "</details>", ""])
 
-        # Collapsible continuity diagnostics (stress test + peak residual frames)
-        ablation = [r for r in temporal if r["actor"] == actor and r.get("muted_epsilon_mm") is not None]
-        historical = [r for r in data["archived"] if r["actor"] == actor]
-        if ablation or historical:
+        motion = [r for r in temporal if r["actor"] == actor]
+        if motion:
             lines.extend(
                 [
-                    "<details><summary>Continuity diagnostics: threshold stress test &amp; peak transition pairs</summary>",
+                    "<details><summary>Continuity diagnostics and transition coverage</summary>",
                     "",
+                    "| Method | Supported pairs | Active probes | Worst pair · Probe · Sample (192 Hz) |",
+                    "| --- | ---: | ---: | --- |",
                 ]
             )
+            for r in motion:
+                lines.append(
+                    f"| [{TITLES[r['method']]}](results/{actor}/{r['method']}/transitions.csv) "
+                    f"| {r['supported_pairs']}/55 | {r['active']}/{r['total']} "
+                    f"| {r['residual_pair']} · {r['residual_probe']} · {r['residual_sample']} |"
+                )
+            lines.append("")
+            ablation = [r for r in motion if r.get("muted_epsilon_mm") is not None]
+            historical = [r for r in data["archived"] if r["actor"] == actor]
             for r in ablation:
                 lines.extend(
                     [
                         f"**{TITLES[r['method']]} threshold ablation.** At laugh weight 2/3 ± 0.00001, "
                         f"muting only the [laugh relief corrective](results/{actor}/{r['method']}/laugh-release.csv) "
-                        f"reduces the 3D jump from `{r['epsilon_mm']:.5f}` to `{r['muted_epsilon_mm']:.5f} mm` "
+                        f"changes the left smile threshold step from `{r['epsilon_mm']:.5f}` to `{r['muted_epsilon_mm']:.5f} mm` "
                         "(not used for any scored image).",
                         "",
                     ]
@@ -189,7 +236,9 @@ def tables_md(data):
 
         lines.extend(
             [
-                "### Selected frames",
+                "<details><summary>Selected frames and native renders</summary>"
+                if experiment
+                else "### Selected frames",
                 "",
                 "Exact inputs to Joint PSNR (zero-based frame index; open thumbnail for scored PNG or dB link for native Blender render).",
                 "",
@@ -211,5 +260,7 @@ def tables_md(data):
                 cells.append(f"[![{method}]({name})]({name}) [{row['psnr']:.2f} dB{frame}]({row['render']})")
             lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
+        if experiment:
+            lines.extend(["</details>", ""])
 
     return "\n".join(lines)

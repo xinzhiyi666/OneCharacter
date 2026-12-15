@@ -1,5 +1,7 @@
 """Fast protocol checks. Run with python -m unittest discover -s tools/tests."""
 
+import json
+import re
 import sys
 import tempfile
 import unittest
@@ -10,18 +12,39 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _internal.bench.audit import check_search
+from _internal.bench.audit import check_diagnostics, check_search, check_table
 from _internal.bench.camera import LIMITS, CameraFit, compose, project, psnr
 from _internal.bench.flicker import pairs, residual
-from _internal.bench.lighting import LIGHT_BASIS, estimate_clay_weights
+from _internal.bench.lighting import BASIS_SCALE, LIGHT_BASIS, STUDIO, decode_basis, estimate_clay_weights
+from _internal.bench.markdown import tables_md
 from _internal.bench.models import cached_model
-from _internal.bench.motion import describe, jerk
-from _internal.bench.protocol import FPS, MODELS, RADIUS, SIZE, VIEWS, candidates, controls, sha, targets
+from _internal.bench.motion import describe, jerk, metrics
+from _internal.bench.protocol import (
+    EXPERIMENT,
+    FPS,
+    MODELS,
+    RADIUS,
+    ROOT,
+    SIZE,
+    VIEWS,
+    candidates,
+    controls,
+    sha,
+    targets,
+)
 from _internal.bench.publish import remove_obsolete_selections
-from _internal.bench.readiness import evaluate_gates, relight_metrics, triangle_stretch, uv_anisotropy
+from _internal.bench.readiness import (
+    evaluate_gates,
+    mouth_box,
+    oral_metrics,
+    relight_metrics,
+    triangle_stretch,
+    uv_anisotropy,
+)
 from _internal.bench.references import coefficients, oval
 from _internal.bench.response import movement_error
 from _internal.bench.scores import LANDMARKS, landmark_errors, ssim
+from _internal.bench.summary import continuity, main_comparison
 
 
 class ProtocolTests(unittest.TestCase):
@@ -233,6 +256,33 @@ class ProtocolTests(unittest.TestCase):
         self.assertAlmostEqual(m_pbr["relight_lr_rms"], 170.0, places=4)
         self.assertAlmostEqual(m_pbr["relight_lr_asym"], 170.0, places=4)
 
+    def test_mouth_aperture_uses_the_render_not_motion_or_reference_pixels(self):
+        view = dict(resolution=500, width_m=0.35, center_m=[0.0, -0.06, 1.74])
+        points = {"78": [200, 350], "13": [254, 340], "14": [256, 370], "308": [300, 350]}
+        np.testing.assert_allclose(mouth_box(points, view), [0.0035, 1.677, 1.656])
+        for missing in ({"14": [250, 338]}, {"308": [260, 350]}):
+            _, top, bottom = mouth_box(points | missing, view)
+            self.assertEqual(top, bottom)
+        with self.assertRaisesRegex(ValueError, "03 Laugh"):
+            mouth_box(points | {"13": [np.nan, 340]}, view)
+
+    def test_recess_rejects_holes_and_flat_scans_without_discarding_failed_rays(self):
+        rim = np.full((2, 13), 0.90)
+        depths = np.full((24, 32), 0.90)
+        registered = np.zeros_like(depths, bool)
+        layer = ~registered
+        self.assertEqual(oral_metrics(rim, depths, registered, layer)["oral_cavity_pct"], 0)
+        depths[:6] += 0.009
+        depths[6:12] = 1.06  # inner surface of the back of the head
+        depths[12:18] = np.inf
+        result = oral_metrics(rim, depths, registered, layer)
+        self.assertEqual(result["oral_samples"], 768)
+        self.assertEqual(result["oral_cavity_pct"], 25)
+        registered[-6:] = True
+        result = oral_metrics(rim, depths, registered, ~registered)
+        self.assertEqual(result["oral_registered_hits"], 192)
+        self.assertEqual(result["oral_cavity_pct"], 50)
+
     def test_readiness_gates_separate_pbr_baked_tps_and_puppet(self):
         pbr_full = dict(
             head_depth_mm=235.0,
@@ -247,14 +297,13 @@ class ProtocolTests(unittest.TestCase):
             dark_luma=7.6,
             relight_lr_rms=143.0,
             relight_lr_asym=127.0,
-            has_3d_hair=1,
         )
-        self.assertEqual(evaluate_gates(pbr_full)["verdict"], "Pass (5/5)")
-        self.assertEqual(evaluate_gates({**pbr_full, "has_3d_hair": 0})["verdict"], "Pass · head only (5/5)")
+        self.assertEqual(evaluate_gates(pbr_full)["verdict"], "5/5")
+        self.assertEqual(evaluate_gates({**pbr_full, "eye_move_mm": 0})["gate_parts"], 0)
         baked = {**pbr_full, "dark_luma": 75.0, "relight_lr_rms": 12.0, "relight_lr_asym": 7.0}
-        self.assertEqual(evaluate_gates(baked)["verdict"], "Baked-lit 3D (4/5)")
+        self.assertEqual(evaluate_gates(baked)["verdict"], "4/5")
         tps = {**baked, "uv_anisotropy_p95": 10.5, "uv_smear_pct": 18.0, "has_3d_hair": 0}
-        self.assertEqual(evaluate_gates(tps)["verdict"], "Fail (3/5)")
+        self.assertEqual(evaluate_gates(tps)["verdict"], "3/5")
         puppet = dict(
             head_depth_mm=90.0,
             back_frontface_pct=0.0,
@@ -268,11 +317,22 @@ class ProtocolTests(unittest.TestCase):
             dark_luma=130.0,
             relight_lr_rms=0.0,
             relight_lr_asym=0.0,
-            has_3d_hair=0,
         )
         res = evaluate_gates(puppet)
         self.assertEqual(res["gates_passed"], 0)
-        self.assertEqual(res["verdict"], "Fail (0/5)")
+        self.assertEqual(res["verdict"], "0/5")
+
+    def test_clay_storage_preserves_highlights_and_rejects_saturation(self):
+        high = np.full((SIZE, SIZE), round(1.45 * BASIS_SCALE * 65535), np.uint16)
+        self.assertAlmostEqual(decode_basis(high)[0, 0], 1.45, places=4)
+        high[0, 0] = 65535
+        with self.assertRaisesRegex(ValueError, "saturated"):
+            decode_basis(high)
+        peaks = {}
+        for name, *_ in LIGHT_BASIS:
+            pixels = cv2.imdecode(np.fromfile(STUDIO / f"{name}.png", np.uint8), cv2.IMREAD_UNCHANGED)
+            peaks[name] = decode_basis(pixels).max()
+        self.assertGreater(min(peaks[k] for k in ("left", "right", "top")), 1.0)
 
     def test_clay_lighting_estimator_recovers_ground_truth_weights(self):
         rng = np.random.default_rng(7)
@@ -285,18 +345,107 @@ class ProtocolTests(unittest.TestCase):
         for (name, *_), expected in zip(LIGHT_BASIS, true_w, strict=True):
             self.assertAlmostEqual(solved[name], expected, places=3)
 
-    def test_paper_summary_markdown_consolidates_five_axes(self):
+    def test_all_pairs_residual_catches_non_smile_discontinuity(self):
+        from itertools import combinations
+
+        probes = [
+            "mouthSmileLeft",
+            "mouthSmileRight",
+            "eyeBlinkLeft",
+            "eyeBlinkRight",
+            "jawOpen",
+            "browInnerUp",
+        ]
+        pairs = np.array(list(combinations(range(11), 2)))
+        linear = np.linspace(0, 6, 193)
+        traces = np.broadcast_to(linear[None, :, None, None], (55, 193, 6, 3)).copy()
+        sample = dict(
+            rate=192,
+            pairs=pairs,
+            probes=probes,
+            supported=np.ones(52, bool),
+            traces=traces,
+            clip=np.zeros((288, 6, 3)),
+        )
+        self.assertLess(continuity(metrics(sample)[0])["residual_max_mm"], 1e-9)
+        traces[-1, 90:, 3, 2] += 4
+        peak = continuity(metrics(sample)[0])
+        self.assertEqual(peak["residual_probe"], "eyeBlinkRight")
+        self.assertEqual(peak["residual_pair"], "11 to 10")
+        self.assertAlmostEqual(peak["residual_max_mm"], 2)
+        # A single outlier can be outside P95. Repeat on several shared pairs.
+        traces[:5, 40:, 5, 1] += 3
+        self.assertAlmostEqual(continuity(metrics(sample)[0])["residual_p95_mm"], 1.5)
+        pairs[1] = pairs[0]
+        with self.assertRaisesRegex(ValueError, "55 cue pairs"):
+            metrics(sample)
+
+    def test_diagnostic_coverage_is_exact_even_if_both_views_are_empty(self):
+        with tempfile.TemporaryDirectory() as path:
+            dest = Path(path)
+            expected = {("skye", "manual")}
+            entry = dict(actor="skye", method="manual")
+            for rows in ([], [entry, entry], [dict(entry, actor="heartwing")]):
+                with self.assertRaisesRegex(ValueError, "diagnostic rows"):
+                    check_diagnostics(dest, {"readiness": rows}, expected)
+            self.assertEqual(check_diagnostics(dest, {"readiness": []}, {("heartwing", "rodin")}), [])
+            (dest / "results").mkdir()
+            (dest / "results/readiness.csv").write_text("method\\nmanual\\n", encoding="ascii")
+            with self.assertRaisesRegex(ValueError, "Unexpected table"):
+                check_table(dest, "readiness", [])
+
+    def test_committed_diagnostic_inputs_and_mask(self):
         import json
 
-        from _internal.bench.markdown import tables_md
+        from _internal.bench.diagnostics import replay
         from _internal.bench.protocol import ROOT
 
+        dest = ROOT / "benchmark"
+        folder = dest / "results/heartwing/manual"
+        evidence = json.loads((folder / "readiness.json").read_text())
+        with patch("_internal.bench.diagnostics.inputs", return_value={}):
+            with self.assertRaisesRegex(ValueError, "Stale diagnostic"):
+                replay(dest, "heartwing", "manual")
+        with patch(
+            "_internal.bench.diagnostics.sha",
+            side_effect=lambda p: "" if p.name == "face-mask.png" else sha(p),
+        ):
+            with self.assertRaisesRegex(ValueError, "Changed diagnostic pixels"):
+                replay(dest, "heartwing", "manual")
+        with patch(
+            "_internal.bench.diagnostics.sha",
+            side_effect=lambda p: "" if p.name == "mouth-probe.png" else sha(p),
+        ):
+            with self.assertRaisesRegex(ValueError, "Changed 03 Laugh aperture"):
+                replay(dest, "heartwing", "manual")
+        self.assertEqual(
+            evidence["geometry"]["eye_move_mm"], replay(dest, "heartwing", "manual")["eye_move_mm"]
+        )
+
+    def test_paper_summary_markdown_consolidates_five_axes(self):
         text = (ROOT / "benchmark/data.js").read_text(encoding="utf-8").strip()
         data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
         md = tables_md(data)
-        self.assertIn("## Paper summary (5 orthogonal axes)", md)
-        self.assertIn("PSNR ↑ (dB) | LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Jump ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | 3D Ready", md)
+        self.assertIn("## Paper summary", md)
+        self.assertIn(
+            "PSNR ↑ (dB) | LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | Head Checks",
+            md,
+        )
         self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
+
+    def test_auxiliary_tables_are_collapsed_and_comparisons_are_current(self):
+        for folder in (ROOT / "benchmark",):
+            text = (folder / "data.js").read_text(encoding="utf-8").strip()
+            data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
+            report = tables_md(data)
+            self.assertEqual(report.count("<details>"), report.count("</details>"))
+            visible = re.sub(r"<details>.*?</details>", "", report, flags=re.DOTALL)
+            for label in ("Active probes", "Worst pair", "Teeth & eyes", "7-panel strip"):
+                self.assertNotIn(label, visible)
+            self.assertIn("Selected frames", visible)
+            self.assertNotIn("comparison", data)
+            self.assertNotIn("TPS projection", visible)
+            self.assertEqual(report, (folder / "RESULTS.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -6,10 +6,16 @@ clay head (albedo = 0.50 linear). Zero candidate textures, zero per-method tinti
 and zero per-pose lighting adjustments are used.
 """
 
+from pathlib import Path
+
 import numpy as np
+
+from .protocol import DEFAULTS, EYE_LINE_PX, INPUTS, MODEL_HASH, OUTER_EYE_SPAN_PX, SIZE, dump, read, sha
 
 STUDIO_BACKDROP = (0.105, 0.115, 0.13)
 AMB_BASE_STRENGTH = 0.35
+# Only the calibration passes are attenuated. Unit light response can exceed 1.0.
+BASIS_SCALE = 0.25
 
 # Five physical Cycles light bases: (name, location, area_size_m, base_energy_w).
 LIGHT_BASIS = (
@@ -20,11 +26,16 @@ LIGHT_BASIS = (
     ("top", (0.0, -0.25, 2.42), 0.65, 14.0),
 )
 
-# Frozen per-actor studio weights solved by estimate_clay_weights() on 01 Neutral + clay head.
-ACTOR_STUDIOS = {
-    "heartwing": dict(amb=1.617, front=0.000, left=0.000, right=0.111, top=0.000),
-    "skye": dict(amb=1.548, front=0.107, left=0.060, right=0.000, top=0.131),
-}
+STUDIO = INPUTS / "controls/lighting"
+MANIFEST = STUDIO / "studios.json"
+
+
+def studios():
+    return read(MANIFEST)["weights"]
+
+
+def settings(actor):
+    return dict(studio_lights=studios()[actor], lighting=sha(MANIFEST))
 
 
 def srgb_to_linear(x):
@@ -66,3 +77,92 @@ def estimate_clay_weights(clay_basis_luma, ref_luma, mask, skin_quantile=35.0):
 
     res = least_squares(resid, np.array([1.2, 0.5, 0.2, 0.2, 0.1]), bounds=(0.0, 5.0))
     return {name: round(float(val), 4) for (name, *_), val in zip(LIGHT_BASIS, res.x, strict=True)}
+
+
+def decode_basis(plane):
+    """Recover linear, full-power irradiance without accepting clipped highlights."""
+    if plane is None or plane.shape != (SIZE, SIZE) or plane.dtype != np.uint16:
+        raise ValueError("Expected a 16-bit monochrome clay pass")
+    limit = np.iinfo(plane.dtype).max
+    if not plane.any() or plane.max() == limit:
+        raise ValueError("Empty or saturated clay pass: check BASIS_SCALE and regenerate lighting")
+    return plane.astype(np.float64) / (limit * BASIS_SCALE)
+
+
+def _fit(points):
+    import cv2
+
+    from .references import framing, images, oval
+
+    basis = []
+    paths = [Path(__file__), Path(__file__).with_name("clay.py"), Path(__file__).with_name("capture.py")]
+    for name, *_ in LIGHT_BASIS:
+        path = STUDIO / f"{name}.png"
+        plane = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        basis.append(decode_basis(plane))
+        paths.append(path)
+    weights = {}
+    for actor in DEFAULTS:
+        path, crop = next(images(actor))
+        paths.append(path)
+        landmarks = np.asarray(points[actor])
+        frame = framing(landmarks)
+        neutral = cv2.warpAffine(crop, frame, (SIZE, SIZE), flags=cv2.INTER_LINEAR)
+        mask = oval(landmarks @ frame[:, :2].T + frame[:, 2])
+        luma = srgb_to_linear(neutral / 255.0) @ [0.0722, 0.7152, 0.2126]
+        weights[actor] = estimate_clay_weights(basis, luma, mask)
+    return dict(
+        model=MODEL_HASH,
+        basis_scale=BASIS_SCALE,
+        outer_eye_span_px=OUTER_EYE_SPAN_PX,
+        eye_line_px=EYE_LINE_PX,
+        files={p.name: sha(p) for p in paths},
+        landmarks=points,
+        weights=weights,
+    )
+
+
+def solve(blender):
+    """Fit using the first raw cell only. The worker never opens a candidate asset."""
+    import subprocess
+
+    import cv2
+
+    from .references import detector, images
+
+    STUDIO.mkdir(parents=True, exist_ok=True)
+    worker = Path(__file__).with_name("clay.py")
+    subprocess.run(
+        [
+            blender,
+            "-b",
+            "--factory-startup",
+            "--disable-autoexec",
+            "-t",
+            "6",
+            "--python-exit-code",
+            "1",
+            "-P",
+            str(worker),
+        ],
+        check=True,
+    )
+    # Blender includes the render time in the PNG. Archive only the 16-bit samples.
+    for name, *_ in LIGHT_BASIS:
+        path = STUDIO / f"{name}.png"
+        plane = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        ok, encoded = cv2.imencode(".png", plane)
+        if not ok:
+            raise ValueError(f"Cannot encode clay basis {path}")
+        encoded.tofile(path)
+    with detector() as predict:
+        points = {actor: predict(next(images(actor))[1])[0].tolist() for actor in DEFAULTS}
+    fit = _fit(points)
+    dump(MANIFEST, fit)
+    print(fit["weights"])
+
+
+def verify_studios():
+    fit = read(MANIFEST)
+    if fit != _fit(fit["landmarks"]):
+        raise ValueError("Stale lighting inputs or weights. Re-run benchmark.py lighting.")
