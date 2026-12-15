@@ -21,7 +21,7 @@ def main():
     if method == "manual" and "render" in args.steps:
         from _internal.bench.capture import gray_card
 
-        gray_card(out / "gray-card.png", args.optix)
+        gray_card(out / "gray-card.png", args.optix, actor=out.parent.name)
     if method == "rodin":
         from _internal.bench.donors import capture_scans
 

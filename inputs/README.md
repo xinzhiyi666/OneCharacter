@@ -23,7 +23,7 @@ Crop tuples are zero-based **(left, top, width, height)** in the sheet, before a
 
 ## 2. Rodin / 3D Modeling
 
-Use the image workflow. The six selected result cards show **Gen-2.5 / High** for the model and **Native / High** for the material. All six local GLBs contain 500,000 triangles and use **Shaded**. The UI's **PBR detail** value controls material generation; it is neither a geometry setting nor a request to use PBR maps in Blender. The UI's topology choice does not establish the exported topology.
+Use the image workflow. The six selected result cards show **Gen-2.5 / High** for the model and **Native / High** for the material. All six local GLBs contain 500,000 triangles and use native **2K PBR** exports (`base_basic_pbr.glb`, embedding `texture_diffuse`, `texture_metallic-texture_roughness`, and `texture_normal`), exported directly from the same Rodin job cards below with identical geometry and UV topology.
 
 | Directory under `rodin/3d-modeling/` and job | Mode | Budget / reported runtime | Geometry record | PBR detail / Face Restore shown | Embedded map |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Result cards reviewed 2026-12-12. The text below is what the service displayed, 
 | Blink | Young East Asian man with closed eyes. | Same as caption. |
 | Tongue | Young man sticking out tongue. | Same as caption. |
 
-Body, neutral, laugh and surprise are 2K Shaded exports. Blink and tongue were packaged locally from the corresponding `texture_refine` viewer mesh and original Shaded JPEG. The Art archive retains `source/model.glb` and `source/shaded.jpg` in each study. The local GLBs embed those JPEGs without re-encoding and retain the original compressed Draco geometry. They are not download-button exports.
+All six Heartwing GLBs (`body`, `neutral`, `laugh`, `surprise`, `blink`, and `tongue`) are standard 2K PBR exports (`base_basic_pbr.glb`) downloaded directly from the Hyper3D Rodin export panel on the same six completed jobs, replacing the earlier Shaded-only drafts.
 
 ## 3. Second identity: Skye
 
@@ -55,12 +55,12 @@ Crop `inputs/skye/raw/expressions/skye-expressions-v02-frontal.png` at **(4, 110
 
 ### Skye: 3D Modeling
 
-The front and back A-pose illustrations in `inputs/skye/raw/body/` are the approved stone-jacket and ivory-skirt design for Skye's first appearance. Both private jobs used **Rodin Gen-2.5, High, Manual** (not Agentic), Symmetric + Detailed, automatic view directions (UI: unknown), both input images for the material, Native High with face enhancement and material detail **10**. The export was base geometry, **GLB / Shaded only / 2K**. Each file has 500,000 triangles and a single embedded 2048 x 2048 PNG. These are independent static meshes. Detail 10 describes the material control, not a geometry setting.
+The front and back A-pose illustrations in `inputs/skye/raw/body/` are the approved stone-jacket and ivory-skirt design for Skye's first appearance. Both private jobs used **Rodin Gen-2.5, High, Manual** (not Agentic), Symmetric + Detailed, automatic view directions (UI: unknown), both input images for the material, Native High with face enhancement and material detail **10**. Both archived files are base-geometry **2K PBR GLBs** (`base_basic_pbr.glb`, 500,000 triangles, embedding 2048 x 2048 `texture_diffuse`, `texture_metallic-texture_roughness`, and `texture_normal`). These are independent static meshes. Detail 10 describes the material control, not a geometry setting.
 
 | Job | Images in upload order | Auto geometry text | Export | Render checks |
 | --- | --- | --- | --- | --- |
-| [Body](https://hyper3d.ai/workspace/rodin/67ce3262-2a36-43e5-97f2-85f0b7a7b309) | `skye-front.png`, `skye-back.png` | Female person in fashion outfit. | [Body GLB](skye/intermediate/rodin/3d-modeling/body/skye-body-shaded-detail-10.glb) | [Front](skye/intermediate/Media/images/body-front.png) / [Back](skye/intermediate/Media/images/body-back.png) |
-| [Neutral bust](https://hyper3d.ai/workspace/rodin/d2e02126-b3b8-4974-8392-743010a57bc7) | 01 neutral crop, then `skye-neutral-back-source.png` | Upper body portrait of a young woman. | [Neutral GLB](skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-shaded-detail-10.glb) | [Front](skye/intermediate/Media/images/neutral-front.png) / [Quarter](skye/intermediate/Media/images/neutral-quarter.png) / [Back](skye/intermediate/Media/images/neutral-back.png) |
+| [Body](https://hyper3d.ai/workspace/rodin/67ce3262-2a36-43e5-97f2-85f0b7a7b309) | `skye-front.png`, `skye-back.png` | Female person in fashion outfit. | [Body GLB](skye/intermediate/rodin/3d-modeling/body/skye-body-pbr-detail-10.glb) | [Front](skye/intermediate/Media/images/body-front.png) / [Back](skye/intermediate/Media/images/body-back.png) |
+| [Neutral bust](https://hyper3d.ai/workspace/rodin/d2e02126-b3b8-4974-8392-743010a57bc7) | 01 neutral crop, then `skye-neutral-back-source.png` | Upper body portrait of a young woman. | [Neutral GLB](skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-pbr-detail-10.glb) | [Front](skye/intermediate/Media/images/neutral-front.png) / [Quarter](skye/intermediate/Media/images/neutral-quarter.png) / [Back](skye/intermediate/Media/images/neutral-back.png) |
 
 Body material prompt: `Same woman with dark wavy half-up hair, open stone canvas jacket with hood down, ivory blouse, narrow teal bow, blue flower brooch, layered ivory eyelet skirt, brown ankle boots. Natural face. No text.`
 
@@ -76,9 +76,9 @@ This renders the back of the body in Blender without extra lighting to `inputs/s
 
 ## 4. AccuRIG and motion preparation
 
-1. **Convert the whole v01, including the original head.** Import `rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb` in Blender 5.2.0 LTS with `merge_vertices=True`. The importer yields 361,165 vertices. Weld coincident UV-split positions with `bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)` in metres; keep the corner UVs. Do not decimate or replace the head. Export `Heartwing-v01.fbx` (FBX 7400, Y up, unit scale factor 1, mesh node scale 100). A repeat import and weld matched every vertex coordinate and all triangle indices of the archived unbound FBX: 249,999 positions, 499,998 triangles, height 1.899392 m.
+1. **Convert the whole v01, including the original head.** Import `rodin/3d-modeling/body/heartwing-rodin-v01-pbr.glb` in Blender 5.2.0 LTS with `merge_vertices=True`. The importer yields 361,165 vertices. Weld coincident UV-split positions with `bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)` in metres; keep the corner UVs. Do not decimate or replace the head. Export `Heartwing-v01.fbx` (FBX 7400, Y up, unit scale factor 1, mesh node scale 100). A repeat import and weld matched every vertex coordinate and all triangle indices of the archived unbound FBX: 249,999 positions, 499,998 triangles, height 1.899392 m.
 2. **Bind in Reallusion AccuRIG 2.1.1.** Use the same unbound mesh and the body and hand markers in [`inputs/heartwing/controls/body/Heartwing-v01.ini`](heartwing/controls/body/Heartwing-v01.ini) (five fingers per hand). Check the head, neck, wrists and fingers. Export FBX for **Blender / Character Only**, Original with Embed Textures selected. Keep the JSON and `textures/` beside the file: the resulting FBX 7200 contains no embedded images. The JSON reports version `1.10.1822.1` and generation `AccuRig`; this is not the installed app version. This was a fresh native bind, not a transfer from the proxy or the baseline.
-3. **Prepare the Blender input.** Import `Heartwing-v01-AccuRIG.fbx` without animation. Preserve the complete native mesh, 61 skin groups and 101 bones. Restore the original packed Shaded material from v01 instead of the exporter's Glow assignment. The sidecar `model_Glow.png` has the same 2048 x 2048 RGB pixels but a different material role. Remove only the duplicate `V_None` morph identical to Basis. Check that all vertices are weighted. Head and neck are skinned; the jaw and eye bone names do not imply a facial rig.
+3. **Prepare the Blender input.** Import `Heartwing-v01-AccuRIG.fbx` without animation. Preserve the complete native mesh, 61 skin groups and 101 bones. Restore the packed 4-channel PBR material (Base Color, Metallic/Roughness, Normal) from v01 instead of the exporter's Glow assignment. Remove only the duplicate `V_None` morph identical to Basis. Check that all vertices are weighted. Head and neck are skinned; the jaw and eye bone names do not imply a facial rig.
 4. **Check the neutral bind.** `accurig/heartwing-accurig-body.blend` keeps the original head and contains no Actions. The reviewed unbound FBX matched the conversion below in positions, triangulation, corner UVs and texture. Reimporting the archived native bind reproduced the skeleton, mesh and weights of the prepared body. A fresh vendor solve can still differ.
 
 From the repository root, run the first command, complete step 2 in AccuRIG, then run the second command with the actual export path:

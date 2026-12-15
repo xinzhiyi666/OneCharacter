@@ -1,11 +1,11 @@
 {
   "blender": "5.2.0 LTS",
   "sources": {
-    "neutral": "e4747538923fb1dc1b415da13faa004597aeaa17f2fe26da3f456301f932e8aa",
-    "laugh": "92fb164fc9063c33d656d53266a90916757b9b8ccb68add3bfa353d618394929",
-    "surprise": "f37006f21b557ec2793086ee14aa1c7b58cabf2abdae3295c1bcec7affb903aa",
-    "tongue": "9560a1fe21f35acf9a401082d18e5e447fc80cca8809b0e461c7725c18fde5fc",
-    "blink": "8fddb6e19495c4db3e8f54098104dd87770232ef77ebfa83a61f50cab5b03080"
+    "neutral": "69a3f2a38508158853a8cb388ad16d88bb7a1d14eb5ef3526e3ce31a8effc45c",
+    "laugh": "d42ae48122b690a8c84c280f9c7213daf2ba649d9c78c7fcb5b64dd9cd63281d",
+    "surprise": "3aee13cd53acc82f82b568269176c1e8871ec00afa06dd9edb45fff8ded055c0",
+    "tongue": "12542b66395dab3fe58fddf7716fb9415738681df0cde5cc191685c5446662b4",
+    "blink": "88cb3662976c400f51913af4c921256fad727850ef6505d7c0a191bff4fcb567"
   },
   "optix": true,
   "views": [
@@ -29,5 +29,13 @@
       0,
       5
     ]
-  ]
+  ],
+  "pbr": true,
+  "studio_lights": {
+    "amb": 1.617,
+    "front": 0.0,
+    "left": 0.0,
+    "right": 0.111,
+    "top": 0.0
+  }
 }

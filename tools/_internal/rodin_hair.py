@@ -1,6 +1,16 @@
-"""Extract UV-preserving surfaces from single-mesh Rodin Shaded GLBs."""
+"""Extract UV-preserving surfaces from single-mesh Rodin GLBs (PBR or Shaded)."""
 import bpy
 import numpy as np
+
+
+def _diffuse_image(material):
+    images = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
+    for img in images:
+        if "diffuse" in img.name.lower():
+            return img
+    if len(images) == 1:
+        return images[0]
+    raise ValueError(f"Expected a diffuse texture in {material.name}, found {[i.name for i in images]}")
 
 
 def _crown_component(triangles, count, crown):
@@ -57,9 +67,9 @@ def extract_surface(path, name, select, transform):
     obj, = bpy.context.selected_objects
     source = obj.data
     material = obj.active_material
-    image, = [n.image for n in material.node_tree.nodes if n.type == "TEX_IMAGE"]
+    image = _diffuse_image(material)
     if len(source.polygons) != 500000 or len(source.loops) != 1500000 or not image.packed_file:
-        raise ValueError("Expected a 500k-triangle Shaded GLB with its embedded texture")
+        raise ValueError("Expected a 500k-triangle Rodin GLB with its embedded diffuse texture")
 
     # Rejoin coincident positions for connectivity, but keep every face corner's UV.
     coords = np.empty((len(source.vertices), 3), np.float32)

@@ -13,31 +13,31 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 ACTORS = {
     "heartwing": dict(
-        glb=ROOT / "inputs/heartwing/intermediate/rodin/3d-modeling/body/heartwing-rodin-v01-shaded.glb",
+        glb=ROOT / "inputs/heartwing/intermediate/rodin/3d-modeling/body/heartwing-rodin-v01-pbr.glb",
         mesh_name="HeartwingV01",
-        tex_name="//Heartwing-v01-Shaded.png",
+        tex_name="//Heartwing-v01-PBR-Diffuse.png",
         fbx_name="Heartwing-v01.fbx",
         blend_name="heartwing-accurig-body.blend",
         rig_name="Heartwing | AccuRIG",
         rig_data="AccuRIG v01",
         body_name="Body - Rodin v01 Shaded",
         body_data="Heartwing v01 | Full body",
-        mat_name="Heartwing v01 | Shaded",
+        mat_name="Heartwing v01 | PBR",
         verts=249999,
         polys=499998,
         height=1.899392,
     ),
     "skye": dict(
-        glb=ROOT / "inputs/skye/intermediate/rodin/3d-modeling/body/skye-body-shaded-detail-10.glb",
+        glb=ROOT / "inputs/skye/intermediate/rodin/3d-modeling/body/skye-body-pbr-detail-10.glb",
         mesh_name="SkyeV01",
-        tex_name="//Skye-v01-Shaded.png",
+        tex_name="//Skye-v01-PBR-Diffuse.png",
         fbx_name="Skye-v01.fbx",
         blend_name="skye-accurig-body.blend",
         rig_name="Skye | AccuRIG",
         rig_data="AccuRIG v01",
-        body_name="Body - Skye Shaded",
+        body_name="Body - Skye PBR",
         body_data="Skye v01 | Full body",
-        mat_name="Skye v01 | Shaded",
+        mat_name="Skye v01 | PBR",
         verts=249964,
         polys=500000,
         height=1.905314,
@@ -62,7 +62,10 @@ def export_for_accurig(spec, path):
     body.data.update()
     if (len(body.data.vertices), len(body.data.polygons)) != (spec["verts"], spec["polys"]):
         raise ValueError("Unexpected body geometry after welding UV splits")
-    texture = next(n for n in body.active_material.node_tree.nodes if n.type == "TEX_IMAGE")
+    texture = next(
+        (n for n in body.active_material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and "diffuse" in n.image.name.lower()),
+        next(n for n in body.active_material.node_tree.nodes if n.type == "TEX_IMAGE"),
+    )
     texture.image.filepath_raw = spec["tex_name"]
     bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True, object_types={"MESH"},
                              add_leaf_bones=False, bake_anim=False, path_mode="COPY",
@@ -109,9 +112,12 @@ def prepare_skin(spec, fbx, path):
     material = donor.active_material
     material.name = spec["mat_name"]
     nodes = material.node_tree.nodes
-    texture = next(n for n in nodes if n.type == "TEX_IMAGE")
+    texture = next(
+        (n for n in nodes if n.type == "TEX_IMAGE" and n.image and "diffuse" in n.image.name.lower()),
+        next(n for n in nodes if n.type == "TEX_IMAGE"),
+    )
     if not texture.image.packed_file:
-        raise ValueError("Expected a packed Shaded texture")
+        raise ValueError("Expected a packed diffuse texture")
     nodes.active = texture
     body.data.materials.clear()
     body.data.materials.append(material)

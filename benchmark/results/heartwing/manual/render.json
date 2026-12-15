@@ -1,13 +1,19 @@
 {
   "version": "5.2.0 LTS",
   "optix": true,
-  "asset": "ee1589306a33fc4b004f3bac089f6e971d4cfb97d7f1b4a6d4389f244a373b5a",
+  "asset": "d4ce338afa4168154cccfb35ea324c26216ec9f3eccd5f8bc27acc90ec8addd9",
   "inputs": {},
-  "renderer": "eec9d4890af90c906d0f55c89556b5ae1de7e5b78153cfebe3dadace2548af64",
+  "renderer": "aee73c4179e9ca4def161751d5da1afcd885f0814e1ae69df3d74e4a7ba0cd25",
   "adapter": "2c67bcf10026da57d960a9aa2745c75396c598ce826e825f59f321f5099697dd",
   "resolution": 512,
   "width_m": 0.35,
-  "light_scale": 0.34,
+  "studio_lights": {
+    "amb": 1.617,
+    "front": 0.0,
+    "left": 0.0,
+    "right": 0.111,
+    "top": 0.0
+  },
   "center_m": [
     0.0,
     -0.05999999865889549,

@@ -450,7 +450,7 @@ def _frontal_face_mask(rig, size=PANEL_SIZE):
     return mask
 
 
-def render_panels(rig, mouth_center, out_dir, optix=True):
+def render_panels(rig, mouth_center, out_dir, actor="heartwing", optix=True):
     """Render 7 diagnostic PNG panels and save the frontal face mask."""
     scene = rig.scene
     if scene.camera is None:
@@ -458,7 +458,7 @@ def render_panels(rig, mouth_center, out_dir, optix=True):
         scene.collection.objects.link(cam)
         scene.camera = cam
 
-    studio(scene, optix)
+    studio(scene, optix, actor=actor)
     scene.render.resolution_x = scene.render.resolution_y = PANEL_SIZE
     scene.cycles.samples = 8
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -539,7 +539,7 @@ def main():
     uv = measure_uv(rig)
     oral, mouth_center = measure_oral_and_stretch(rig)
     parts = measure_parts(rig)
-    render_panels(rig, mouth_center, args.out_dir, optix=args.optix)
+    render_panels(rig, mouth_center, args.out_dir, actor=args.actor, optix=args.optix)
 
     metrics = dict(
         actor=args.actor,

@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _internal.bench.audit import check_search
 from _internal.bench.camera import LIMITS, CameraFit, compose, project, psnr
 from _internal.bench.flicker import pairs, residual
+from _internal.bench.lighting import LIGHT_BASIS, estimate_clay_weights
 from _internal.bench.models import cached_model
 from _internal.bench.motion import describe, jerk
 from _internal.bench.protocol import FPS, MODELS, RADIUS, SIZE, VIEWS, candidates, controls, sha, targets
@@ -272,6 +273,17 @@ class ProtocolTests(unittest.TestCase):
         res = evaluate_gates(puppet)
         self.assertEqual(res["gates_passed"], 0)
         self.assertEqual(res["verdict"], "Fail (0/5)")
+
+    def test_clay_lighting_estimator_recovers_ground_truth_weights(self):
+        rng = np.random.default_rng(7)
+        h, w = 32, 32
+        basis = rng.uniform(0.06, 0.25, size=(len(LIGHT_BASIS), h, w))
+        true_w = np.array([1.5, 0.2, 0.0, 0.15, 0.1])
+        ref_luma = np.tensordot(true_w, basis, axes=(0, 0))
+        mask = np.ones((h, w), dtype=np.uint8) * 255
+        solved = estimate_clay_weights(basis, ref_luma, mask, skin_quantile=20.0)
+        for (name, *_), expected in zip(LIGHT_BASIS, true_w, strict=True):
+            self.assertAlmostEqual(solved[name], expected, places=3)
 
 
 if __name__ == "__main__":

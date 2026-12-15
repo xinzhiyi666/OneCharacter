@@ -7,12 +7,12 @@ import bpy
 from mathutils import Euler, Vector
 
 from . import rig as rig_module
+from .lighting import ACTOR_STUDIOS, AMB_BASE_STRENGTH, LIGHT_BASIS, STUDIO_BACKDROP
 from .protocol import FACE_CSV, VIEWS, dump, read, sha, stem
 
 RESOLUTION = 512
 WIDTH_M = 0.35
 CENTER = Vector((0.0, -0.06, 1.74))
-LIGHT_SCALE = 0.34  # 18% diffuse card at the frontal surface, not fitted to either actor
 
 
 def orbit(camera, yaw, pitch):
@@ -21,7 +21,7 @@ def orbit(camera, yaw, pitch):
     camera.location = CENTER + rotation.to_matrix() @ Vector((0, 0, 3))
 
 
-def studio(scene, optix):
+def studio(scene, optix, actor="heartwing"):
     scene.render.engine = "CYCLES"
     scene.camera.data.type = "ORTHO"
     scene.camera.data.ortho_scale = WIDTH_M
@@ -62,24 +62,48 @@ def studio(scene, optix):
     for obj in scene.objects:
         if obj.type == "LIGHT":
             obj.hide_render = True
-    world = bpy.data.worlds.new("Benchmark")
+
+    weights = ACTOR_STUDIOS[actor]
+    world = bpy.data.worlds.new(f"Benchmark_{actor}")
     scene.world = world
-    world.color = (0.105, 0.115, 0.13)
-    for pos, power in [((-0.37, -0.54, 2.29), 17), ((0.37, -0.36, 1.92), 7), ((0, 0.38, 2.1), 13)]:
-        light = bpy.data.lights.new("Softbox", "AREA")
-        light.energy, light.size = LIGHT_SCALE * power, 0.36
-        obj = bpy.data.objects.new("Softbox", light)
+    world.use_nodes = True
+    tree = world.node_tree
+    tree.nodes.clear()
+    out = tree.nodes.new("ShaderNodeOutputWorld")
+    lp = tree.nodes.new("ShaderNodeLightPath")
+    bg_lit = tree.nodes.new("ShaderNodeBackground")
+    bg_lit.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    bg_lit.inputs["Strength"].default_value = AMB_BASE_STRENGTH * weights["amb"]
+    bg_cam = tree.nodes.new("ShaderNodeBackground")
+    bg_cam.inputs["Color"].default_value = (*STUDIO_BACKDROP, 1.0)
+    bg_cam.inputs["Strength"].default_value = 1.0
+    mix = tree.nodes.new("ShaderNodeMixShader")
+    tree.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    tree.links.new(bg_lit.outputs["Background"], mix.inputs[1])
+    tree.links.new(bg_cam.outputs["Background"], mix.inputs[2])
+    tree.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+
+    for name, pos, size, base_energy in LIGHT_BASIS:
+        if name == "amb":
+            continue
+        energy = weights[name] * base_energy
+        if energy <= 1e-6:
+            continue
+        light = bpy.data.lights.new(f"Studio_{name}", "AREA")
+        light.energy, light.size = energy, size
+        light.color = (1.0, 1.0, 1.0)
+        obj = bpy.data.objects.new(f"Studio_{name}", light)
         scene.collection.objects.link(obj)
-        obj.location = pos
+        obj.location = Vector(pos)
         obj.rotation_euler = (CENTER - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def gray_card(path, optix):
+def gray_card(path, optix, actor="heartwing"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
     scene.collection.objects.link(scene.camera)
-    studio(scene, optix)
+    studio(scene, optix, actor=actor)
     orbit(scene.camera, 0, 0)
     scene.cycles.samples = 32
     bpy.ops.mesh.primitive_plane_add(
@@ -107,7 +131,8 @@ def dependencies(out):
 def render(rig, folder, plan, optix):
     if plan["controls"] != sha(FACE_CSV):
         raise ValueError("Reference plan is stale")
-    studio(rig.scene, optix)
+    actor = folder.parent.parent.name
+    studio(rig.scene, optix, actor=actor)
     folder.mkdir(parents=True, exist_ok=True)
     # Each retained sample references a real render. Cache only identical inputs.
     poses, first = {}, []
@@ -123,7 +148,7 @@ def render(rig, folder, plan, optix):
         adapter=sha(Path(rig_module.__file__)),
         resolution=RESOLUTION,
         width_m=WIDTH_M,
-        light_scale=LIGHT_SCALE,
+        studio_lights=ACTOR_STUDIOS[actor],
         center_m=list(CENTER),
         views=[list(v) for v in VIEWS],
         first=first,

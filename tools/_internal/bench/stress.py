@@ -10,7 +10,7 @@ from .protocol import FPS, save_csv
 def release(rig, out, optix):
     folder = out / "release"
     folder.mkdir(exist_ok=True)
-    studio(rig.scene, optix)
+    studio(rig.scene, optix, actor=out.parent.name)
     orbit(rig.scene.camera, 0, 0)
     t = np.linspace(0.0, 1.0, FPS + 1)
     amounts = 1 - t**3 * (10 + t * (-15 + 6 * t))

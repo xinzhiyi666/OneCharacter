@@ -16,7 +16,7 @@ SOURCE = ROOT / "inputs/skye/intermediate/rodin/3d-modeling"
 def raw(kind):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    bpy.ops.import_scene.gltf(filepath=str(SOURCE / kind / f"skye-{kind}-shaded-detail-10.glb"))
+    bpy.ops.import_scene.gltf(filepath=str(SOURCE / kind / f"skye-{kind}-pbr-detail-10.glb"))
     (model,) = bpy.context.selected_objects
     tree = model.active_material.node_tree
     (tex,) = [n for n in tree.nodes if n.type == "TEX_IMAGE"]
