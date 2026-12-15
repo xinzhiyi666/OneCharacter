@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..characters import INPUTS, ROOT
+from ..characters import BODY_BASELINE, INPUTS, ROOT
 
 FACE_CSV = INPUTS / "controls/face/expressions-24fps.csv"
 ISO_CSV = INPUTS / "controls/face/isolated-52-24fps.csv"
@@ -21,8 +21,9 @@ EXPERIMENT = ROOT / "experiments/projected-controls"
 PROJECTED_FILES = {"tps": "tps.blend", "proxy": "puppet-25d.blend"}
 PROJECTED = {actor: tuple(PROJECTED_FILES) for actor in DEFAULTS}
 MOTION = {
-    "manual": ROOT / "local/heartwing-27-accurig.blend",
+    ("heartwing", "manual"): ROOT / "local" / BODY_BASELINE.name,
 }
+NECK_SECTORS = 72
 MODELS = json.loads((ROOT / "tools/benchmark-models.json").read_text(encoding="utf-8"))
 MODEL_HASH = MODELS["face_landmarker"]["sha256"]
 SIZE = 384
@@ -65,6 +66,12 @@ def dump(path, data):
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def expression_clip(out):
+    if out.name == "manual":
+        return ROOT / "baselines/face/expression-review.mp4"
+    raise ValueError(f"No archived clip for {out.name}")
 
 
 def source_paths(actor, method):

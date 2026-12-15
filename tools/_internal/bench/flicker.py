@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 from .camera import FRONT, project
-from .protocol import INPUTS, ROOT, SIZE, controls, read, save_csv, stem
+from .protocol import SIZE, controls, expression_clip, read, save_csv, stem
 from .references import detector, framing, load_image, oval
 
 
@@ -61,9 +61,8 @@ def fixed(out):
 
 
 def archived(out):
-    manual = out.name == "manual"
-    path = ROOT / "baselines/face/expression-review.mp4"
-    _, values, cues = controls(INPUTS / "controls/face/expressions-24fps.csv")
+    path = expression_clip(out)
+    _, values, cues = controls()
     video = cv2.VideoCapture(str(path))
     try:
         ok, first = video.read()

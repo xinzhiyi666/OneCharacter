@@ -26,6 +26,7 @@ ACTORS = {
         verts=249999,
         polys=499998,
         height=1.899392,
+        align_to_scan=False,
     ),
     "skye": dict(
         glb=ROOT / "inputs/skye/intermediate/rodin/3d-modeling/body/skye-body-pbr-detail-10.glb",
@@ -41,6 +42,7 @@ ACTORS = {
         verts=249964,
         polys=500000,
         height=1.905314,
+        align_to_scan=True,
     ),
 }
 
@@ -72,6 +74,28 @@ def export_for_accurig(spec, path):
                              embed_textures=True, axis_forward="-Z", axis_up="Y")
 
 
+def head_offset(donor, body):
+    # FBX keeps face-corner order, even though welding changes vertex indices.
+    # Measure on the rigid upper head, not the shoulders adjusted by AccuRIG.
+    def corners(mesh):
+        xyz = np.empty((len(mesh.vertices), 3), np.float32)
+        index = np.empty(len(mesh.loops), np.int32)
+        mesh.vertices.foreach_get("co", xyz.ravel())
+        mesh.loops.foreach_get("vertex_index", index)
+        return xyz[index]
+
+    source = corners(donor.data)
+    mask = source[:, 2] > 1.635
+    bound = corners(body.data)
+    if bound.shape != source.shape or not mask.any():
+        raise ValueError("Head registration requires matching face corners and an upper head")
+    delta = bound[mask] - source[mask]
+    offset = np.median(delta, axis=0)
+    if np.max(np.linalg.norm(delta - offset, axis=1)) > .001:
+        raise ValueError("The bound head does not match the original Rodin face corners")
+    return offset.tolist()
+
+
 def apply_pbr(spec, body):
     # The FBX assigned the baked color to Glow. Reuse the packed GLB material.
     donor = original(spec)
@@ -87,6 +111,9 @@ def apply_pbr(spec, body):
     nodes.active = texture
     body.data.materials.clear()
     body.data.materials.append(material)
+    # Heartwing fits directly in bind space; welding drops two source faces.
+    if spec["align_to_scan"]:
+        body["Rodin to bind translation"] = head_offset(donor, body)
     bpy.data.objects.remove(donor, do_unlink=True)
     body["Rodin source"] = spec["glb"].name
     body["GLB SHA256"] = sha256(spec["glb"].read_bytes()).hexdigest()

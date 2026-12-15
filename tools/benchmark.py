@@ -73,7 +73,7 @@ def run(args):
             print(f"Benchmark: {actor} / {method}", flush=True)
             if not args.rescore:
                 steps = ["render"] if method == "rodin" else ["geometry", "render", "stress"]
-                if args.neck and method in MOTION and actor == "heartwing":
+                if args.neck and (actor, method) in MOTION:
                     steps.append("neck")
                 blender(out, steps)
                 if method != "rodin":
@@ -84,7 +84,7 @@ def run(args):
                 summarize(out)
                 search(out)
                 fixed(out)
-                if actor == "heartwing" and method in MOTION:
+                if (actor, method) in MOTION:
                     archived(out)
             evaluate(out)
 
@@ -103,7 +103,7 @@ def main():
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--optix", action="store_true")
     parser.add_argument(
-        "--neck", action="store_true", help="Requires the two restored local Mixamo libraries"
+        "--neck", action="store_true", help="Requires the restored local Mixamo library for each full rig"
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--references-only", action="store_true")

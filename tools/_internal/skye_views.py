@@ -1,4 +1,4 @@
-"""Reproduce the second input view or review the raw and assembled Skye meshes."""
+"""Reproduce the second input view or review the assembled Skye rig."""
 
 import argparse
 import math

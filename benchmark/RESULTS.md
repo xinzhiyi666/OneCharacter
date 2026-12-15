@@ -11,7 +11,7 @@ Appearance · Expression response · Motion continuity · Neck continuity · Hea
 | Heartwing · Manual v02 | 22.55 | 0.062 | 2.02 | +0.24 | 3.01 | 1.22089 | 7.81 | 16.60 (30.54) | 5/5 |
 | *Heartwing · Rodin scans (static, 5)* | *23.48* | *0.055* | *1.58* | — | — | — | — | — | — |
 
-PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for response. 3D residual is the P95 of 55 transition peaks at 192 Hz. Neck slip includes the rigid control in parentheses. Head checks do not certify engine readiness.
+PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for response. 3D residual is the P95 of 55 transition peaks at 192 Hz. Neck slip includes the rigid control in parentheses. Incomplete rings show coverage only; see [diagnostics](results/neck.csv). Head checks do not certify engine readiness.
 
 [Separate projected-controls experiment](../experiments/projected-controls/README.md).
 

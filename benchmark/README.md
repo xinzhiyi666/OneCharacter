@@ -72,6 +72,7 @@ Each animated track includes a seven-panel lossless strip, a mouth probe, a face
 - Check peak-step convergence at 24/48/96/192 Hz. A smooth path tends to a 192:24 ratio near 1/8. The manual laugh-release stress case also evaluates the two sides of `(2/3 ± 0.00001) * laugh`. A separate in-memory ablation mutes just `Corrective | continuous Agentic laugh relief` for this probe. See [the samples](results/heartwing/manual/laugh-release.csv). It does not affect any image score, video or source Blend.
 - Each animated method includes `geometry.npz` with world-space probe centroids in millimeters: `traces[55,193,6,3]` and the actual controlled `clip[288,6,3]`. Entries in `pairs` are zero-based (end pose, start pose). The `probes` array gives the six names. Load with `numpy.load(path, allow_pickle=False)`. Verification recomputes per-transition and clip metrics from these coordinates before checking aggregate tables.
 - Render residuals: use the locked camera and neutral mask for the entire 288-frame clip. Skip the 183 held pairs, leaving 104 moving pairs. Warp the next RGB image to the previous one with Farneback flow; exclude out-of-frame coordinates and forward/backward inconsistencies above one pixel. Report mean absolute RGB residual (0-255), temporal P95, peak frame and retained area. Flow can hide motion or fail at an opening mouth. It cannot certify smoothness by itself.
+- The [archived video diagnostic](results/archived.csv) uses the separate Manual review.
 
 ## Reproduction
 
@@ -107,6 +108,7 @@ The tracked [model manifest](../tools/benchmark-models.json) pins both URLs, ful
 | `local/face_landmarker.task` | MediaPipe float16 v1. Landmarks, expression priors, neutral framing and diagnostic measurements. |
 | `local/torch/checkpoints/alexnet-owt-7be5be79.pth` | Torchvision AlexNet backbone for LPIPS only. The LPIPS calibration comes with its pinned Python package. |
 
+For the optional neck test, restore the Manual motion library with `--target baseline`.
 
 ```sh
 python tools/benchmark.py run --optix --neck

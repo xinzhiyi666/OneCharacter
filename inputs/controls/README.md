@@ -22,7 +22,7 @@ Run `python tools/make_curves.py` to replace both files. The [script](../../tool
 
 ## Body
 
-- [Heartwing-v01.ini](../heartwing/controls/body/Heartwing-v01.ini) stores the AccuRIG body and hand markers for the original unbound v01. Use it at the [native bind step](../README.md#4-accurig-and-motion-preparation), not as animation data.
+- [Heartwing-v01.ini](../heartwing/controls/body/Heartwing-v01.ini) and [Skye-v01.ini](../skye/controls/body/Skye-v01.ini) store actor-specific body and hand markers for the [native bind step](../README.md#4-accurig-and-motion-preparation). These are inputs to the AccuRIG solver, not skin weights or motion. Use the prepared Blends directly for assembly and retargeting.
 - [mixamo-motions.json](body/mixamo-motions.json) lists each selected take, its reference catalogue ID, local filename, reference frame count at 30 fps and SHA-256. The `existing` field describes the earlier comparison motion, not the filename.
 - [accurig-mixamo-24fps.csv](body/accurig-mixamo-24fps.csv) is the 2,046-frame edit. `action` selects a retargeted Action; `source_frame` is a one-based frame in that **24 fps Action**, not a 30 fps FBX sample. There are no bone transforms in this table.
 

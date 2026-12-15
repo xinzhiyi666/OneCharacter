@@ -4,7 +4,7 @@ from itertools import groupby
 
 import numpy as np
 
-from .protocol import DONORS, ROOT, rows
+from .protocol import BODY_CSV, DONORS, NECK_SECTORS, ROOT, rows
 
 
 def avg(data, key):
@@ -168,7 +168,13 @@ def temporal(root, methods):
 
 def body_table(out):
     samples = rows(out / "neck.csv")
-    rest = pct(rows(out / "contact.csv"), "rest_mm")
+    contacts = rows(out / "contact.csv")
+    sectors = [int(r["sector"]) for r in contacts]
+    if not sectors or sorted(set(sectors)) != sectors or not 0 <= sectors[0] <= sectors[-1] < NECK_SECTORS:
+        raise ValueError(f"Invalid neck sector IDs: {out}")
+    if [(r["action"], r["frame"]) for r in samples] != [(r["action"], r["frame"]) for r in rows(BODY_CSV)]:
+        raise ValueError(f"Neck samples do not match the body timeline: {out}")
+    rest = pct(contacts, "rest_mm")
     for name, clip in [("All", samples), *[(k, list(g)) for k, g in groupby(samples, lambda r: r["action"])]]:
         peak = max(clip, key=lambda r: float(r["skinned_slip_p95_mm"]))
         yield dict(
@@ -176,6 +182,7 @@ def body_table(out):
             method=out.name,
             action=name,
             frames=len(clip),
+            sectors=len(sectors),
             rest_p95_mm=rest,
             skinned_p95_mm=pct(clip, "skinned_slip_p95_mm"),
             rigid_p95_mm=pct(clip, "rigid_slip_p95_mm"),

@@ -23,12 +23,15 @@ from _internal.bench.protocol import (
     EXPERIMENT,
     FPS,
     MODELS,
+    MOTION,
+    NECK_SECTORS,
     RADIUS,
     ROOT,
     SIZE,
     VIEWS,
     candidates,
     controls,
+    expression_clip,
     sha,
     targets,
 )
@@ -44,7 +47,7 @@ from _internal.bench.readiness import (
 from _internal.bench.references import coefficients, oval
 from _internal.bench.response import movement_error
 from _internal.bench.scores import LANDMARKS, landmark_errors, ssim
-from _internal.bench.summary import continuity, main_comparison
+from _internal.bench.summary import body_table, continuity, main_comparison
 
 
 class ProtocolTests(unittest.TestCase):
@@ -432,6 +435,9 @@ class ProtocolTests(unittest.TestCase):
             md,
         )
         self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
+        self.assertNotIn("results/neck.csv", tables_md(dict(data, neck=[])))
+        partial = dict(actor="heartwing", method="manual", action="All", sectors=NECK_SECTORS - 1)
+        self.assertIn(f"Partial {NECK_SECTORS - 1}/{NECK_SECTORS}", tables_md(dict(data, neck=[partial])))
 
     def test_auxiliary_tables_are_collapsed_and_comparisons_are_current(self):
         for folder in (ROOT / "benchmark",):

@@ -173,7 +173,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <section id="body">
 <details><summary>Neck attachment</summary>
 <div class="scroll" id="neck"></div>
-<p class="note">P95 across 2,046 frames (27 Mixamo motions) of 72-sector spatial P95 slip. Compare each rig with its own rigid control. <a href="results/neck.csv">Per-motion measurements</a></p>
+<p class="note">P95 over 2,046 frames (27 motions) of spatial P95 slip. Only complete 72-sector rings enter the summary. Partial rings are diagnostic only; missing surfaces are not zero slip. <a href="results/neck.csv">Per-motion measurements</a></p>
 </details>
 </section>
 <footer>OneCharacter / v2 pilot. Development references, not a blinded test. Character assets are for noncommercial study under the <a href="../LICENSE.md">asset license</a>.</footer>
@@ -242,7 +242,7 @@ function summary() {
     ];
     if(!projected){
       const nk=find(DATA.neck.filter(x=>x.action==='All'));
-      line.push(nk?fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+')':'—');
+      line.push(!nk?'—':nk.sectors<72?'Partial '+nk.sectors+'/72':fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+')');
     }
     line.push(head?'<span class="'+(head.gates_passed<5?'warn':'')+'">'+head.gates_passed+'/5</span>':'—');
     lines.push(reference?line.map(v=>'<em>'+v+'</em>'):line);
@@ -442,7 +442,7 @@ function selectActor(a){
   const body=DATA.neck.filter(r=>r.actor===actor&&r.action==='All');
   $('body').hidden=!body.length;
   table($('neck'),['Assembly','Skin Slip P95 (mm) ↓','Rigid Control (mm)','Worst Frame'],
-    body.map(r=>[names[r.method],fmt(r.skinned_p95_mm),fmt(r.rigid_p95_mm),'F'+r.worst_frame+' ('+fmt(r.worst_mm)+' mm)']),1);
+    body.map(r=>[names[r.method]+' · <a href="results/'+actor+'/'+r.method+'/contact.csv">'+r.sectors+'/72</a>',fmt(r.skinned_p95_mm),fmt(r.rigid_p95_mm),'F'+r.worst_frame+' ('+fmt(r.worst_mm)+' mm)']),1);
 }
 $('split').onchange=summary;
 $('landmarks').onchange=()=> $('frames').classList.toggle('show-landmarks',$('landmarks').checked);

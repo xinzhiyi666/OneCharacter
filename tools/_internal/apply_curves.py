@@ -1,11 +1,10 @@
 """Apply the body edit to local Actions."""
 import csv
 from itertools import groupby
-from pathlib import Path
 
 import bpy
 
-ROOT = Path(__file__).resolve().parents[2]
+from .characters import RIG_NAMES, ROOT
 
 
 def load_actions(path, rows):
@@ -20,8 +19,8 @@ def load_actions(path, rows):
         selected.actions = names
 
 
-def apply_body(scene, rows):
-    rig = scene.objects["Heartwing | AccuRIG"]
+def apply_body(scene, rows, actor="heartwing"):
+    rig = scene.objects[RIG_NAMES[actor]]
     track = rig.animation_data_create().nla_tracks.new()
     track.name = "Mixamo review"
     for name, group in groupby(rows, key=lambda row: row["action"]):

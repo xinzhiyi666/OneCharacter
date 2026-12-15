@@ -1,4 +1,4 @@
-"""Bake a Mixamo FBX on a disposable copy of Heartwing's AccuRIG skeleton."""
+"""Bake a Mixamo FBX on a disposable copy of the selected AccuRIG skeleton."""
 import importlib
 import math
 from unittest.mock import patch
@@ -8,7 +8,6 @@ import bpy
 from mathutils import Matrix, Vector
 
 
-RIG = "Heartwing | AccuRIG"
 HIPS = "mixamorig:Hips"
 FEET = [f"mixamorig:{side}{joint}" for side in ("Left", "Right") for joint in ("Foot", "ToeBase")]
 
@@ -212,9 +211,10 @@ def retarget(plugin, template, path):
             raise RuntimeError(f"Rokoko retarget failed: {path.name}")
     action = target.animation_data.action
     action.name = "Mixamo | " + path.stem
-    action.slots[0].name_display = RIG
+    action.slots[0].name_display = template.name
     action.use_fake_user = True
-    action["Retarget"] = "Mixamo / Rokoko Studio Live / Heartwing v01 AccuRIG"
+    actor = template.name.partition(" | ")[0]
+    action["Retarget"] = f"Mixamo / Rokoko Studio Live / {actor} v01 AccuRIG"
     action["Source"] = path.name
     for obj in (source, target):
         bpy.data.objects.remove(obj, do_unlink=True)

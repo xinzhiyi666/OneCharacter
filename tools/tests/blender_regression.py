@@ -22,8 +22,9 @@ from _internal.bench.readiness_blender import (
 )
 from _internal.bench.rig import Rig
 from _internal.bench.visibility import face_mask, mouth
-from _internal.characters import ROOT
+from _internal.characters import BOUND_BODY, RIG_NAMES, ROOT
 from _internal.skye_views import SOURCE, rear_input
+from prepare_body import ACTORS, apply_pbr
 
 
 def evaluate(rig):
@@ -84,6 +85,19 @@ def check_lip_binding():
 
 
 def rebuild(folder):
+    for actor in BOUND_BODY:
+        bpy.ops.wm.open_mainfile(filepath=str(BOUND_BODY[actor]), use_scripts=False)
+        source, = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+        assert source.find_armature().name == RIG_NAMES[actor]
+        assert not bpy.data.actions and len(source.vertex_groups) == 61
+        assert all(abs(sum(w.weight for w in v.groups) - 1) < .0001 for v in source.data.vertices)
+        # Reapply the original GLB at the FBX preparation boundary, in memory only.
+        offset = tuple(source.get("Rodin to bind translation", ()))
+        assert bool(offset) == (actor == "skye")
+        if offset:
+            del source["Rodin to bind translation"]
+        apply_pbr(ACTORS[actor], source)
+        assert tuple(source.get("Rodin to bind translation", ())) == offset
     rear_input(folder)
 
     def pixels(path):

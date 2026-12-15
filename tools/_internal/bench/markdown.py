@@ -1,5 +1,6 @@
 """GitHub-readable companion to the offline report, organized around the 5-axis paper taxonomy."""
 
+from .protocol import NECK_SECTORS
 from .video import TITLES
 
 
@@ -27,7 +28,10 @@ def _paper_row(data, actor, method, *, neck_column):
         f"{motion['warp_max']:.2f}" if motion else "—",
     ]
     if neck_column:
-        cells.append(f"{neck['skinned_p95_mm']:.2f} ({neck['rigid_p95_mm']:.2f})" if neck else "—")
+        if neck and neck["sectors"] < NECK_SECTORS:
+            cells.append(f"[Partial {neck['sectors']}/{NECK_SECTORS}](results/{actor}/{method}/contact.csv)")
+        else:
+            cells.append(f"{neck['skinned_p95_mm']:.2f} ({neck['rigid_p95_mm']:.2f})" if neck else "—")
     cells.append(f"{head['gates_passed']:g}/5" if head else "—")
     return cells
 
@@ -94,7 +98,8 @@ def tables_md(data):
             "",
             "PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for "
             "response. 3D residual is the P95 of 55 transition peaks at 192 Hz. "
-            + ("" if experiment else "Neck slip includes the rigid control in parentheses. ")
+            + ("" if experiment or not data.get("neck") else "Neck slip includes the rigid control in parentheses. "
+               "Incomplete rings show coverage only; see [diagnostics](results/neck.csv). ")
             + "Head checks do not certify engine readiness.",
             "",
             (

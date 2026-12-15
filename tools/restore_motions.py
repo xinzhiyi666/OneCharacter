@@ -12,22 +12,22 @@ import bpy
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from _internal.apply_curves import apply_body
-from _internal.retarget import load_rokoko, retarget, RIG
-
-
-SOURCES = {
-    "body": ROOT / "inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend",
-    "baseline": ROOT / "baselines/body/heartwing-27-accurig.blend",
-}
+from _internal.characters import BODY_BASELINE, BOUND_BODY, RIG_NAMES
+from _internal.retarget import load_rokoko, retarget
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fbx_dir", type=Path, help="Directory of the 27 named, licensed FBX files")
-    parser.add_argument("--target", choices=SOURCES, default="body")
+    parser.add_argument("--actor", choices=BOUND_BODY, default="heartwing")
+    parser.add_argument("--target", choices=("body", "baseline"), default="body")
     parser.add_argument("--replace", action="store_true", help="Replace the generated local copy")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    master = SOURCES[args.target]
+    if args.target == "baseline" and args.actor != "heartwing":
+        parser.error("Only Heartwing has a manual baseline.")
+    master = {"body": BOUND_BODY[args.actor],
+              "baseline": BODY_BASELINE}[args.target]
+    rig_name = RIG_NAMES[args.actor]
     output = ROOT / "local" / master.name
     if output.exists() and not args.replace:
         parser.error(f"{output} exists; move it aside or use --replace")
@@ -50,7 +50,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     plugin = load_rokoko()
     with bpy.data.libraries.load(str(master)) as (_, data):
-        data.objects = [RIG]
+        data.objects = [rig_name]
     template, = data.objects
     template.use_fake_user = True
     baseline = args.target == "baseline"
@@ -76,7 +76,7 @@ def main():
     if baseline:
         scene.frame_start, scene.frame_end = 1, len(rows)
         apply_body(scene, rows)
-        scene.objects[RIG].animation_data.nla_tracks[0].name = "Review | 24 fps"
+        scene.objects[rig_name].animation_data.nla_tracks[0].name = "Review | 24 fps"
         scene.frame_set(1)
     output.parent.mkdir(exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0

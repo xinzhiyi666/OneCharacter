@@ -34,6 +34,7 @@ and install Rokoko Studio Live for Blender 1.4.4. Rebuild the local motion files
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/restore_motions.py -- "path/to/mixamo" --target body
 blender -b --factory-startup --python-exit-code 1 -P tools/restore_motions.py -- "path/to/mixamo" --target baseline
+blender -b --factory-startup --python-exit-code 1 -P tools/restore_motions.py -- "path/to/mixamo" --target body --actor skye
 ```
 
 ## Historical baselines

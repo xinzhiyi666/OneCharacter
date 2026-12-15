@@ -2,10 +2,18 @@
 
 import math
 
+import bmesh
 import bpy
+from mathutils import Vector
 import numpy as np
 
-from .rodin_hair import _crown_component, _ramp, extract_surface
+from .rodin_hair import _crown_component, _ramp, extract_surface, selection_image
+
+
+def points(data):
+    coords = np.empty(len(data) * 3, np.float32)
+    data.foreach_get("co", coords)
+    return coords.reshape(-1, 3)
 
 
 def _red(uv, image):
@@ -77,3 +85,61 @@ def _place_torso(p):
     distance = ((q[:, 1] - 0.015) / 0.034) ** 2 + ((q[:, 2] - 1.71) / 0.053) ** 2
     q[:, 0] *= 1 + 0.157 * np.exp(-distance)
     return q
+
+
+def _weight_skirt(body, bm, xyz):
+    # The skirt is one continuous shell. Blend across the centreline and
+    # spread the knee bend over several pleats instead of splitting it by leg.
+    x, y, z = xyz.T
+    radius = np.hypot(x, y)
+    fabric = _ramp(.105, .202, radius) * _ramp(.38, .475, z) * _ramp(1.025, .86, z)
+    rows = np.flatnonzero((abs(x) < .341) & (fabric > 0))
+    left = .05 + .90 * _ramp(-.16, .16, x)
+    hip = .10 + .90 * _ramp(.68, 1.01, z)
+    calf = .50 * _ramp(.745, .44, z)
+    thigh = 1 - calf - hip
+    groups = {"Hip": hip, "L_ThighTwist02": thigh * left, "R_ThighTwist02": thigh * (1 - left),
+              "L_CalfTwist01": calf * left, "R_CalfTwist01": calf * (1 - left)}
+    weights = {body.vertex_groups["CC_Base_" + k].index: v for k, v in groups.items()}
+    legs = {g.index for g in body.vertex_groups if "Thigh" in g.name or "Calf" in g.name}
+    deform = bm.verts.layers.deform.active
+    bm.verts.ensure_lookup_table()
+    for i in rows:
+        skin = bm.verts[i][deform]
+        if not any(index in legs for index in skin.keys()):
+            continue
+        mix = fabric[i]
+        keep = {index: w * (1 - mix) for index, w in skin.items()}
+        for index, w in weights.items():
+            keep[index] = keep.get(index, 0) + mix * w[i]
+        skin.clear()
+        for index, w in keep.items():
+            if w > 1e-7:
+                skin[index] = w
+
+
+def _trim_body(body, rodin):
+    # Mask in the original Rodin space, then trim the bound copy in place.
+    # Deleting faces rather than rebuilding the mesh preserves its skin weights.
+    mesh = body.data
+    offset = np.asarray(body["Rodin to bind translation"])
+    xyz = points(mesh.vertices) - offset
+    triangles = np.empty((len(mesh.polygons), 3), np.int32)
+    uv = np.empty((*triangles.shape, 2), np.float32)
+    mesh.loops.foreach_get("vertex_index", triangles.ravel())
+    mesh.uv_layers.active.uv.foreach_get("vector", uv.ravel())
+    image = selection_image(rodin / "body" / body["Rodin source"])
+    try:
+        keep = _torso(xyz, triangles, uv, image)
+    finally:
+        bpy.data.images.remove(image)
+    mesh.vertices.foreach_set("co", (_place_torso(xyz) + offset).astype(np.float32).ravel())
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    _weight_skirt(body, bm, xyz)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(~keep)], context="FACES")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    body.name = mesh.name = "Skye | Body"

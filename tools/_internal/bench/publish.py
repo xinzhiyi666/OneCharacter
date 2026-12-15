@@ -20,6 +20,7 @@ from .protocol import (
     PROJECTED,
     ROOT,
     dump,
+    expression_clip,
     read,
     rows,
     save_csv,
@@ -158,7 +159,7 @@ def release_trace(out, dest):
 def archived_diagnostics(out, dest):
     data = rows(out / "mp4-residual.csv")
     worst = max(data, key=lambda r: float(r["mean"]))
-    source = ROOT / "baselines/face/expression-review.mp4"
+    source = expression_clip(out)
     capture = cv2.VideoCapture(str(source))
     try:
         capture.set(cv2.CAP_PROP_POS_FRAMES, int(worst["frame"]) - 1)

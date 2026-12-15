@@ -1,4 +1,4 @@
-"""Rest-pair neck slip for the two local AccuRIG timelines (no motion export)."""
+"""Rest-pair neck slip for local AccuRIG timelines (no motion export)."""
 
 import math
 from itertools import groupby
@@ -7,11 +7,12 @@ import bpy
 import numpy as np
 from mathutils.kdtree import KDTree
 
-from .protocol import BODY_CSV, MOTION, rows, save_csv
+from ..characters import RIG_NAMES
+from .protocol import BODY_CSV, MOTION, NECK_SECTORS, rows, save_csv
 from .rig import mm, xyz
 
 
-def interface(body, head, count=72):
+def interface(body, head, count=NECK_SECTORS):
     """Pair the closest surfaces in each five-degree neck sector, in mm."""
 
     def ring(points):
@@ -31,23 +32,26 @@ def interface(body, head, count=72):
         _, j, distance = tree.find(body[i])
         if sector not in pairs or distance < pairs[sector][0]:
             pairs[sector] = (distance, int(i), j)
-    if len(pairs) != count:
-        raise ValueError(f"Neck sectors occupied: {len(pairs)}/{count}")
-    return np.array([pairs[i][1:] for i in range(count)]).T
+    if not pairs:
+        raise ValueError("No paired neck sectors")
+    # Some scans have only an outer hair shell behind the neck. Preserve
+    # real sector numbers and never impute slip for missing surfaces.
+    return np.array([(i, *pairs[i][1:]) for i in sorted(pairs)]).T
 
 
 def measure_neck(method, out):
-    path = MOTION[method]
+    actor = out.parent.name
+    path = MOTION[actor, method]
     if not path.exists():
         raise FileNotFoundError(f"Restore the licensed Mixamo takes locally first: {path}")
     source = path
     bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
     scene = bpy.context.scene
     timeline = rows(BODY_CSV)
-    body = scene.objects["Body - Rodin v01 Shaded"]
+    body = scene.objects["Skye | Body" if actor == "skye" else "Body - Rodin v01 Shaded"]
     prefix = "Head - original Rodin"
     head = next(o for o in scene.objects if o.name.startswith(prefix))
-    rig = scene.objects["Heartwing | AccuRIG"]
+    rig = scene.objects[RIG_NAMES[actor]]
     dg = bpy.context.evaluated_depsgraph_get()
     rig.data.pose_position = "REST"
     scene.frame_set(1)
@@ -55,7 +59,7 @@ def measure_neck(method, out):
     for obj in (body, head):
         ob = obj.evaluated_get(dg)
         rest.append(xyz(ob.data.vertices, ob.matrix_world))
-    bi, hi = interface(*rest)
+    sectors, bi, hi = interface(*rest)
     a, b = rest[0][bi], rest[1][hi]
     ref = b - a
     length = np.linalg.norm(ref, axis=1)
@@ -63,7 +67,7 @@ def measure_neck(method, out):
         out / "contact.csv",
         (
             dict(sector=i, body_vertex=u, head_vertex=v, rest_mm=d)
-            for i, (u, v, d) in enumerate(zip(bi, hi, length, strict=True))
+            for i, u, v, d in zip(sectors, bi, hi, length, strict=True)
         ),
     )
     rest_bone = (rig.matrix_world @ rig.data.bones["CC_Base_Head"].matrix_local).inverted()

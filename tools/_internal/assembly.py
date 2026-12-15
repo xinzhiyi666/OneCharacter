@@ -13,13 +13,13 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def _fit_neck(body, face, world, dental):
+def _fit_neck(body, face, world, dental, *, fit_shirt):
     # Sample the native skin before the original head is removed. Keep only the
     # spine-to-head chain so lifting an arm cannot pull on the replacement neck.
     source = [v for v in body.data.vertices if 1.49 < v.co.z < 1.69 and abs(v.co.x) < .13]
     tree = KDTree(len(source))
     for v in source:
-        tree.insert(v.co, v.index)
+        tree.insert(body.matrix_world @ v.co, v.index)
     tree.balance()
 
     chain = ("CC_Base_Spine02", "CC_Base_NeckTwist01", "CC_Base_NeckTwist02", "CC_Base_Head")
@@ -37,7 +37,7 @@ def _fit_neck(body, face, world, dental):
 
         # Bring the flared bust inside the shirt. Apply the same displacement
         # to every key so the original expression deltas are unchanged.
-        if p.z < 1.603:
+        if fit_shirt and p.z < 1.603:
             radius = math.hypot(p.x, p.y - .015)
             limit = .022 + .043 * _smooth((p.z - 1.520) / .032)
             scale = 1 + (limit / max(radius, 1e-6) - 1) * _smooth((1.603 - p.z) / .039)
@@ -91,29 +91,43 @@ def _remove_original_head(body):
     body.data.name = "Heartwing v01 | Torso and limbs"
 
 
-def attach_body(body_template, face, hair, dental):
+def load_bind(body_template):
     scene = bpy.context.scene
     with bpy.data.libraries.load(str(body_template), relative=True) as (source, data):
-        data.objects = ["Heartwing | AccuRIG", "Body - Rodin v01 Shaded"]
-    rig, body = data.objects
+        data.objects = source.objects
+    body, = [obj for obj in data.objects if obj.type == "MESH"]
+    rig = body.find_armature()
     for obj in (rig, body):
         scene.collection.objects.link(obj)
     bpy.context.view_layer.update()
+    return rig, body
 
-    # Shared similarity fit preserves the face, eye, hair and expression deltas.
-    scale = 0.185
-    fit = Matrix.Translation((0, 0.012, 1.55)) @ Matrix.Scale(scale, 4)
+
+def bind_head(rig, body, face, hair, dental, *, fit_shirt):
     for obj in (face, hair):
-        world = fit @ obj.matrix_world
+        world = obj.matrix_world.copy()
         obj.parent = rig
         obj.matrix_world = world
         if obj == hair:
             head = obj.vertex_groups.new(name="CC_Base_Head")
             head.add(list(range(len(obj.data.vertices))), 1, "REPLACE")
         else:
-            _fit_neck(body, face, world, dental)
-            _remove_original_head(body)
+            _fit_neck(body, face, world, dental, fit_shirt=fit_shirt)
         obj.modifiers.new("AccuRIG", "ARMATURE").object = rig
+    rig.show_in_front = False
+    rig.hide_set(True)
+
+
+def attach_body(body_template, face, hair, dental):
+    scene = bpy.context.scene
+    rig, body = load_bind(body_template)
+    # Shared similarity fit preserves the face, eye, hair and expression deltas.
+    scale = 0.185
+    fit = Matrix.Translation((0, 0.012, 1.55)) @ Matrix.Scale(scale, 4)
+    for obj in (face, hair):
+        obj.matrix_world = fit @ obj.matrix_world
+    bind_head(rig, body, face, hair, dental, fit_shirt=True)
+    _remove_original_head(body)
 
     for obj in scene.objects:
         if obj.type == "LIGHT":
@@ -125,5 +139,3 @@ def attach_body(body_template, face, hair, dental):
     camera.location = (0, -4, 0.95)
     camera.rotation_euler = (math.pi / 2, 0, 0)
     scene.frame_set(1)
-    rig.show_in_front = False
-    rig.hide_set(True)
