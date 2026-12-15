@@ -87,22 +87,6 @@ footer{padding:24px 0 40px;color:var(--soft);font-size:12px}
 @media(max-width:1350px){#strip button{display:block;text-align:center;padding:4px}#strip img{width:42px;height:42px}#strip span{display:none}}
 @media(min-width:961px) and (max-width:1250px){.grid{grid-template-columns:repeat(min(4,var(--n)),minmax(0,1fr))}}
 @media(max-width:960px){.grid{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))} #strip{overflow:auto;grid-template-columns:repeat(11,76px)}#samples{grid-template-columns:repeat(2,minmax(0,1fr))}#samples figure:nth-child(3){padding-left:0;border:0}}
-@media(max-width:760px){
-#summary table,#summary tbody,#summary thead{display:block;width:100%}
-#summary tr{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;align-items:stretch}
-#summary :is(th,td){white-space:normal;padding:6px;position:static;line-height:1.35}
-#summary td:first-child{border:0;padding-bottom:0}
-#summary td.main{display:grid;align-content:center;grid-area:1/2/3/3;min-width:105px}
-#summary td:nth-child(4){display:grid;align-content:center;grid-area:1/3/3/4}
-#summary :is(th,td):nth-child(3),#summary th:nth-child(5){display:none}
-#summary td:last-child{grid-area:2/1/3/2;text-align:left;font-size:11px;padding-top:2px;overflow-wrap:anywhere}
-#summary th:nth-child(2){min-width:105px}
-}
-@media(max-width:400px){
-#summary tr{grid-template-columns:minmax(0,1fr) 85px 64px}
-#summary td.main,#summary th:nth-child(2){min-width:0}
-#summary :is(th,td){font-size:12px}
-}
 @media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
 body{font-size:13px}h1{font-size:17px}h2{font-size:17px}
 header{gap:9px}header .links{flex-basis:100%}th,td{padding:7px}
@@ -131,12 +115,13 @@ select{max-width:220px}figcaption small{font-size:11px}}
 </div>
 </div>
 <div class="scroll" id="summary"></div>
-<p class="note">Joint PSNR: one bounded frame and camera search per pose, averaged in dB. The target guides the search. Motion checks use a fixed view.</p>
+<p class="note">Unified 5-axis paper summary: <strong>(1) Identity &amp; Appearance</strong> (Joint PSNR, LPIPS, NME on the selected pose split), <strong>(2) Expression Response</strong> (Gain vs frozen neutral &amp; ΔNME on 9 shared non-neutral poses), <strong>(3) Motion Continuity</strong> (3D threshold Jump &amp; 2D peak RGB Flicker), <strong>(4) Neck Continuity</strong> (P95 skin slip across 27 motions, with rigid control in parentheses), and <strong>(5) 3D Asset Readiness</strong> (5 binary hard gates). Full raw diagnostics remain in <code>results/*.csv</code>.</p>
 <details id="scans"><summary id="scan-score"></summary><div class="scroll" id="scan-files"></div></details>
+<details id="sources"><summary>Source assets &amp; pose support</summary><div class="scroll" id="source-list"></div></details>
 <details id="response">
 <summary>Driven vs frozen neutral · 9 shared expressions</summary>
 <div class="scroll" id="driven"></div>
-<p class="note">Same rig and fixed camera, poses 02–09 and 11. Gain is the change in PSNR versus leaving that rig at neutral. Δ NME compares the landmark movement from neutral with the illustration's movement. <a href="results/response-poses.csv">Per-pose measurements</a> · <a href="results/landmarks.json">Detected landmarks</a></p>
+<p class="note" id="driven-note"></p>
 </details>
 </section>
 <section>
@@ -165,7 +150,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <video controls muted playsinline preload="metadata" aria-label="Synchronized expression playback"></video>
 <label class="scrub">Frame <input id="scrub" type="range" min="0" max="287" step="1" value="0"><output id="frame" for="scrub">F000 / 287</output></label>
 <div class="scroll" id="transitions"></div>
-<p class="note">Left smile probe during a one-second laugh release. Near 0.125 means peak step falls about eightfold with 8x sampling. Jump is the displacement across an input difference of 0.00002. Warp residual is measured in RGB levels on moving pairs only.</p>
+<p class="note">3D Jump is the left-smile-probe displacement across an input threshold ε = 0.00002 during laugh release (Step 24→192 Hz shows whether peak step converges ~8× under 8× sampling). 2D Flicker reports motion-compensated RGB residual (P95 / Peak) on moving pairs only; full jerk and coverage metrics remain in <a href="results/temporal.csv">temporal.csv</a>.</p>
 <div class="row"><h3>Left smile probe · 192 Hz</h3><div id="legend" class="group"></div>
 <select id="metric" aria-label="Probe measurement"><option value="step">Step size (mm)</option><option value="distance">Distance to neutral (mm)</option></select></div>
 <canvas id="plot" aria-label="Distance to neutral over a one-second laugh release, 192 Hz"></canvas>
@@ -183,7 +168,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <section id="body">
 <h2>Neck attachment</h2>
 <div class="scroll" id="neck"></div>
-<p class="note">P95 across frames of the 72-sector spatial P95. Rest-pair slip is not a hole or penetration measurement. Compare each rig with its own rigid attachment. <a href="results/neck.csv">Per-motion measurements</a></p>
+<p class="note">P95 across 2,046 frames (27 Mixamo motions) of 72-sector spatial P95 slip. Compare each rig with its own rigid control. <a href="results/neck.csv">Per-motion measurements</a></p>
 </section>
 <footer>OneCharacter / v1 pilot. Development references, not a blinded test. Character assets are for noncommercial study under the <a href="../LICENSE.md">asset license</a>.</footer>
 </main>
@@ -219,16 +204,37 @@ function source(path){
   return '<a href="../'+path+'" title="'+path+'">'+path.split('/').pop()+'</a>';
 }
 function summary() {
-  const lines=[];
+  const split=$('split').value;
+  const lines=[], srcLines=[];
   for(const m of identity().animated){
-    const r=DATA.summary.find(r=>r.actor===actor&&r.method===m&&r.split===$('split').value);
-    if(r)lines.push([names[m],fmt(r.psnr),r.count,r.supported+'/'+r.count,source(identity().sources[m][0])]);
+    const r=DATA.summary.find(x=>x.actor===actor&&x.method===m&&x.split===split);
+    if(!r)continue;
+    const resp=DATA.response.find(x=>x.actor===actor&&x.method===m);
+    const temp=DATA.temporal.find(x=>x.actor===actor&&x.method===m);
+    const rdy=(DATA.readiness||[]).find(x=>x.actor===actor&&x.method===m);
+    const nk=DATA.neck.find(x=>x.actor===actor&&x.method===m&&x.action==='All');
+    const gain=resp?(resp.gain_db>=0?'+':'')+fmt(resp.gain_db):'—';
+    const ready=rdy?(rdy.gates_passed===5?rdy.gates_passed+'/5'+(rdy.verdict.includes('head')?' (head)':''):'<span class="warn">'+rdy.gates_passed+'/5</span>'):'—';
+    lines.push([
+      names[m],
+      fmt(r.psnr),
+      fmt(r.lpips,3),
+      pct(r.nme),
+      gain,
+      resp?pct(resp.delta_nme):'—',
+      temp?fmt(temp.epsilon_mm,4):'—',
+      temp?fmt(temp.warp_max):'—',
+      nk?fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+')':'—',
+      ready
+    ]);
+    srcLines.push([names[m],r.supported+'/'+r.count,fmt(r.ssim,3),source(identity().sources[m][0])]);
   }
-  table($('summary'),['Method','Joint PSNR (dB) ↑','Poses','Pose support','Source file'],lines,1);
+  table($('summary'),['Method','PSNR (dB) ↑','LPIPS ↓','NME ↓','Resp. Gain ↑','ΔNME ↓','3D Jump (mm) ↓','2D Flicker ↓','Neck Slip (mm) ↓','3D Ready'],lines,1);
+  table($('source-list'),['Method','Pose support','SSIM ↑','Source file'],srcLines);
   const scan=DATA.summary.find(r=>r.actor===actor&&r.method==='rodin'&&r.split==='source5');
   $('scans').hidden=!scan;
   if(scan){
-    $('scan-score').textContent='Static Rodin scans · '+fmt(scan.psnr)+' dB on 5 independent meshes';
+    $('scan-score').textContent='Static Rodin scans (5 poses) · PSNR '+fmt(scan.psnr)+' dB · LPIPS '+fmt(scan.lpips,3)+' · NME '+pct(scan.nme);
     $('scan-files').innerHTML=identity().sources.rodin.map(source).join('<br>');
   }
 }
@@ -361,13 +367,16 @@ function evidence(){
 
 function selectActor(a){
   actor=a;
-  $('identity').textContent=title(actor)+' / Expression fidelity';
+  $('identity').textContent=title(actor)+' / Paper summary';
   summary();
   const driven=DATA.response.filter(r=>r.actor===actor);
   $('response').hidden=!driven.length;
-  table($('driven'),['Method','Gain dB ↑','Improved','Δ NME ↓','Frozen Δ NME','Detected'],
-    driven.map(r=>[names[r.method],fmt(r.gain_db),r.improved+'/'+r.count,
-      pct(r.delta_nme),pct(r.frozen_nme),r.detected+'/'+r.count]),1);
+  table($('driven'),['Method','Fixed PSNR (dB)','Gain (dB) ↑','Improved','ΔNME ↓'],
+    driven.map(r=>[names[r.method],fmt(r.fixed_db),(r.gain_db>=0?'+':'')+fmt(r.gain_db),r.improved+'/'+r.count,pct(r.delta_nme)]),2);
+  if(driven.length){
+    $('driven-note').innerHTML='Same rig and fixed camera across 9 shared non-neutral poses (02–09, 11; 9/9 detected). Frozen-neutral baseline ΔNME = '+
+      pct(driven[0].frozen_nme)+'. <a href="results/response-poses.csv">Per-pose measurements</a> · <a href="results/landmarks.json">Detected landmarks</a>';
+  }
   const items={};
   cues.forEach((cue,i)=>{
     const label=cue.slice(3).replace('Tongue extension','Tongue').replace('Relaxed blink','Blink');
@@ -382,21 +391,20 @@ function selectActor(a){
   $('motion').hidden=!identity().animated.length;
   if(identity().animated.length)playback(clip);
   const motion=DATA.temporal.filter(r=>r.actor===actor);
-  table($('transitions'),['Method','Moving / 330','Travel mm','24 Hz mm','192 Hz mm','Ratio','Jump mm','Jerk P95',
-    'Warp mean','Warp P95','Peak RGB','Frame'],motion.map(r=>[names[r.method],r.active,fmt(r.travel_median_mm),
-      fmt(r.left24_mm,3),fmt(r.left192_mm,3),fmt(r.left192_mm/r.left24_mm,3),fmt(r.epsilon_mm,5),
-      r.jerk24_p95==null?'n/a':Math.round(r.jerk24_p95).toLocaleString('en-US'),fmt(r.warp_mean),fmt(r.warp_p95),fmt(r.warp_max),
-      '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),6);
+  table($('transitions'),['Method','3D Jump (mm) ↓','Step 24 → 192 Hz (mm)','2D Flicker (P95 / Peak RGB) ↓','Worst Frame'],
+    motion.map(r=>[names[r.method],fmt(r.epsilon_mm,4),fmt(r.left24_mm,3)+' → '+fmt(r.left192_mm,3),
+      fmt(r.warp_p95)+' / '+fmt(r.warp_max),
+      '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),1);
   $('legend').innerHTML=identity().animated.map(m=>'<span style="border-color:'+palette[m]+'">'+names[m]+'</span>').join('');
   if(identity().animated.length){draw();evidence()}
   const ready=(DATA.readiness||[]).filter(r=>r.actor===actor);
   $('readiness').hidden=!ready.length;
-  table($('readiness-table'),['Method','Depth mm','Back %','UV P95 ↓','Oral %','Stretch P99 ↓','Teeth / Eye / Tongue mm','Dark ↓','L-R RMS ↑','Verdict'],
-    ready.map(r=>[names[r.method],fmt(r.head_depth_mm,1),fmt(r.back_frontface_pct,1)+'%',fmt(r.uv_anisotropy_p95),
-      fmt(r.oral_cavity_pct,1)+'%',fmt(r.mouth_stretch_p99)+'×',
+  table($('readiness-table'),['Method','Closure (Back %) ↑','UV (P95) ↓','Oral (% / Stretch ↓)','Parts (T / E / Tg mm)','Relight (Dark ↓ / L-R ↑)','Verdict'],
+    ready.map(r=>[names[r.method],fmt(r.back_frontface_pct,1)+'%',fmt(r.uv_anisotropy_p95),
+      fmt(r.oral_cavity_pct,1)+'% / '+fmt(r.mouth_stretch_p99,1)+'×',
       fmt(r.teeth_move_mm,1)+' / '+fmt(r.eye_move_mm,1)+' / '+fmt(r.tongue_move_mm,1),
-      fmt(r.dark_luma,1),fmt(r.relight_lr_rms,1),
-      r.gates_passed===5?r.verdict:'<span class="warn">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span>']),9);
+      fmt(r.dark_luma,1)+' / '+fmt(r.relight_lr_rms,1),
+      r.gates_passed===5?r.verdict:'<span class="warn">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span>']),6);
   $('readiness-strips').innerHTML=ready.map(r=>
     '<figure><a href="'+r.strip+'" target="_blank" rel="noopener"><img src="'+r.strip+'" alt="'+names[r.method]+' 3D readiness strip"></a>'+
     '<figcaption><div class="row"><strong>'+names[r.method]+'</strong><span class="'+(r.gates_passed===5?'value':'warn')+'">'+r.verdict+'</span></div>'+
@@ -404,9 +412,8 @@ function selectActor(a){
   ).join('');
   const body=DATA.neck.filter(r=>r.actor===actor&&r.action==='All');
   $('body').hidden=!body.length;
-  table($('neck'),['Assembly','Frames','Rest pair mm','Skin slip mm','Rigid slip mm','Stretch mm','Worst mm','Frame'],
-    body.map(r=>[names[r.method],r.frames,fmt(r.rest_p95_mm),fmt(r.skinned_p95_mm),fmt(r.rigid_p95_mm),
-      fmt(r.stretch_p95_mm),fmt(r.worst_mm),'F'+r.worst_frame]),3);
+  table($('neck'),['Assembly','Skin Slip P95 (mm) ↓','Rigid Control (mm)','Worst Frame'],
+    body.map(r=>[names[r.method],fmt(r.skinned_p95_mm),fmt(r.rigid_p95_mm),'F'+r.worst_frame+' ('+fmt(r.worst_mm)+' mm)']),1);
 }
 $('split').onchange=summary;
 $('landmarks').onchange=()=> $('frames').classList.toggle('show-landmarks',$('landmarks').checked);

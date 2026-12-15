@@ -2,7 +2,19 @@
 
 [Results and images](RESULTS.md) | [Offline viewer](index.html) | [Scores and cameras](results/scores.csv) | [Subset means](results/summary.csv) | [Expression response](results/response.csv) | [Continuity](results/temporal.csv) | [3D readiness](results/readiness.csv) | [Neck](results/neck.csv)
 
-This archived pilot contains the independent Heartwing tracks. **Joint PSNR** is the one headline image score. It measures the best observed match within a bounded frame and camera search, not a blind prediction. The fixed-camera response, temporal and attachment checks ask separate questions. A completely frozen mesh can be smooth without being expressive. No proposed method or generalization claim is included.
+This archived pilot contains the independent Heartwing tracks. **Joint PSNR** is the one headline image score. It measures the best observed match within a bounded frame and camera search, not a blind prediction. The fixed-camera response, temporal, readiness, and neck checks ask separate, non-overlapping questions. A completely frozen mesh can be smooth without being expressive; a 2.5D projection can score high 2D PSNR while failing 3D readiness. No proposed method or generalization claim is included.
+
+## Paper metric taxonomy (5 orthogonal axes)
+
+To keep paper tables concise and non-redundant, `RESULTS.md` and `index.html` report **five orthogonal axes** in one unified headline table while archiving every auxiliary diagnostic in `results/*.csv` for offline verification:
+
+| # | Paper Axis | Primary Table Metric(s) | What It Measures | Archived Auxiliary Diagnostics (`results/*.csv`) |
+| :-: | --- | --- | --- | --- |
+| 1 | **Identity & Appearance** | `PSNR ↑` (dB), `LPIPS ↓`, `NME ↓` (%) | Pixel, perceptual, and 29-point geometric fidelity over all 11 poses (`source5` for static scans) | `SSIM`, lid/lip aperture errors, per-split averages (`shared10`, `nonneutral10`, `other6`) |
+| 2 | **Expression Response** | `Resp. Gain ↑` (dB), `ΔNME ↓` (%) | Whether driving the rig beats holding it frozen at neutral (9 shared non-neutral poses, fixed camera) | `Fixed PSNR`, `Frozen PSNR`, `Improved (k/9)`, `Frozen ΔNME`, `Detected (9/9)` |
+| 3 | **Motion Continuity** | `3D Jump ↓` (mm), `2D Flicker ↓` (Peak RGB) | Discrete 3D corrective pops across threshold ε and peak motion-compensated RGB residual | `24/192 Hz` step convergence & ratio, `Jerk P95`, `Warp mean/P95`, `Active probes`, `Travel` |
+| 4 | **Neck Continuity** | `Neck Slip ↓` (`Skinned (Rigid)` mm) | P95 head-torso slip across 27 body motions (2,046 frames) relative to each rig's rigid control | Per-action slip (`neck.csv`), `Rest pair`, `Stretch`, `Worst frame` |
+| 5 | **3D Asset Readiness** | `3D Ready` (`k/5` gates; 1 key metric per gate in breakdown) | Hard pass/fail verification of deployable 3D PBR game rigs (Closure, UV, Oral, Parts, Relight) | All 13 raw gate measurements (`readiness.csv`) and 7-panel visual proof strips |
 
 Open `index.html` locally with its sibling files, or read `RESULTS.md` on GitHub. No server or model installation is needed to browse. The viewer includes every selected PNG, per-pose masks, a synchronized 24 fps render and a slowed laugh release. The optional Landmarks overlay marks the 29 points used for geometric diagnostics, not the 478 pre-registration points that define the crop. It comes from the tracked results, never from live inference. The two frame pairs below each motion table show the same driver threshold and that method's largest compensated image residual. Frame numbers are zero-based throughout. All character imagery is subject to the [study-only license](../LICENSE.md).
 

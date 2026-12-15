@@ -285,6 +285,19 @@ class ProtocolTests(unittest.TestCase):
         for (name, *_), expected in zip(LIGHT_BASIS, true_w, strict=True):
             self.assertAlmostEqual(solved[name], expected, places=3)
 
+    def test_paper_summary_markdown_consolidates_five_axes(self):
+        import json
+
+        from _internal.bench.markdown import tables_md
+        from _internal.bench.protocol import ROOT
+
+        text = (ROOT / "benchmark/data.js").read_text(encoding="utf-8").strip()
+        data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
+        md = tables_md(data)
+        self.assertIn("## Paper summary (5 orthogonal axes)", md)
+        self.assertIn("PSNR ↑ (dB) | LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Jump ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | 3D Ready", md)
+        self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
