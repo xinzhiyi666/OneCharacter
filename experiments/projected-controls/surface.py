@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""Prepare neutral landmark correspondence for TPS template and 2.5D puppet experiments."""
+"""Prepare neutral landmark correspondence for TPS template and 2.5D puppet experiments.
 
+Run with ordinary Python (not Blender Python) from the repository root:
+    python experiments/projected-controls/surface.py --actor heartwing
+"""
+
+import argparse
 from contextlib import contextmanager
 from pathlib import Path
 import sys
@@ -42,12 +47,26 @@ def detector_with_depth():
         yield predict
 
 
-def prepare_actor(actor, out_root, base, guide_xy):
+def neutral_guide(predict):
+    calibration = read(ROOT / "benchmark/calibration.json")
+    if calibration["model"] != MODEL_HASH:
+        raise ValueError("Calibration does not match the neutral template. Recalibrate explicitly.")
+    guide_img = ROOT / "benchmark/Media/images/calibration/metahuman.png"
+    if calibration["metahuman"]["sha256"] != sha(guide_img):
+        raise ValueError("Calibration image hash mismatch for metahuman.png")
+    guide_xy = predict(load_image(guide_img))
+    if guide_xy is None:
+        raise ValueError("Cannot detect landmarks on calibration metahuman.png")
+    return np.asarray(calibration["metahuman"]["matrix"]), guide_xy[:468]
+
+
+def prepare_actor(actor, out_root):
     out = out_root / actor
     out.mkdir(parents=True, exist_ok=True)
     ref_path = ROOT / "benchmark/Media/images" / actor / "ref/01.png"
     reference = load_image(ref_path)
     with detector_with_depth() as predict:
+        base, guide_xy = neutral_guide(predict)
         points = predict(reference, depth=True)
         if points is None:
             raise ValueError(f"Neutral illustration not detected for {actor}: {ref_path}")
@@ -70,3 +89,15 @@ def prepare_actor(actor, out_root, base, guide_xy):
     offsets = field(grid / 144.0).reshape(SIZE, SIZE, 2)
     np.savez(out / "tps.npz", offsets=offsets, base=base)
     print(f"Prepared {actor}: {out / 'tps.npz'} and {out / 'surface.npz'}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=("heartwing", "skye"), default="heartwing")
+    parser.add_argument("--out", type=Path, default=ROOT / "scratch/experiments/projected-controls")
+    args = parser.parse_args()
+    prepare_actor(args.actor, args.out.resolve())
+
+
+if __name__ == "__main__":
+    main()

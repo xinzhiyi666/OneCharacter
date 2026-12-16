@@ -102,9 +102,3 @@ def extract_surface(path, name, select, transform):
     obj.name = name
     obj["Source"] = path.name
     return obj
-
-
-def extract_hair(path):
-    hair = extract_surface(path, "Heartwing v02 | Hair", _hair_mask, lambda points: points)
-    hair.name = "Rodin v02 hair"
-    return hair

@@ -1,6 +1,6 @@
 # Character controls
 
-The animation curves are independent inputs to the [build and preview workflow](../../README.md#inputs-and-preparation), not labels inferred from the illustrations. CSVs use an LF line ending, a zero-based `frame` and `seconds = round(frame / 24, 6)`. Add one to get the Blender frame. The two historical exports document the original choices.
+The animation curves are independent inputs to the [build and preview workflow](../../README.md#reproduce-previews), not labels inferred from the illustrations. CSVs use an LF line ending, a zero-based `frame` and `seconds = round(frame / 24, 6)`. Add one to get the Blender frame. The two historical exports document the original choices; no baseline is needed to play the three example clips.
 
 ## Benchmark inputs
 
@@ -15,10 +15,10 @@ Both face CSVs start with `frame,seconds,cue` and 52 alphabetically ordered ARKi
 
 | File in `face/` | Frames | Origin and purpose |
 | --- | ---: | --- |
-| `expressions-24fps.csv` | 288 | 01-11 and a neutral return. Each cue lasts 24 frames, with a smoothstep into its authored target over 10 frames (4 for the held blink). Used for `baselines/face/expression-review.mp4`. |
+| `expressions-24fps.csv` | 288 | 01-11 and a neutral return. Each cue lasts 24 frames, with a smoothstep into its authored target over 10 frames (4 for the held blink). Used for both MH.6 characters and `baselines/face/expression-review.mp4`. |
 | `isolated-52-24fps.csv` | 1,300 | For each channel, 25 samples of `1 - abs(i - 12) / 12` with every other weight zero. |
 
-Run `python tools/make_curves.py` to replace both files. The [script](../../tools/make_curves.py) contains the expression weights, including symmetric left/right defaults. The isolated test deliberately includes combinations that are not natural poses, such as full `mouthClose` with the jaw already closed.
+Run `python tools/make_curves.py` to replace both files. The [script](../../tools/make_curves.py) contains the expression weights, including symmetric left/right defaults. The isolated test deliberately includes combinations that are not natural poses, such as full `mouthClose` with the jaw already closed. The template has no `tongueOut` target.
 
 ## Body
 

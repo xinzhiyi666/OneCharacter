@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""Experimental single-image 2D TPS template fit. Not a benchmark entry."""
+"""Experimental single-image 2D TPS template fit. Not a benchmark entry.
 
+Run inside Blender after preparing tps.npz with surface.py:
+    blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+        -P experiments/projected-controls/tps_template.py -- --actor heartwing
+"""
+
+import argparse
 import sys
 from pathlib import Path
 
@@ -11,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from _internal.bench.capture import CENTER, RESOLUTION, WIDTH_M
 from _internal.bench.protocol import ROOT, SIZE, dump, sha
+from _internal.bench.guide import load_guide, signature
 from _internal.bench.rig import xyz
 
 
@@ -26,10 +33,15 @@ def sample(field, xy):
     )
 
 
-def build_tps(rig, actor, out):
+def build_tps(actor, out):
     tps_path = out / "tps.npz"
     if not tps_path.is_file():
         raise FileNotFoundError(f"Run surface.py first to create {tps_path}")
+    rig = load_guide()
+    identity = signature(rig)
+    for mod in list(rig.head.modifiers):
+        if mod.type == "ARMATURE":
+            rig.head.modifiers.remove(mod)
     world = rig.head.matrix_world.copy()
     rig.head.parent = None
     rig.head.matrix_world = world
@@ -46,12 +58,16 @@ def build_tps(rig, actor, out):
     pixel = (neutral[:, [0, 2]] - [CENTER.x, CENTER.z]) * [1.0, -1.0] * RESOLUTION / WIDTH_M
     photo = (pixel + RESOLUTION * 0.5 - 0.5) @ base[:, :2].T + base[:, 2]
     # Do not wrap the frontal warp around the cranium. Apply the same rest
-    # displacement to all targets, including eyeballs and the oral components.
+    # displacement to all targets, keeping the evaluated MH.6 drivers intact.
     delta = sample(guide["offsets"], photo)
     delta *= np.clip(-neutral[:, 1:2] / 0.045, 0, 1)
     delta *= np.clip((neutral[:, 2:3] - 1.565) / 0.055, 0, 1)
     offset = np.zeros_like(neutral)
-    offset[:, [0, 2]] = delta * [1.0, -1.0] * WIDTH_M / (RESOLUTION * base[0, 0])
+    offset[:, [0, 2]] = (delta @ np.linalg.inv(base[:, :2]).T) * [1, -1] * WIDTH_M / RESOLUTION
+    # Warping the cornea independently would turn a round eye into an ellipsoid.
+    for name in ("left_eye", "right_eye"):
+        for _, indices in rig.anatomy.parts[name]:
+            offset[indices] = offset[indices].mean(axis=0)
     local = offset @ np.linalg.inv(np.asarray(world)[:3, :3]).T
     for key in rig.ctrl:
         values = xyz(key.data, np.eye(4)) * 0.001 + local
@@ -88,9 +104,22 @@ def build_tps(rig, actor, out):
     out.mkdir(parents=True, exist_ok=True)
     dump(
         out / "tps.json",
-        dict(actor=actor, guide=sha(rig.path), neutral=sha(ref_path), landmarks=468, smoothing=0.002),
+        dict(actor=actor, guide=identity, neutral=sha(ref_path), landmarks=468, smoothing=0.002),
     )
     bpy.context.view_layer.objects.active = rig.head
     bpy.context.preferences.filepaths.save_version = 0
     bpy.data.orphans_purge(do_recursive=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "tps.blend"), compress=True)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=("heartwing", "skye"), default="heartwing")
+    parser.add_argument("--out", type=Path, default=ROOT / "scratch/experiments/projected-controls")
+    args = parser.parse_args(argv)
+    build_tps(args.actor, args.out.resolve() / args.actor)
+
+
+if __name__ == "__main__":
+    main()

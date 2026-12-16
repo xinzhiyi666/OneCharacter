@@ -6,16 +6,24 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+from ..characters import FULL_BODY
 from .protocol import PROJECTED_FILES, source_paths, targets
 
 
 class Rig:
-    def __init__(self, method, actor="heartwing", experiment_root=None):
+    def __init__(self, method, actor="heartwing", experiment_root=None, *, source=None):
         self.method = method
-        if method in PROJECTED_FILES:
+        self.actor = actor
+        if source is not None:
+            self.path = Path(source)
+        elif method == "metahuman":
+            self.path = FULL_BODY[actor]
+        elif method in PROJECTED_FILES:
             self.path = Path(experiment_root) / actor / PROJECTED_FILES[method]
         else:
             (self.path,) = source_paths(actor, method)
+        if not self.path.is_file():
+            raise FileNotFoundError(f"Missing {self.path}. Build the local character before using its rig.")
         bpy.ops.wm.open_mainfile(filepath=str(self.path), use_scripts=False)
         self.scene = scene = bpy.context.scene
         scene.frame_set(1)

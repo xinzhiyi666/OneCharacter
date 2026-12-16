@@ -3,7 +3,7 @@
 
 Run inside Blender:
     blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
-        -P tools/convert_to_pbr.py -- scratch/character.blend ...
+        -P tools/convert_to_pbr.py -- scratch/heartwing-preview.blend ...
 """
 
 import argparse

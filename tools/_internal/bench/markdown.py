@@ -1,6 +1,8 @@
 """GitHub-readable companion to the offline report, organized around the 5-axis paper taxonomy."""
 
-from .protocol import NECK_SECTORS
+from . import roster
+from .photometry import CHANNELS
+from .protocol import NECK_SECTORS, stem
 from .video import TITLES
 
 
@@ -8,37 +10,102 @@ def _find(rows, **match):
     return next((r for r in rows if all(r.get(k) == v for k, v in match.items())), None)
 
 
-def _paper_row(data, actor, method, *, neck_column):
+def _paper_row(data, actor, method, *, neck_column, prefix=""):
     key = dict(actor=actor, method=method)
     static = method == "rodin"
-    image = _find(data["summary"], **key, split="source5" if static else "all11")
+    image = _find(data["summary"], **key, split="all11")
     response = _find(data["response"], **key)
     motion = _find(data["temporal"], **key)
     head = _find(data["readiness"], **key)
     neck = _find(data.get("neck", []), **key, action="All")
-    label = f"{actor.title()} · {TITLES[method]}"
+    label = f"{actor.title()} · {data.get('names', TITLES)[method]}"
     cells = [
-        label + (" (static, 5)" if static else ""),
+        label + (f" (static, {image['count']}/11)" if static else ""),
         f"{image['psnr']:.2f}",
-        f"{image['lpips']:.3f}" if image["lpips"] is not None else "—",
+        f"{image['eyes_psnr']:.2f}",
+        f"{image['contour_px']:.2f}" if image["contour_px"] is not None else "—",
+        *(
+            f"{image[k]:.4f}" if image[k] is not None else "—"
+            for k in ("ssim", "eyes_ssim", "lpips", "eyes_lpips")
+        ),
         f"{image['nme'] * 100:.2f}" if image["nme"] is not None else "—",
+    ]
+    if static:
+        return cells + [""] * (6 if neck_column else 5)
+    cells += [
         f"{response['gain_db']:+.2f}" if response else "—",
         f"{response['delta_nme'] * 100:.2f}" if response and response["delta_nme"] is not None else "—",
         f"{motion['residual_p95_mm']:.5f}" if motion else "—",
         f"{motion['warp_max']:.2f}" if motion else "—",
     ]
     if neck_column:
+        coverage = ""
         if neck and neck["sectors"] < NECK_SECTORS:
-            cells.append(f"[Partial {neck['sectors']}/{NECK_SECTORS}](results/{actor}/{method}/contact.csv)")
-        else:
-            cells.append(f"{neck['skinned_p95_mm']:.2f} ({neck['rigid_p95_mm']:.2f})" if neck else "—")
+            coverage = f"; [{neck['sectors']}/{NECK_SECTORS}]({prefix}results/{actor}/{method}/contact.csv)"
+        cells.append(f"{neck['skinned_p95_mm']:.2f} ({neck['rigid_p95_mm']:.2f}{coverage})" if neck else "—")
     cells.append(f"{head['gates_passed']:g}/5" if head else "—")
     return cells
+
+
+def paper_header(*, neck_column):
+    headings = [
+        "Actor / Method",
+        "Face PSNR ↑ (dB)",
+        "Eyes + brows ↑ (dB)",
+        "Contour ↓ (px)",
+        "Face SSIM ↑",
+        "Eyes + brows SSIM ↑",
+        "Face LPIPS ↓",
+        "Eyes + brows LPIPS ↓",
+        "NME ↓ (%)",
+        "Resp. Gain ↑ (dB)",
+        "ΔNME ↓ (%)",
+        "3D Residual ↓ (mm)",
+        "2D Flicker ↓ (RGB)",
+    ]
+    if neck_column:
+        headings.append("Neck Slip ↓ (mm)")
+    headings.append("Head Checks")
+    return [
+        "| " + " | ".join(headings) + " |",
+        "| --- | " + "---: | " * (len(headings) - 2) + ":---: |",
+    ]
+
+
+def calibration_details(data, actor, *, sheet=False):
+    lines = [
+        "<details><summary>Color calibration and matched raw scores</summary>",
+        "",
+        "After shared lighting, fit linear RGB gains once per rig (01) or per independent static GLB "
+        "(its own reference). The front render is the fit input. Raw and balanced scores below use "
+        "the same selected camera for that pose, not necessarily the frontal camera.",
+        "",
+        "| Asset | Fit input | R | G | B | Raw (dB) | Balanced (dB) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in data["scores"]:
+        if row["actor"] != actor or (row["mode"] != "scan" and not row["cue"].startswith("01")):
+            continue
+        method = row["method"]
+        name = stem(row["first"] if row["mode"] == "scan" else 0, (0, 0))
+        native = f"Media/images/{actor}/{method}/native/{name}.png"
+        gains = " | ".join(f"{row[k]:.3f}" for k in CHANNELS)
+        lines.append(
+            f"| {data['names'][method]} | [{row['cue']}]({native}) | {gains} | "
+            f"{row['raw_psnr']:.2f} | {row['psnr']:.2f} |"
+        )
+    if sheet:
+        lines.extend(["", f"[Raw and balanced images](Media/images/{actor}-calibration.png)"])
+    return lines + ["", "</details>", ""]
 
 
 def tables_md(data):
     experiment = data.get("suite") == "projected"
     base = data.get("repo", "../../" if experiment else "../")
+    data = roster.view(data)
+    names = data["names"]
+    combined = data["suite"] == "benchmark" and "comparison" in data
+    tables = "results/comparison" if combined else "results"
     files = [
         ("Scores", "scores"),
         ("Subsets", "summary"),
@@ -47,24 +114,11 @@ def tables_md(data):
         ("Head checks", "readiness"),
         ("Neck", "neck"),
     ]
-    headings = [
-        "Actor / Method",
-        "PSNR ↑ (dB)",
-        "LPIPS ↓",
-        "NME ↓ (%)",
-        "Resp. Gain ↑ (dB)",
-        "ΔNME ↓ (%)",
-        "3D Residual ↓ (mm)",
-        "2D Flicker ↓ (RGB)",
-    ]
-    if not experiment:
-        headings.append("Neck Slip ↓ (mm)")
-    headings.append("Head Checks")
     lines = [
         "# Projected controls experiment" if experiment else "# Benchmark evidence",
         "",
         "[Offline report](index.html) | [Protocol](README.md) | "
-        + " | ".join(f"[{title} CSV](results/{name}.csv)" for title, name in files if data.get(name)),
+        + " | ".join(f"[{title} CSV]({tables}/{name}.csv)" for title, name in files if data.get(name)),
         "",
         "## Paper summary" if experiment else "## Paper summary (5 axes)",
         "",
@@ -72,53 +126,71 @@ def tables_md(data):
             f"Projections reuse the neutral drawing. Italics show [PBR controls]({base}benchmark/RESULTS.md) "
             "for comparison only. High image scores do not imply a complete head."
             if experiment
-            else "Appearance · Expression response · Motion continuity · Neck continuity · Head checks"
+            else "Image metrics use the same full-face selections. Rigs cover all 11 expressions; "
+            "Rodin averages only the available stills (count shown). Blank cells are unmeasured. "
+            "Contour is the symmetric distance between independently traced lower faces on the 384 px crop."
         ),
         "",
-        "| " + " | ".join(headings) + " |",
-        "| --- | " + "---: | " * (len(headings) - 2) + ":---: |",
+        *paper_header(neck_column=not experiment),
     ]
     temporal = data["temporal"]
     readiness = data["readiness"]
     for actor, info in data["actors"].items():
+        reports = info.get("reports", {})
         for method in info["methods"]:
-            cells = _paper_row(data, actor, method, neck_column=not experiment)
-            if method == "rodin":
-                cells = [f"*{v}*" if v != "—" else v for v in cells]
+            prefix = base + reports[method] if method in reports else ""
+            cells = _paper_row(data, actor, method, neck_column=not experiment, prefix=prefix)
+            if prefix:
+                cells[0] = f"[{cells[0]}]({prefix}RESULTS.md#{actor})"
             lines.append("| " + " | ".join(cells) + " |")
         if experiment:
             comparison = data["comparison"]
-            for method in ("manual",):
+            for method in ("manual", "metahuman"):
                 if _find(comparison["summary"], actor=actor, method=method, split="all11"):
                     cells = _paper_row(comparison, actor, method, neck_column=False)
                     lines.append("| " + " | ".join(f"*{v}*" for v in cells) + " |")
+    if combined:
+        lines.extend(["", "All published animated rigs passing **5/5** head checks for that character are shown. "
+                      "Linked rows open the originating experiment. Static scans are reference only."])
+        links = [
+            f"{a.title()} [faces](Media/images/{a}-comparison.png) / [eyes + brows](Media/images/{a}-eyes-comparison.png)"
+            f" / [outlines](Media/images/{a}-contours-comparison.png)"
+            for a, info in data["actors"].items() if info["animated"]
+        ]
+        if links:
+            lines.extend(["", "**All 11 expressions:** " + " | ".join(links)])
 
     lines.extend(
         [
             "",
+            "Color gains are locked per rig (01) or per independent Rodin GLB (its own target). "
+            "Static fits are in-sample references, not animated results. "
             "PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for "
             "response. 3D residual is the P95 of 55 transition peaks at 192 Hz. "
-            + ("" if experiment or not data.get("neck") else "Neck slip includes the rigid control in parentheses. "
-               "Incomplete rings show coverage only; see [diagnostics](results/neck.csv). ")
+            + ("" if experiment or not data.get("neck") else "Neck slip: skinned P95 (rigid P95; coverage if partial). "
+               f"Only observed sectors count. Compare [measurements]({tables}/neck.csv) on matching sectors. ")
             + "Head checks do not certify engine readiness.",
             "",
             (
                 "Each strip shows front, side, back, mouth, dark, left light and right light."
                 if experiment
-                else f"[Separate projected-controls experiment]({base}experiments/projected-controls/README.md)."
+                else f"[Separate projected-controls experiment]({base}experiments/projected-controls/RESULTS.md)."
             ),
             "",
         ]
     )
 
     for actor, info in data["actors"].items():
+        videos = "Media/videos/" + info.get("video_dir", "")
+        reports = info.get("reports", {})
+        folders = {m: base + reports[m] if m in reports else "" for m in info["methods"]}
         lines.extend(
             [
                 f"## {actor.title()}",
                 "",
                 (
-                    f"[Full-speed playback](Media/videos/{actor}-expressions.mp4) | "
-                    f"[Quarter-speed laugh release](Media/videos/{actor}-release.mp4) | "
+                    f"[Full-speed playback]({videos}{actor}-expressions.mp4) | "
+                    f"[Quarter-speed laugh release]({videos}{actor}-release.mp4) | "
                     if info["animated"]
                     else ""
                 )
@@ -127,10 +199,20 @@ def tables_md(data):
             ]
         )
 
+        lines.extend(calibration_details(data, actor, sheet=combined))
+        if combined and info["animated"]:
+            face = f"Media/images/{actor}-comparison.png"
+            lines.extend([
+                f"[![{actor.title()} reference, animated rigs and available static scans]({face})]({face})",
+                "",
+                f"[Eye and brow crops from the same selections](Media/images/{actor}-eyes-comparison.png) | "
+                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)",
+                "",
+            ])
         actor_ready = [r for r in readiness if r["actor"] == actor]
         if experiment:
             for r in actor_ready:
-                method = TITLES[r["method"]]
+                method = names[r["method"]]
                 failed = f" · {r['failed_gates']}" if r["failed_gates"] else ""
                 lines.extend(
                     [
@@ -144,7 +226,9 @@ def tables_md(data):
         lines.extend(["<details><summary>Sources and head checks</summary>", ""])
         for method in info["methods"]:
             links = ", ".join(f"[{p.split('/')[-1]}]({base}{p})" for p in info["sources"][method])
-            lines.extend([f"**{TITLES[method]}**: {links}", ""])
+            if method in reports:
+                links = f"[Experiment]({folders[method]}RESULTS.md#{actor}), " + links
+            lines.extend([f"**{names[method]}**: {links}", ""])
         if actor_ready:
             lines.extend(
                 [
@@ -159,13 +243,13 @@ def tables_md(data):
                     for k in ("closure", "uv", "oral", "parts", "relight")
                 ]
                 lines.append(
-                    f"| {TITLES[method]} | " + " | ".join(checks) + f" | [7-panel strip]({r['strip']}) |"
+                    f"| {names[method]} | " + " | ".join(checks) + f" | [7-panel strip]({r['strip']}) |"
                 )
             lines.append("")
             for r in actor_ready:
                 method = r["method"]
                 lines.append(
-                    f"- {TITLES[method]}: [measurements](results/{actor}/{method}/readiness.json) · "
+                    f"- {names[method]}: [measurements]({folders[method]}results/{actor}/{method}/readiness.json) · "
                     f"[mouth probe](Media/images/{actor}/{method}/mouth-probe.png) · "
                     f"[lighting mask](Media/images/{actor}/{method}/face-mask.png)"
                 )
@@ -196,7 +280,7 @@ def tables_md(data):
             )
             for r in motion:
                 lines.append(
-                    f"| [{TITLES[r['method']]}](results/{actor}/{r['method']}/transitions.csv) "
+                    f"| [{names[r['method']]}]({folders[r['method']]}results/{actor}/{r['method']}/transitions.csv) "
                     f"| {r['supported_pairs']}/55 | {r['active']}/{r['total']} "
                     f"| {r['residual_pair']} · {r['residual_probe']} · {r['residual_sample']} |"
                 )
@@ -206,8 +290,8 @@ def tables_md(data):
             for r in ablation:
                 lines.extend(
                     [
-                        f"**{TITLES[r['method']]} threshold ablation.** At laugh weight 2/3 ± 0.00001, "
-                        f"muting only the [laugh relief corrective](results/{actor}/{r['method']}/laugh-release.csv) "
+                        f"**{names[r['method']]} threshold ablation.** At laugh weight 2/3 ± 0.00001, "
+                        f"muting only the [laugh relief corrective]({folders[r['method']]}results/{actor}/{r['method']}/laugh-release.csv) "
                         f"changes the left smile threshold step from `{r['epsilon_mm']:.5f}` to `{r['muted_epsilon_mm']:.5f} mm` "
                         "(not used for any scored image).",
                         "",
@@ -233,7 +317,7 @@ def tables_md(data):
                         folder = f"Media/images/{actor}/{method}/{suffix}"
                         frame = r["worst_frame"]
                         lines.append(
-                            f"| {TITLES[method]} | [{label}](results/{actor}/{method}/{table}.csv) | "
+                            f"| {names[method]} | [{label}]({folders[method]}results/{actor}/{method}/{table}.csv) | "
                             f"F{frame - 1} to F{frame} | {r['warp_max']:.3f} | "
                             f"![Before]({folder}-before.png) | ![After]({folder}-after.png) |"
                         )
@@ -245,12 +329,12 @@ def tables_md(data):
                 if experiment
                 else "### Selected frames",
                 "",
-                "Exact inputs to Joint PSNR (zero-based frame index; open thumbnail for scored PNG or dB link for native Blender render).",
+                "Exact inputs to Joint PSNR (zero-based frame index; thumbnail: balanced PNG; dB link: uncorrected native render).",
                 "",
             ]
         )
         methods = info["methods"]
-        lines.append("| Target | Reference | " + " | ".join(TITLES[m] for m in methods) + " |")
+        lines.append("| Target | Reference | " + " | ".join(names[m] for m in methods) + " |")
         lines.append("| --- | --- | " + " --- |" * len(methods))
         for i, cue in enumerate(data["cues"], 1):
             ref = f"Media/images/{actor}/ref/{i:02d}.png"

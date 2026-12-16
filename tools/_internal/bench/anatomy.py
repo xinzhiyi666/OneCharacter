@@ -35,27 +35,40 @@ class Anatomy:
         self.oral_objects = set()
         self.dental_slots = set()
         head = rig.head
-        key = {"manual": "manual", "proxy": "proxy"}.get(rig.method, "component")
+        key = "metahuman" if rig.method == "tps" else rig.method
         spec = regions[key]
         self.skin = spec["skin_slot"]
         if not 0 <= self.skin < len(head.data.materials):
             raise ValueError("Missing annotated skin material")
         if key == "proxy":
             return  # Single sheet: no independent eye, tongue or dental components.
-        if topology(head.data) != spec["topology"]:
+        # Both TPS experiments deform the same neutral Heartwing template.
+        actor = "heartwing" if rig.method == "tps" else rig.actor
+        expected = spec["topology"][actor] if key == "metahuman" else spec["topology"]
+        if topology(head.data) != expected:
             raise ValueError(f"Unregistered {key} topology: annotate the changed mesh first")
-        if key == "component":
-            for name in ("left_eye", "right_eye", "lower_teeth"):
-                self.parts[name].append((head, slice(*spec[name])))
-            # Cycles exposes the material of the visible surface, not a polygon
-            # ID. Only slots entirely inside the registered dental range qualify.
-            lo, hi = spec["dental"]
-            others = set()
-            for poly in head.data.polygons:
-                target = self.dental_slots if all(lo <= i < hi for i in poly.vertices) else others
-                target.add(poly.material_index)
-            if not self.dental_slots or self.dental_slots & others:
-                raise ValueError("Dental registration does not separate complete material slots")
+        if key == "metahuman":
+            # Read the registered MH.6 regions directly from the packed neutral
+            # instead of requiring the private UE export during playback.
+            mesh = head.data
+            tri = np.empty((len(mesh.polygons), 3), np.int32)
+            mesh.loops.foreach_get("vertex_index", tri.ravel())
+            mat = np.empty(len(tri), np.int32)
+            mesh.polygons.foreach_get("material_index", mat)
+            uv = np.empty((*tri.shape, 2), np.float32)
+            mesh.uv_layers["UVMap"].uv.foreach_get("vector", uv.ravel())
+            u, v = uv.mean(axis=1).T
+            x = xyz(rig.keys.key_blocks[0].data, head.matrix_world)[tri, 0].mean(axis=1)
+            masks = {
+                "left_eye": (mat == 4) & (x > 0),
+                "right_eye": (mat == 4) & (x < 0),
+                "lower_teeth": (mat == 1) & (v < 0.8),
+                "tongue": (mat == 2) & (u < 0.45),
+            }
+            if any(not mask.any() for mask in masks.values()):
+                raise ValueError("Missing neutral anatomy")
+            self.parts = {k: [(head, np.unique(tri[mask]))] for k, mask in masks.items()}
+            self.dental_slots = {1, 2, 3}
             return
 
         # The manual sculpt has fused eyes. Use small annotated iris patches, not lids.

@@ -13,16 +13,13 @@ FACE_CSV = INPUTS / "controls/face/expressions-24fps.csv"
 ISO_CSV = INPUTS / "controls/face/isolated-52-24fps.csv"
 BODY_CSV = INPUTS / "controls/body/accurig-mixamo-24fps.csv"
 MANUAL = ROOT / "baselines/face/heartwing-animation-v02.blend"
-DEFAULTS = {
-    "heartwing": ("manual", "rodin"),
-    "skye": (),
-}
+# Native baselines only. The public leaderboard merges the verified MH.6
+# experiment per character, including Skye, who has no manual baseline.
+DEFAULTS = {"heartwing": ("manual", "rodin"), "skye": ("rodin",)}
 EXPERIMENT = ROOT / "experiments/projected-controls"
 PROJECTED_FILES = {"tps": "tps.blend", "proxy": "puppet-25d.blend"}
 PROJECTED = {actor: tuple(PROJECTED_FILES) for actor in DEFAULTS}
-MOTION = {
-    ("heartwing", "manual"): ROOT / "local" / BODY_BASELINE.name,
-}
+MOTION = {("heartwing", "manual"): ROOT / "local" / BODY_BASELINE.name}
 NECK_SECTORS = 72
 MODELS = json.loads((ROOT / "tools/benchmark-models.json").read_text(encoding="utf-8"))
 MODEL_HASH = MODELS["face_landmarker"]["sha256"]
@@ -71,22 +68,49 @@ def read(path):
 def expression_clip(out):
     if out.name == "manual":
         return ROOT / "baselines/face/expression-review.mp4"
-    raise ValueError(f"No archived clip for {out.name}")
+    if out.name == "metahuman":
+        return ROOT / "outputs/face" / f"{out.parent.name}-metahuman-expressions.mp4"
+    raise ValueError(f"No archived clip for {out}")
+
+
+def scan_paths(actor):
+    """Only real expression busts are still references; the body GLB is not a pose."""
+    folder = INPUTS / actor / "intermediate/rodin/3d-modeling"
+    paths = {}
+    for cue, name in SCANS.items():
+        pose = folder / name
+        if not pose.is_dir():
+            continue
+        files = list(pose.glob("*.glb"))
+        if len(files) != 1:
+            raise ValueError(f"Expected one approved scan in {pose}, found {len(files)}")
+        paths[cue] = files[0]
+    if not paths:
+        raise ValueError(f"No Rodin scans found for {actor}")
+    return paths
 
 
 def source_paths(actor, method):
     if method in PROJECTED_FILES:
-        raise ValueError("Projected source guide not distributed in this snapshot")
+        return [
+            ROOT / "benchmark/Media/images/calibration/metahuman.png",
+            ROOT / "benchmark/calibration.json",
+            ROOT / "benchmark/Media/images" / actor / "ref/01.png",
+            INPUTS / "controls/face/anatomy.json",
+            Path(__file__).with_name("anatomy.py"),
+            EXPERIMENT / "surface.py",
+            Path(__file__).with_name("guide.py"),
+            EXPERIMENT / ("tps_template.py" if method == "tps" else "puppet_25d.py"),
+        ]
     if method == "rodin":
-        folder = INPUTS / actor / "intermediate/rodin/3d-modeling"
-        return [next((folder / pose).glob("*.glb")) for pose in SCANS.values()]
+        return list(scan_paths(actor).values())
     if method == "manual" and actor == "heartwing":
         return [MANUAL]
     raise ValueError(f"No source for {actor}/{method}")
 
 
 def render_dependencies(actor, method):
-    """Track the render adapters."""
+    """Pin the public dependencies; local template identity is checked during assembly."""
     code = Path(__file__).parent
     paths = [code / "capture.py"]
     if method == "rodin":

@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _internal.characters import FULL_BODY
 from _internal.bench.protocol import (
     DEFAULTS,
     EXPERIMENT,
@@ -20,7 +21,45 @@ from _internal.bench.protocol import (
 
 
 def prepare_projected(args, actor, methods):
-    raise ValueError("Projected source guide not distributed in this snapshot")
+    """Build from the published neutral guide only. Never silently reuse an old template."""
+    guide = read(ROOT / "benchmark/calibration.json")["guide"]
+    folder = args.run_dir / "rigs"
+    common = ["--actor", actor, "--out", str(folder)]
+    prepared = False
+    for method in methods:
+        source = source_paths(actor, method)
+        hashes = {p.name: sha(p) for p in source}
+        hashes["template"] = sha(FULL_BODY["heartwing"])
+        blend = folder / actor / PROJECTED_FILES[method]
+        manifest = blend.with_suffix(".inputs.json")
+        if manifest.is_file():
+            if blend.is_file() and read(manifest) == dict(inputs=hashes, asset=sha(blend)):
+                continue
+            raise ValueError(f"Stale projected rig: {blend}. Choose a fresh run directory.")
+        if not prepared:
+            subprocess.run([sys.executable, str(EXPERIMENT / "surface.py"), *common], check=True)
+            prepared = True
+        subprocess.run(
+            [
+                args.blender,
+                "-b",
+                "--factory-startup",
+                "--disable-autoexec",
+                "-t",
+                "6",
+                "--python-exit-code",
+                "1",
+                "-P",
+                str(source[-1]),
+                "--",
+                *common,
+            ],
+            check=True,
+        )
+        meta = read(blend.with_suffix(".json"))
+        if meta["actor"] != actor or meta["guide"] != guide or meta["neutral"] != sha(source[2]):
+            raise ValueError(f"Wrong projection inputs: {blend}")
+        dump(manifest, dict(inputs=hashes, asset=sha(blend)))
 
 
 def run(args):
@@ -65,6 +104,8 @@ def run(args):
             prepare(root / "ref", actor)
         if args.references_only:
             continue
+        if not args.projected and not args.rescore and not args.method:
+            blender(root / "ref", ["calibration"])
         methods = [args.method] if args.method else subjects[actor]
         if args.projected and not args.rescore:
             prepare_projected(args, actor, methods)
@@ -91,7 +132,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["run", "publish", "verify", "calibrate", "models", "lighting"])
+    parser.add_argument("command", choices=["run", "publish", "refresh", "verify", "calibrate", "models", "lighting"])
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument(
         "--projected", action="store_true", help="Run the separate projected-controls experiment"
@@ -134,6 +175,14 @@ def main():
         from _internal.bench.calibrate import calibrate
 
         calibrate(args.run_dir, args.dest)
+    elif args.command == "refresh":
+        from _internal.bench.audit import verify
+        from _internal.bench.publish import refresh_summary
+
+        if args.dest != ROOT / "benchmark" or args.actor or args.method:
+            parser.error("refresh updates the full main comparison from canonical reports only.")
+        refresh_summary(args.ffmpeg)
+        verify(args.dest)
     elif args.command == "verify":
         from _internal.bench.audit import verify
 

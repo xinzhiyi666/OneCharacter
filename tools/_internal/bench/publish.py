@@ -9,7 +9,8 @@ from shutil import copyfile
 import cv2
 import numpy as np
 
-from .camera import project
+from . import photometry, regions, roster
+from .camera import compose, project, psnr
 from .diagnostics import archive as archive_diagnostics
 from .diagnostics import inputs as diagnostic_inputs
 from .protocol import (
@@ -30,9 +31,10 @@ from .protocol import (
     targets,
 )
 from .references import load_image, write_image
-from .response import landmark_cache, read_landmarks, response_table, responses, viewer_landmarks
+from .response import landmark_cache, outlines, read_landmarks, response_table, responses, viewer_landmarks
+from .scores import lpips_metric
 from .summary import avg, body_table, image_table, main_comparison, pct, temporal
-from .video import TITLES, comparison, fixed_image
+from .video import TITLES, comparison, fixed_image, synced_playback
 
 MEASURES = ("psnr", "ssim", "lpips", "nme", "lids_error", "lips_error")
 
@@ -53,6 +55,7 @@ def archive_references(root, dest):
             copyfile(root / "ref" / filename, pictures / filename)
         pose["reference_sha256"] = sha(pictures / f"{i:02d}.png")
         pose["mask_sha256"] = sha(pictures / f"{i:02d}-mask.png")
+    write_image(pictures / "regions.png", regions.atlas(plan["poses"]))
     dump(directory / "plan.json", plan)
     return plan
 
@@ -61,14 +64,27 @@ def archive_scores(out, dest):
     actor, method = out.parent.name, out.name
     base = dest / "Media/images" / actor / method
     base.mkdir(parents=True, exist_ok=True)
-    renders = {}
+    calibration = read(out / "calibration.json")
     records = rows(out / "scores.csv")
+    ref = out.parent / "ref"
+    poses = read(ref / "plan.json")["poses"]
     mode = "scan" if method == "rodin" else "joint"
     if any(row["mode"] != mode for row in records):
         raise ValueError(f"Rescore {actor}/{method} with the current protocol.")
     (base / "native").mkdir(exist_ok=True)
+    # Front calibration inputs are needed even when the selected camera is oblique.
+    profiles = calibration["colors"] if mode == "scan" else {"1": calibration["color"]}
+    renders = {}
+    for color in profiles.values():
+        anchor = base / "native" / color["native"]
+        copyfile(out / "frames" / anchor.name, anchor)
+        if sha(anchor) != color["sha256"]:
+            raise ValueError(f"Frontal render changed: {anchor}")
+        renders[anchor.name] = color["sha256"]
+    metric = lpips_metric()
     for r in records:
         cue, mode = int(r["cue"][:2]), r["mode"]
+        color = profiles[str(cue) if mode == "scan" else "1"]
         image = out / "chosen" / f"{cue:02d}-{mode}.png"
         target = base / image.name
         copyfile(image, target)
@@ -80,7 +96,7 @@ def archive_scores(out, dest):
             cue=r["cue"],
             subset=r["subset"],
             mode=mode,
-            supported=int(cue != 10 or method in {"manual", "rodin"}),
+            supported=int(cue != 10 or method != "proxy"),
             frame=int(r["frame"]) if r["frame"] else None,
         )
         for name in ("first", "yaw", "pitch"):
@@ -94,7 +110,23 @@ def archive_scores(out, dest):
         record["render_sha256"] = renders[filename]
         for name in ("dx", "dy", "zoom", "roll", *MEASURES):
             record[name] = float(r[name]) if r[name] else ""
-        yield dict(**record, image=rel, sha256=digest)
+        # Raw and calibrated comparisons must share the exact same frame and camera.
+        reference = load_image(ref / f"{cue:02d}.png")
+        mask = load_image(ref / f"{cue:02d}-mask.png", True)
+        points = poses[cue - 1]["points"]
+        matrix = calibration["matrices"][str(cue)] if method == "rodin" else calibration["matrix"]
+        transform = compose(np.asarray(matrix), [record[k] for k in ("dx", "dy", "zoom", "roll")])
+        raw = project(load_image(native), transform)
+        scored = load_image(target)
+        if not np.array_equal(scored, photometry.apply(raw, photometry.lookup(color))):
+            raise ValueError(f"Rescore stale color or camera selection: {image}")
+        record.update(zip(photometry.CHANNELS, color["gain_rgb"], strict=True))
+        record.update(raw_psnr=psnr(reference, raw, mask), raw_ssim=regions.ssim(reference, raw, mask),
+                      raw_lpips=metric(reference, raw, mask))
+        raw_local = regions.measure(reference, raw, points, metric=metric)
+        record.update({"raw_" + k: v for k, v in raw_local.items()})
+        local = regions.measure(reference, scored, points, metric=metric)
+        yield dict(**record, image=rel, sha256=digest, **local)
 
 
 def archive_method(out, dest):
@@ -125,19 +157,21 @@ def archive_method(out, dest):
     dump(folder / "geometry.json", geometry)
     copyfile(out / "release/controls.csv", folder / "release-controls.csv")
     pictures = dest / "Media/images" / out.parent.name / out.name
-    matrix = np.asarray(read(out / "calibration.json")["matrix"])
+    calibration = read(out / "calibration.json")
+    matrix = np.asarray(calibration["matrix"])
+    lut = photometry.lookup(calibration["color"])
     # Fixed-camera movement checks are separate from the single fidelity selection.
     index = read(out / "frames/index.json")["first"]
     for cue in (*range(1, 10), 11):
         frame = index[cue * FPS - 1]
-        write_image(pictures / "response" / f"{cue:02d}.png", fixed_image(out, frame, matrix))
+        write_image(pictures / "response" / f"{cue:02d}.png", fixed_image(out, frame, matrix, lut))
     for side in ("before", "after"):
         image = load_image(out / "release" / (side + ".png"))
-        write_image(pictures / f"release-{side}.png", project(image, matrix))
+        write_image(pictures / f"release-{side}.png", project(image, matrix, lut))
     worst = max(rows(out / "render-residual.csv"), key=lambda r: float(r["mean"]))
     for delta, name in ((-1, "before"), (0, "after")):
         frame = int(worst["frame"]) + delta
-        write_image(pictures / f"residual-{name}.png", fixed_image(out, index[frame], matrix))
+        write_image(pictures / f"residual-{name}.png", fixed_image(out, index[frame], matrix, lut))
 
 
 def release_trace(out, dest):
@@ -187,6 +221,9 @@ def remove_obsolete_selections(dest, previous, scores):
     # Repeated runs can pick a different frame or deduplicate a different pair.
     # Only retire unchanged scored images from the previous manifest.
     keep = {s[k] for s in scores for k in ("image", "render")}
+    for row in scores:
+        anchor = stem(row["first"] if row["method"] == "rodin" else 0, (0, 0)) + ".png"
+        keep.add(Path(row["render"]).with_name(anchor).as_posix())
     root = (dest / "Media/images").resolve()
     if not root.is_relative_to(dest.resolve()):
         return
@@ -225,6 +262,10 @@ def publish(run, dest, ffmpeg, *, projected=False):
         map(len, subjects.values())
     ):
         raise ValueError("Incomplete canonical report. Use a separate --dest for a subset.")
+    if dest == ROOT / "benchmark":
+        for actor in subjects:
+            if not (run / actor / "ref/plan.json").is_file():
+                raise ValueError(f"Missing reference set for {actor}. Run both identities before publishing.")
     for out in selected:
         if not (out.parent / "ref/plan.json").is_file():
             raise ValueError(f"Missing references for {out}")
@@ -243,7 +284,7 @@ def publish(run, dest, ffmpeg, *, projected=False):
     for actor, allowed in subjects.items():
         root = run / actor
         methods = [m for m in allowed if root / m in selected]
-        if not methods or not (root / "ref/plan.json").exists():
+        if (allowed and not methods) or not (root / "ref/plan.json").exists():
             continue
         plan = archive_references(root, dest)
         animated = [m for m in methods if m != "rodin"]
@@ -267,7 +308,8 @@ def publish(run, dest, ffmpeg, *, projected=False):
         if animated:
             motion.extend(temporal(root, animated))
             comparison(root, animated, dest / "Media", ffmpeg)
-    landmark_cache(dest, scores)
+    landmark_cache(dest, scores, actors=actors)
+    lines = outlines(dest, scores)
     points = read_landmarks(dest)
     samples = list(responses(dest, scores, points))
     if samples:
@@ -303,15 +345,38 @@ def publish(run, dest, ffmpeg, *, projected=False):
         names={m: TITLES[m] for m in dict.fromkeys(r["method"] for r in scores)},
         cues=targets()[2],
         landmarks=viewer_landmarks(points, scores),
+        outlines=lines,
         **tables,
     )
     if projected:
         data["comparison"] = main_comparison(actors)
+    write_report(dest, data, ffmpeg)
+    verify(dest, projected=projected)
+    remove_obsolete_selections(dest, old, scores)
+    if dest == EXPERIMENT:
+        refresh_summary(ffmpeg)
+
+
+def write_report(dest, data, ffmpeg):
+    """Refresh the two views of the same report without recomputing any measurements."""
+    from .markdown import tables_md
+
+    if dest == ROOT / "benchmark":
+        previous = roster.load_report(dest) if (dest / "data.js").exists() else {}
+        old = previous.get("comparison", {}).get("scores", [])
+        data["comparison"] = roster.collect(data)
+        data["names"] = {m: TITLES[m] for info in data["actors"].values() for m in info["methods"]}
+        data["names"].update(data["comparison"]["names"])
+        synced_playback(dest, data, ffmpeg=ffmpeg)
+        roster.publish_tables(dest, data)
+        remove_obsolete_selections(dest, old, data["scores"] + data["comparison"]["scores"])
+    elif "comparison" in data:
         data["names"].update({r["method"]: TITLES[r["method"]] for r in data["comparison"]["summary"]})
     text = json.dumps(data, allow_nan=False, separators=(",", ":"))
     (dest / "data.js").write_text("const DATA = " + text + ";\n", encoding="utf-8", newline="\n")
-    from .markdown import tables_md
-
     (dest / "RESULTS.md").write_text(tables_md(data), encoding="utf-8", newline="\n")
-    verify(dest, projected=projected)
-    remove_obsolete_selections(dest, old, scores)
+
+
+def refresh_summary(ffmpeg):
+    dest = ROOT / "benchmark"
+    write_report(dest, roster.load_report(dest), ffmpeg)

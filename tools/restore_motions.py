@@ -25,8 +25,7 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if args.target == "baseline" and args.actor != "heartwing":
         parser.error("Only Heartwing has a manual baseline.")
-    master = {"body": BOUND_BODY[args.actor],
-              "baseline": BODY_BASELINE}[args.target]
+    master = BODY_BASELINE if args.target == "baseline" else BOUND_BODY[args.actor]
     rig_name = RIG_NAMES[args.actor]
     output = ROOT / "local" / master.name
     if output.exists() and not args.replace:

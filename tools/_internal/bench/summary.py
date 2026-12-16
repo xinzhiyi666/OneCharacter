@@ -4,6 +4,7 @@ from itertools import groupby
 
 import numpy as np
 
+from .photometry import CHANNELS
 from .protocol import BODY_CSV, DONORS, NECK_SECTORS, ROOT, rows
 
 
@@ -27,7 +28,12 @@ def image_table(data):
     }
     for (actor, method, mode), group in groupby(sorted(data, key=image_key), image_key):
         group = list(group)
-        for split, ids in sets.items():
+        if mode != "scan" and any(len({r[k] for r in group}) != 1 for k in CHANNELS):
+            raise ValueError(f"Nonconstant color gains for {actor}/{method}")
+        # Only independent scans may cover part of a split. Never relax rig coverage.
+        available = {int(r["cue"][:2]) for r in group} if mode == "scan" else all_ids
+        for split, scope in sets.items():
+            ids = scope & available
             selected = [r for r in group if int(r["cue"][:2]) in ids]
             if not selected or {int(r["cue"][:2]) for r in selected} != ids:
                 continue
@@ -45,11 +51,16 @@ def image_table(data):
                     k: avg(selected, k)
                     for k in (
                         "psnr",
+                        "raw_psnr",
                         "ssim",
                         "lpips",
                         "nme",
                         "lids_error",
                         "lips_error",
+                        "eyes_psnr",
+                        "eyes_ssim",
+                        "eyes_lpips",
+                        "contour_px",
                     )
                 },
             )
@@ -59,10 +70,14 @@ def image_key(r):
     return r["actor"], r["method"], r["mode"]
 
 
-def main_comparison(actors):
-    """Read only the reference columns, never pool main rows into the experiment."""
+def main_comparison(actors, *, native_only=False):
+    folder = ROOT / "benchmark/results"
+    if not native_only:
+        folder = folder / "comparison"
+    methods = ("manual", "rodin") if native_only else ("manual", "metahuman")
     fields = {
-        "summary": ("psnr", "lpips", "nme"),
+        "summary": ("psnr", "ssim", "lpips", "nme", "eyes_psnr", "eyes_ssim", "eyes_lpips", "contour_px",
+                    "raw_psnr"),
         "response": ("gain_db", "delta_nme"),
         "temporal": ("residual_p95_mm", "warp_max"),
         "readiness": ("gates_passed",),
@@ -70,12 +85,14 @@ def main_comparison(actors):
     tables = {}
     for name, columns in fields.items():
         table = []
-        for row in rows(ROOT / "benchmark/results" / f"{name}.csv"):
-            if row["actor"] not in actors or row["method"] not in ("manual",):
+        for row in rows(folder / f"{name}.csv"):
+            if row["actor"] not in actors or row["method"] not in methods:
                 continue
             record = dict(actor=row["actor"], method=row["method"])
             if name == "summary":
                 record["split"] = row["split"]
+                if row["method"] == "rodin":
+                    record["count"] = int(row["count"])
             for key in columns:
                 record[key] = float(row[key]) if row[key] else None
             table.append(record)

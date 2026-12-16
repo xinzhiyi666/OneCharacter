@@ -1,0 +1,73 @@
+{
+  "blender": "5.2.0 LTS",
+  "rig": "538d44e49d7a043f206f5a26c57f9aecc683672eeaf4b02256609d71804cdbad",
+  "controls": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
+  "isolated": "dd26cb9198dfd865117f4fb37bd2d4937fc77bdd3cee823ce73510adf786e4cd",
+  "fps": 24,
+  "rate": 192,
+  "radius_mm": 4.0,
+  "dental_registration": null,
+  "probes": [
+    {
+      "name": "mouthSmileLeft",
+      "vertex": 21556,
+      "center_mm": [
+        27.132476806640625,
+        -85.59715270996094,
+        1675.9737548828125
+      ],
+      "count": 155
+    },
+    {
+      "name": "mouthSmileRight",
+      "vertex": 18543,
+      "center_mm": [
+        -22.801801681518555,
+        -84.83052062988281,
+        1674.9412841796875
+      ],
+      "count": 164
+    },
+    {
+      "name": "eyeBlinkLeft",
+      "vertex": 30393,
+      "center_mm": [
+        40.047698974609375,
+        -93.50752258300781,
+        1753.1177978515625
+      ],
+      "count": 30
+    },
+    {
+      "name": "eyeBlinkRight",
+      "vertex": 31706,
+      "center_mm": [
+        -42.15568161010742,
+        -93.19576263427734,
+        1752.359130859375
+      ],
+      "count": 41
+    },
+    {
+      "name": "jawOpen",
+      "vertex": 16953,
+      "center_mm": [
+        2.0941953659057617,
+        -87.05152130126953,
+        1640.8486328125
+      ],
+      "count": 10
+    },
+    {
+      "name": "browInnerUp",
+      "vertex": 5116,
+      "center_mm": [
+        16.53396987915039,
+        -98.55145263671875,
+        1766.2442626953125
+      ],
+      "count": 8
+    }
+  ],
+  "trace_sha256": "259be788a7856fa6372e9ba8771bb855100fa6e09db800f3e85e763eadc3422a"
+}

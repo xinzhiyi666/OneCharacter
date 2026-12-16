@@ -23,7 +23,7 @@ Crop tuples are zero-based **(left, top, width, height)** in the sheet, before a
 
 ## 2. Rodin / 3D Modeling
 
-Use the image workflow. The six selected result cards show **Gen-2.5 / High** for the model and **Native / High** for the material. All six local GLBs contain 500,000 triangles and use native **2K PBR** exports (`base_basic_pbr.glb`, embedding `texture_diffuse`, `texture_metallic-texture_roughness`, and `texture_normal`), exported directly from the same Rodin job cards below with identical geometry and UV topology.
+Use the Image to 3D modeling workflow. The six selected result cards show **Gen-2.5 / High** for the model and **Native / High** for the material. All six local GLBs contain 500,000 triangles and use native **2K PBR** exports (`base_basic_pbr.glb`, embedding `texture_diffuse`, `texture_metallic-texture_roughness`, and `texture_normal`), exported directly from the same Rodin job cards below with identical geometry and UV topology.
 
 | Directory under `rodin/3d-modeling/` and job | Mode | Budget / reported runtime | Geometry record | PBR detail / Face Restore shown | Embedded map |
 | --- | --- | --- | --- | --- | --- |
@@ -51,18 +51,22 @@ All six Heartwing GLBs (`body`, `neutral`, `laugh`, `surprise`, `blink`, and `to
 
 **Segmentation inputs.** The neutral Heartwing bust, Skye neutral bust and Skye body also include `selection-shaded.png`. Each is the original packed 2048-square color image from the same job's Shaded GLB (first embedded image, exports recorded in commit `498438d`). The geometry, UV and index buffers match the PBR exports. These historical pixels define authored hair and collar thresholds and Skye's rear conditioning view; substituting the PBR base color changes which triangles survive. They are never applied to the finished model. Render materials come from the native PBR GLBs.
 
-## 3. Second identity: Skye
+## 3. Character preparation
 
-Crop `inputs/skye/raw/expressions/skye-expressions-v02-frontal.png` at **(4, 110, 392, 396)**, top-left origin, width then height. The result is `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-v02-neutral-source.png`.
+The [MH.6 adapter](../experiments/metahuman/README.md#reproduce) builds the expression rig on the local workstation. It uses the approved neutral artwork and PBR bust for each identity. It does not use an online face-rig download. The editor export, control mapping, sampled mesh and fitted Blender characters stay outside version control.
 
-### Skye: 3D Modeling
+### Second identity: Skye
+
+Crop `inputs/skye/raw/expressions/skye-expressions-v02-frontal.png` at **(4, 110, 392, 396)**, top-left origin, width then height. This gives the [neutral conditioning view](skye/intermediate/rodin/3d-modeling/neutral/skye-v02-neutral-source.png). Use the two approved costume views for the full body.
+
+#### Skye: 3D Modeling and assembly
 
 The front and back A-pose illustrations in `inputs/skye/raw/body/` are the approved stone-jacket and ivory-skirt design for Skye's first appearance. Both private jobs used **Rodin Gen-2.5, High, Manual** (not Agentic), Symmetric + Detailed, automatic view directions (UI: unknown), both input images for the material, Native High with face enhancement and material detail **10**. Both archived files are base-geometry **2K PBR GLBs** (`base_basic_pbr.glb`, 500,000 triangles, embedding 2048 x 2048 `texture_diffuse`, `texture_metallic-texture_roughness`, and `texture_normal`). These are independent static meshes. Detail 10 describes the material control, not a geometry setting.
 
 | Job | Images in upload order | Auto geometry text | Export |
 | --- | --- | --- | --- |
 | [Body](https://hyper3d.ai/workspace/rodin/67ce3262-2a36-43e5-97f2-85f0b7a7b309) | `skye-front.png`, `skye-back.png` | Female person in fashion outfit. | [Body GLB](skye/intermediate/rodin/3d-modeling/body/skye-body-pbr-detail-10.glb) |
-| [Neutral bust](https://hyper3d.ai/workspace/rodin/d2e02126-b3b8-4974-8392-743010a57bc7) | 01 neutral crop, then `skye-neutral-back-source.png` | Upper body portrait of a young woman. | [Neutral GLB](skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-pbr-detail-10.glb) |
+| [Neutral bust](https://hyper3d.ai/workspace/rodin/d2e02126-b3b8-4974-8392-743010a57bc7) | The 01 neutral crop above, then `skye-neutral-back-source.png` | Upper body portrait of a young woman. | [Neutral GLB](skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-pbr-detail-10.glb) |
 
 Body material prompt: `Same woman with dark wavy half-up hair, open stone canvas jacket with hood down, ivory blouse, narrow teal bow, blue flower brooch, layered ivory eyelet skirt, brown ankle boots. Natural face. No text.`
 
@@ -75,6 +79,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/_internal/skye_views.
 ```
 
 This renders the back of the body in Blender without extra lighting to `scratch/skye-rear/skye-neutral-back-source.png` at 1024 square. Compare decoded pixels with `inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-back-source.png`; PNG timestamps can differ. It does not require a second drawing, posed expression or real photo.
+
+[Skye assembly](../experiments/metahuman/build.py) combines the bust's high-detail hair and the lower shoulder locks with the bound body. It trims the original face, fits the local MH.6 transfer inside the collar and blends the neck chain. The [body preview](../outputs/body/skye-metahuman-27-accurig-mixamo.mp4) uses her own retargeted Actions.
+
+Refresh the [five assembled review views](../benchmark/Media/images/skye/assembly/) with `blender -b --factory-startup --python-exit-code 1 -P tools/_internal/skye_views.py -- review` after assembly.
 
 ## 4. AccuRIG and motion preparation
 
@@ -134,3 +142,11 @@ Use `mixamorig:` on the source and `CC_Base_` on the target. For bilateral rows 
 | HandThumb, HandIndex, HandMiddle, HandRing, HandPinky | Thumb, Index, Mid, Ring, Pinky | 30; append 1, 2, 3 to each finger |
 
 For example, `mixamorig:LeftHandMiddle1` maps to `CC_Base_L_Mid1`. Turn auto-scaling off and multiply the source scale by target rest-hip height divided by source rest-hip height. The calibration pose is for retargeting only, not the first animation frame. Use the supplied calibration and bake code, not just the add-on defaults.
+
+## 5. What the current example actually reads
+
+The [default build](../experiments/metahuman/README.md#from-inputs-to-a-playable-character) starts with each actor's neutral drawing, neutral PBR GLB and adjacent `selection-shaded.png`, plus local UE 5.6 MetaHuman Character data and OpenRigLogic. The other four Heartwing expression GLBs are static comparison assets, not corrective shapes in the template. Skye also uses the body selection map.
+
+After preparation, [Blender assembly](../tools/build_character.py) reads the actor's local bake and materials, extracts the high-detail hair from that neutral bust and uses `accurig/<actor>-accurig-body.blend` for full builds. There is no separate hair Blend. No marker INI, motion files, baseline, or AccuRIG application is needed to reuse a prepared bind.
+
+[Face playback](../tools/_internal/apply_curves.py) reads the two [control sequences](controls/README.md). Body playback imports only Actions from `local/<actor>-accurig-body.blend` and applies the body cut list. The local source, assembly, and review commands are in [Reproduce previews](../README.md#reproduce-previews).

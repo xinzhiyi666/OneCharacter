@@ -4,7 +4,7 @@
   "asset": "d4ce338afa4168154cccfb35ea324c26216ec9f3eccd5f8bc27acc90ec8addd9",
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
-    "tools/_internal/bench/rig.py": "ff8ee8c7eae1228c1fdca596ffc7517d4f00e07f77fbf5b63e241d522603d1e9"
+    "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00"
   },
   "resolution": 512,
   "width_m": 0.35,

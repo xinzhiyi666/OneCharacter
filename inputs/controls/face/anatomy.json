@@ -1,5 +1,12 @@
 {
   "version": 1,
+  "metahuman": {
+    "skin_slot": 0,
+    "topology": {
+      "heartwing": "8ebdfbe943e111cc0543f2d09936b610e6eb168c5c93045c8c9b9cad4597d2ff",
+      "skye": "68d61d6f64ea7a7f5e8b389d19f1647714c030513b2a1ccd665f7f6e68cb2e63"
+    }
+  },
   "manual": {
     "topology": "af07fc93acf029a88bd4978b1eceb98adc9299d1c6352fa6ca35670f8534043e",
     "skin_slot": 0,

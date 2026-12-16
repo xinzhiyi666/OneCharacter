@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""Experimental 2.5D photo puppet with a single neutral depth sheet and borrowed motion."""
+"""Experimental 2.5D photo puppet with a single neutral depth sheet and borrowed motion.
 
+This is a negative control for 2D pixel metrics, not a complete 3D head rig.
+Run inside Blender after preparing surface.npz with surface.py:
+    blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+        -P experiments/projected-controls/puppet_25d.py -- --actor heartwing
+"""
+
+import argparse
 import sys
 from pathlib import Path
 
@@ -12,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from _internal.bench.capture import CENTER, RESOLUTION, WIDTH_M
 from _internal.bench.protocol import ROOT, SIZE, dump, sha
+from _internal.bench.guide import linear_targets, load_guide, signature
 from _internal.bench.rig import xyz
 
 # Opposing inner-lip pairs on the 468-point neutral sheet. The corners are shared.
@@ -73,10 +81,12 @@ def textured_surface(scene, image, coords, sheet, triangles, name):
     return head
 
 
-def build_puppet(rig, actor, out):
+def build_puppet(actor, out):
     surface_path = out / "surface.npz"
     if not surface_path.is_file():
         raise FileNotFoundError(f"Run surface.py first to create {surface_path}")
+    rig = load_guide()
+    identity = signature(rig)
     source = rig.head
     data = np.load(surface_path)
     sheet, guide = data["sheet"], data["guide"]
@@ -99,7 +109,11 @@ def build_puppet(rig, actor, out):
     # Correspondence from the two *neutral* images only. No expression targets,
     # no training, no PSNR fit and no material changes at runtime.
     xz = (guide + 0.5 - RESOLUTION * 0.5) * [1, -1] * WIDTH_M / RESOLUTION + [CENTER.x, CENTER.z]
-    jaw_drop = base[:, 2] - xyz(keys["jawOpen"].data, transform)[:, 2] * 0.001
+    jaw = np.zeros(len(rig.names))
+    jaw[rig.names.index("jawOpen")] = 1
+    rig.set(jaw)
+    jaw_drop = base[:, 2] - xyz(rig.head_points(), transform)[:, 2] * 0.001
+    rig.set(np.zeros_like(jaw))
     matches = bind_landmarks(tree, xz, jaw_drop)
     eyes = [33, 263]
     size = np.linalg.norm(xz[33] - xz[263]) / np.linalg.norm(sheet[33, :2] - sheet[263, :2])
@@ -109,11 +123,11 @@ def build_puppet(rig, actor, out):
     head = textured_surface(
         rig.scene, ref_path, coords, sheet, data["tris"], f"{actor.capitalize()} | 2.5D puppet experiment"
     )
-    for key in keys[1:]:
-        move = xyz(key.data, transform) * 0.001 - base
+    for name, points in linear_targets(rig):
+        move = points * 0.001 - base
         deformed = coords.copy()
         deformed[: len(matches)] += move[matches]
-        shape = head.shape_key_add(name=key.name, from_mix=False)
+        shape = head.shape_key_add(name=name, from_mix=False)
         shape.data.foreach_set("co", deformed.astype(np.float32).ravel())
     for obj in list(rig.scene.objects):
         if obj != head and obj.type in {"MESH", "ARMATURE"}:
@@ -128,7 +142,7 @@ def build_puppet(rig, actor, out):
         out / "puppet-25d.json",
         dict(
             actor=actor,
-            guide=sha(rig.path),
+            guide=identity,
             neutral=sha(ref_path),
             landmarks=len(guide),
             vertices=len(coords),
@@ -139,3 +153,16 @@ def build_puppet(rig, actor, out):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.data.orphans_purge(do_recursive=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "puppet-25d.blend"), compress=True)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actor", choices=("heartwing", "skye"), default="heartwing")
+    parser.add_argument("--out", type=Path, default=ROOT / "scratch/experiments/projected-controls")
+    args = parser.parse_args(argv)
+    build_puppet(args.actor, args.out.resolve() / args.actor)
+
+
+if __name__ == "__main__":
+    main()

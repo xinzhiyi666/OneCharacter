@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from .camera import FRONT, project
+from .photometry import lookup
 from .protocol import SIZE, controls, expression_clip, read, save_csv, stem
 from .references import detector, framing, load_image, oval
 
@@ -53,10 +54,11 @@ def pairs(images, values, cues, mask):
 
 def fixed(out):
     index = read(out / "frames/index.json")
-    base = np.asarray(read(out / "calibration.json")["matrix"])
+    camera = read(out / "calibration.json")
+    base, lut = np.asarray(camera["matrix"]), lookup(camera["color"])
     _, values, cues = controls()
     mask = load_image(out.parent / "ref/01-mask.png", True)
-    frames = (project(load_image(out / "frames" / (stem(i, FRONT) + ".png")), base) for i in index["first"])
+    frames = (project(load_image(out / "frames" / (stem(i, FRONT) + ".png")), base, lut) for i in index["first"])
     save_csv(out / "render-residual.csv", pairs(frames, values, cues, mask))
 
 

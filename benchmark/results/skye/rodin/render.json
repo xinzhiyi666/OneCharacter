@@ -1,0 +1,43 @@
+{
+  "blender": "5.2.0 LTS",
+  "sources": {
+    "neutral": "5f080a26426cc65f251e5010ffffba891c349b593ad759540cedf970346820a6"
+  },
+  "inputs": {
+    "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
+    "tools/_internal/bench/donors.py": "4d47c74c745ff122ee465cc752be0111db25fd9df25847c8f5f3c203c1c7d268",
+    "tools/_internal/pbr.py": "0c6f09f5ecf1250c3e76ae528cce221fee979a42d8355ebb421d31d30025b633"
+  },
+  "optix": true,
+  "views": [
+    [
+      0,
+      0
+    ],
+    [
+      -5,
+      0
+    ],
+    [
+      5,
+      0
+    ],
+    [
+      0,
+      -5
+    ],
+    [
+      0,
+      5
+    ]
+  ],
+  "pbr": true,
+  "studio_lights": {
+    "amb": 1.6559,
+    "front": 0.092,
+    "left": 0.0576,
+    "right": 0.0,
+    "top": 0.0
+  },
+  "lighting": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572"
+}

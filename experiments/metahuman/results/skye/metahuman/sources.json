@@ -1,0 +1,12 @@
+{
+  "inputs/skye/raw/expressions/skye-expressions-v02-frontal.png": "aa8bafa9ee4fe9721245613d6cb706837a42f2d34487b68b7e24e4e930b842ed",
+  "inputs/skye/raw/expressions/10-max-tongue.png": "9d3cf2275a7711a4078b729e96ec25e9235be3bb01ccb866db8c85d103da1672",
+  "inputs/skye/raw/expressions/11-closed-eyes.png": "fdf3ebb8bf721172b54b4b67122fe03e6a14c669927734d21522c13dab535dd0",
+  "inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-neutral-pbr-detail-10.glb": "5f080a26426cc65f251e5010ffffba891c349b593ad759540cedf970346820a6",
+  "inputs/skye/intermediate/rodin/3d-modeling/neutral/selection-shaded.png": "a63eacae72595b668992653598b4c547b2e83724299ebb69ebae3ca3c7660a59",
+  "inputs/skye/intermediate/accurig/skye-accurig-body.blend": "2e9b7d8503ecdcd37074842c8c4cfdbd68229a8d84cf75881e491668240abd2d",
+  "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
+  "inputs/controls/face/isolated-52-24fps.csv": "dd26cb9198dfd865117f4fb37bd2d4937fc77bdd3cee823ce73510adf786e4cd",
+  "inputs/skye/intermediate/rodin/3d-modeling/body/selection-shaded.png": "d0a3ff6b87653dedb07edbb5bf4a977a8506a5b8667e646599bee04d58f9efe2",
+  "inputs/controls/body/accurig-mixamo-24fps.csv": "110546b5618192092cc14c3d91ba807c74259b8bf800557397cdfa59a64e2627"
+}

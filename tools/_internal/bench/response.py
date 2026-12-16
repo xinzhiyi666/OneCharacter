@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from . import contours
 from .camera import psnr
 from .protocol import MODEL_HASH, dump, read, sha
 from .references import detector, load_image
@@ -17,13 +18,16 @@ def response_rows(scores):
     return [r for r in scores if r["mode"] == "joint" and not r["cue"].startswith("10")]
 
 
-def landmark_cache(dest, scores):
+def landmark_cache(dest, scores, *, actors=()):
     # The normalized references are detected again after cropping. Record
     # their coordinates and those from both winning and fixed-camera frames.
-    paths = {response_image(r) for r in response_rows(scores)}
+    # An identity may have its first eligible rig in an external report.
+    paths = {f"Media/images/{a}/ref/{i:02}.png" for a in actors for i in range(1, 12)}
     for r in scores:
         paths.add(r["image"])
         paths.add(f"Media/images/{r['actor']}/ref/{r['cue'][:2]}.png")
+    displayed = paths.copy()
+    paths.update(response_image(r) for r in response_rows(scores))
     if not paths:
         return
     detections = {}
@@ -34,7 +38,31 @@ def landmark_cache(dest, scores):
                 "sha256": sha(dest / name),
                 "xy": points[LANDMARKS].round(5).tolist() if points is not None else None,
             }
-    dump(dest / "results/landmarks.json", dict(model=MODEL_HASH, indices=LANDMARKS, detections=detections))
+            if name in displayed:
+                detections[name]["jaw"] = points[contours.JAW].round(5).tolist() if points is not None else None
+    dump(dest / "results/landmarks.json",
+         dict(model=MODEL_HASH, indices=LANDMARKS, jaw_indices=contours.JAW, detections=detections))
+
+
+def outlines(dest, scores, *, verify=False):
+    """Replay shape measurements from the same archived pixels and independent jaw seeds."""
+    cache = read(dest / "results/landmarks.json")
+    if cache["jaw_indices"] != contours.JAW:
+        raise ValueError("Wrong jaw landmark protocol")
+    paths = {s["image"] for s in scores}
+    paths.update(f"Media/images/{s['actor']}/ref/{s['cue'][:2]}.png" for s in scores)
+    paths.update(p for p in cache["detections"] if "/ref/" in p)
+    lines = {p: contours.trace(load_image(dest / p), cache["detections"][p]["jaw"]) for p in sorted(paths)}
+    for row in scores:
+        source = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
+        value = contours.distance(lines[source], lines[row["image"]])
+        if verify:
+            actual = row["contour_px"]
+            if (actual == "") != (value == "") or (value != "" and not abs(actual - value) <= 1e-6):
+                raise ValueError(f"Wrong contour distance for {row['image']}")
+        else:
+            row["contour_px"] = value
+    return lines
 
 
 def motion(rest, posed):
@@ -70,6 +98,7 @@ def viewer_landmarks(points, scores):
     # Embed just the displayed evidence so file:// browsing never has to fetch JSON.
     paths = {s["image"] for s in scores}
     paths.update(f"Media/images/{s['actor']}/ref/{s['cue'][:2]}.png" for s in scores)
+    paths.update(p for p in points if "/ref/" in p)
     return {path: points[path] for path in sorted(paths)}
 
 

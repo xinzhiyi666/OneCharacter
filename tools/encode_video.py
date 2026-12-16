@@ -47,12 +47,10 @@ with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
                 caption = f"AccuRIG / Rokoko  |  Source frame {row['source_frame']}  |  24 fps"
             elif args.clip == "isolated-52":
                 cue = row["cue"]
-                status = "Single channel"
-                caption = f"Weight {float(row[cue]):.2f}  |  {status}"
+                caption = f"Weight {float(row[cue]):.2f}  |  Single channel / MetaHuman MH.6"
             else:
                 cue = row["cue"]
-                caption = ("tongueOut: unsupported by this source rig" if float(row["tongueOut"])
-                           else "Authored controls / 24 fps")
+                caption = "MetaHuman MH.6 / authored controls / 24 fps"
             draw = ImageDraw.Draw(canvas)
             draw.text((10, height + 7), cue, fill="white")
             draw.text((10, height + 25), caption, fill="#c3d0d4")

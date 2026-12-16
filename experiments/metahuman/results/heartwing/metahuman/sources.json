@@ -1,0 +1,11 @@
+{
+  "inputs/heartwing/raw/expressions/heartwing-expressions-v02-frontal.png": "7dcb27ab94e5ae7d380352b2b0ec6cae8287d0339f0cc8c8f56e921b402e8911",
+  "inputs/heartwing/raw/expressions/10-max-tongue.png": "f5de4b0db29952fc6e1f05f239321649b346cc07d1c099c590736141f49ba3dc",
+  "inputs/heartwing/raw/expressions/11-closed-eyes.png": "5906439422ef3e49513f75fb120fda4fb93e391deed6ad652ff8a79e7bd2c694",
+  "inputs/heartwing/intermediate/rodin/3d-modeling/neutral/heartwing-rodin-v02-pbr-detail-10.glb": "69a3f2a38508158853a8cb388ad16d88bb7a1d14eb5ef3526e3ce31a8effc45c",
+  "inputs/heartwing/intermediate/rodin/3d-modeling/neutral/selection-shaded.png": "1745684c7e37f5cdabb926684046c188232207d23505b318bb530741c806eef2",
+  "inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend": "1e36561fa5fdd2178650a03bbe0c71d2fae085fe2142efaceb9f6b4823d2c916",
+  "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
+  "inputs/controls/face/isolated-52-24fps.csv": "dd26cb9198dfd865117f4fb37bd2d4937fc77bdd3cee823ce73510adf786e4cd",
+  "inputs/controls/body/accurig-mixamo-24fps.csv": "110546b5618192092cc14c3d91ba807c74259b8bf800557397cdfa59a64e2627"
+}

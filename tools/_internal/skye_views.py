@@ -54,11 +54,39 @@ def rear_input(dest):
     bpy.ops.render.render(write_still=True)
 
 
+def review(optix, dest):
+    from _internal.bench.capture import CENTER, orbit, studio
+    from _internal.characters import FULL_BODY
+
+    def shoot(scene, path, yaw, center, scale):
+        orbit(scene.camera, yaw, 0)
+        scene.camera.location += Vector(center) - CENTER
+        scene.camera.data.ortho_scale = scale
+        scene.render.filepath = str(path)
+        bpy.ops.render.render(write_still=True)
+
+    bpy.ops.wm.open_mainfile(filepath=str(FULL_BODY["skye"]), use_scripts=False)
+    scene = bpy.context.scene
+    folder = dest / "Media/images/skye/assembly"
+    folder.mkdir(parents=True, exist_ok=True)
+    studio(scene, optix, actor="skye")
+    scene.cycles.samples = 12
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = scene.render.resolution_y = 768
+    for title, yaw in (("face", 0), ("quarter", 40), ("profile", -86)):
+        shoot(scene, folder / f"assembled-{title}.png", yaw, (0, 0, 1.683), 0.495)
+    scene.render.resolution_x, scene.render.resolution_y = 600, 960
+    for title, yaw in (("front", 0), ("back", 180)):
+        shoot(scene, folder / f"assembled-{title}.png", yaw, (0, 0, 0.95), 2.05)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["rear-input"])
+    parser.add_argument("operation", choices=["rear-input", "review"])
     parser.add_argument("--optix", action="store_true")
     parser.add_argument("--dest", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.operation == "rear-input":
         rear_input((args.dest or ROOT / "scratch/skye-rear").resolve())
+    else:
+        review(args.optix, (args.dest or ROOT / "benchmark").resolve())

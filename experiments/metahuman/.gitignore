@@ -1,0 +1,19 @@
+# Local products are private even if the disposable UE project is opened here.
+Binaries/
+Content/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.dna
+*.dll
+*.lib
+*.pyd
+*.blend
+*.fbx
+*.glb
+*.uasset
+*.zip
+arkit-ue56.json
+mesh.npz

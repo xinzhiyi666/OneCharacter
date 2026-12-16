@@ -1,0 +1,59 @@
+{
+  "aperture": {
+    "frame": 57,
+    "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    "pixels": {
+      "78": [
+        213.63424682617188,
+        342.3487243652344
+      ],
+      "13": [
+        257.48974609375,
+        345.4654541015625
+      ],
+      "14": [
+        258.156982421875,
+        363.16729736328125
+      ],
+      "308": [
+        301.042724609375,
+        341.5318908691406
+      ]
+    },
+    "box_m": [
+      0.0012464404106140136,
+      1.6788419842720033,
+      1.6667411148548126
+    ]
+  },
+  "geometry": {
+    "actor": "heartwing",
+    "method": "metahuman",
+    "asset": "fc93507d0d9fd4bd2bb055ef0796dfea0b7ea9d8175c75628b9e9ce2559fda4a",
+    "engine": "5.2.0 LTS",
+    "optix": true,
+    "head_depth_mm": 225.78,
+    "back_frontface_pct": 94.16,
+    "profile_frontface_pct": 100.0,
+    "uv_anisotropy_med": 1.4493,
+    "uv_anisotropy_p95": 2.6068,
+    "uv_smear_pct": 2.45,
+    "uv_map": "UVMap",
+    "oral_cavity_pct": 93.75,
+    "oral_depth_mm": 20.85,
+    "oral_samples": 768,
+    "oral_registered_hits": 704,
+    "oral_overlay_hits": 0,
+    "oral_jaw_delta_mm": 6.74,
+    "oral_tongue_delta_mm": 3.51,
+    "mouth_stretch_p99": 2.551,
+    "teeth_move_mm": 21.87,
+    "eye_left_mm": 8.56,
+    "eye_right_mm": 9.62,
+    "eye_move_mm": 8.56,
+    "tongue_move_mm": 36.69
+  },
+  "strip": "67ab30bc31295bccb183a1998eb002799aef2b0458c5ac068121edc5bee9eae8",
+  "mask": "92830d6f6c200e55d989201cfbdec774a8357fb0ccc6ce1fbc94e3fe53ff2951",
+  "probe": "61a199c9bf83a3f223e11d3014ce44a2c4393084f8a5d41f4e2c7cc8d1bc15b5"
+}

@@ -12,15 +12,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from _internal.bench.capture import CENTER, RESOLUTION, WIDTH_M
 from _internal.bench.donors import import_scan
-from _internal.bench.protocol import ROOT, dump, read, sha
+from _internal.bench.guide import linear_targets, load_guide, signature
+from _internal.bench.protocol import ROOT, dump, read, scan_paths, sha
 from _internal.bench.rig import xyz
 
 
-def neutral_fit(guide, source, target, guide_matrix):
+def neutral_fit(guide, source, target):
     # The initial matrices contain only neutral outer-eye distances and centers.
     # No expression scans, image scores or per-pose registration are used.
     calibration = read(ROOT / "benchmark/calibration.json")
-    template = np.asarray(guide_matrix)
+    template = np.asarray(calibration["metahuman"]["matrix"])
     scan = np.asarray(calibration["rodin"]["matrix"])
     ratio = scan[0, 0] / template[0, 0]
     offset = (scan[:, 2] - template[:, 2]) / template[0, 0]
@@ -37,15 +38,17 @@ def neutral_fit(guide, source, target, guide_matrix):
     return mapped, ratio
 
 
-def nearest(rig, out, guide_matrix):
+def nearest(out):
+    rig = load_guide()
     donor = rig.head
-    mesh, scan = import_scan("neutral")
+    scan = scan_paths("heartwing")[1]
+    mesh = import_scan(scan)
     guide = np.array(
         sorted(
             {
                 i
                 for p in donor.data.polygons
-                if donor.data.materials[p.material_index].name.startswith("M_Face")
+                if p.material_index == rig.anatomy.skin
                 for i in p.vertices
             }
         )
@@ -53,7 +56,7 @@ def nearest(rig, out, guide_matrix):
     world = donor.matrix_world
     neutral = xyz(donor.data.shape_keys.key_blocks[0].data, world)
     target = xyz(mesh.data.vertices, mesh.matrix_world)
-    mapped, ratio = neutral_fit(guide, target, neutral, guide_matrix)
+    mapped, ratio = neutral_fit(guide, target, neutral)
     tree = KDTree(len(guide))
     for i in guide:
         tree.insert(neutral[i], int(i))
@@ -65,12 +68,13 @@ def nearest(rig, out, guide_matrix):
     basis = mesh.shape_key_add(name="Basis", from_mix=False)
     local = xyz(basis.data, np.eye(4)) / 1000
     inverse = np.linalg.inv(np.asarray(mesh.matrix_world)[:3, :3]) / (1000 * ratio)
-    for key in donor.data.shape_keys.key_blocks[1:]:
-        delta = xyz(key.data, world) - neutral
+    for name, points in linear_targets(rig):
+        delta = points - neutral
         coords = local.copy()
         coords[valid] += delta[indices[valid]] @ inverse.T
-        shape = mesh.shape_key_add(name=key.name, from_mix=False)
+        shape = mesh.shape_key_add(name=name, from_mix=False)
         shape.data.foreach_set("co", coords.astype(np.float32).ravel())
+    identity = signature(rig)
     for obj in list(rig.scene.objects):
         if obj != mesh and obj.type in {"MESH", "ARMATURE"}:
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -78,9 +82,13 @@ def nearest(rig, out, guide_matrix):
     out.mkdir(parents=True, exist_ok=True)
     dump(
         out / "nearest.json",
-        dict(guide=sha(rig.path), scan=sha(scan), scale=ratio, threshold_mm=15, mapped=int(valid.sum())),
+        dict(guide=identity, scan=sha(scan), scale=ratio, threshold_mm=15, mapped=int(valid.sum())),
     )
     bpy.context.view_layer.objects.active = mesh
     bpy.context.preferences.filepaths.save_version = 0
     bpy.data.orphans_purge(do_recursive=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "nearest.blend"), compress=True)
+
+
+if __name__ == "__main__":
+    nearest(ROOT / "scratch/experiments/neutral-transfer")

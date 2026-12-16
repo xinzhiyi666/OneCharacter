@@ -13,7 +13,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _internal.bench.anatomy import Anatomy
-from _internal.bench.protocol import read
+from _internal.bench.protocol import read, targets
 from _internal.bench.readiness_blender import (
     measure_closure,
     measure_mouth_stretch,
@@ -22,14 +22,16 @@ from _internal.bench.readiness_blender import (
 )
 from _internal.bench.rig import Rig
 from _internal.bench.visibility import face_mask, mouth
-from _internal.characters import BOUND_BODY, RIG_NAMES, ROOT
+from _internal.characters import BOUND_BODY, FULL_BODY, RIG_NAMES, ROOT
 from _internal.skye_views import SOURCE, rear_input
+from build_character import main as build
 from prepare_body import ACTORS, apply_pbr
 
 
 def evaluate(rig):
     rig.anatomy = Anatomy(rig)
-    result = read(ROOT / "benchmark/results/heartwing" / rig.method / "readiness.json")
+    folder = "benchmark" if rig.manual else "experiments/metahuman"
+    result = read(ROOT / folder / "results/heartwing" / rig.method / "readiness.json")
     oral = mouth(rig, *result["aperture"]["box_m"])
     return measure_closure(rig), measure_uv(rig), oral, measure_mouth_stretch(rig), measure_parts(rig)
 
@@ -48,7 +50,7 @@ def check(method):
         assert vertices > 8000, "Transparent expression layers masked neutral skin"
     else:
         assert probe["oral_registered_hits"] > 0 and probe["oral_overlay_hits"] == 0
-        assert probe["oral_jaw_delta_mm"] > 0 and probe["oral_tongue_delta_mm"] is None
+        assert probe["oral_jaw_delta_mm"] > 0 and probe["oral_tongue_delta_mm"] > 0
     for i, obj in enumerate(rig.scene.objects):
         if obj.type == "MESH":
             obj.name = f"mesh-{i:03d}"
@@ -66,6 +68,25 @@ def check(method):
 
     rig.set = broken
     assert measure_parts(rig)["eye_move_mm"] == 0, "Jaw motion counted as an eye response"
+    if method == "metahuman":
+
+        def unilateral(values):
+            values = values.copy()
+            values[rig.names.index("eyeLookInLeft")] = 0
+            original(values)
+
+        rig.set = unilateral
+        parts = measure_parts(rig)
+        assert parts["eye_move_mm"] == 0 and parts["eye_right_mm"] > 0, (
+            "One moving eye masked a missing response"
+        )
+        rig.head.data.polygons[0].material_index = 1 - rig.head.data.polygons[0].material_index
+        try:
+            Anatomy(rig)
+        except ValueError as exc:
+            assert "topology" in str(exc)
+        else:
+            raise AssertionError("Changed material partition accepted as registered anatomy")
     print(f"PASS: {method}: {baseline[-1]}")
 
 
@@ -84,8 +105,77 @@ def check_lip_binding():
     print("PASS: touching lip correspondence")
 
 
+def mesh_signature(obj):
+    """Compare the contents that affect assembly, not Blender file timestamps."""
+    mesh = obj.data
+    digest = sha256(np.asarray(obj.matrix_world).tobytes())
+
+    def include(elements, name, width, dtype=np.float32):
+        array = np.empty(len(elements) * width, dtype)
+        elements.foreach_get(name, array)
+        digest.update(array)
+
+    include(mesh.vertices, "co", 3)
+    include(mesh.loops, "vertex_index", 1, np.int32)
+    include(mesh.polygons, "material_index", 1, np.int32)
+    for layer in mesh.uv_layers:
+        include(layer.data, "uv", 2)
+    if mesh.shape_keys:
+        for key in mesh.shape_keys.key_blocks:
+            digest.update(key.name.encode())
+            include(key.data, "co", 3)
+    if obj.vertex_groups:
+        for vertex in mesh.vertices:
+            digest.update(str([(g.group, g.weight) for g in vertex.groups]).encode())
+    for material in mesh.materials:
+        for node in material.node_tree.nodes:
+            if node.type == "TEX_IMAGE" and node.image:
+                assert node.image.packed_file, f"External map in {material.name}"
+                digest.update(node.image.packed_file.data)
+    return digest.hexdigest()
+
+
+def character(path):
+    bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
+    assert not bpy.data.actions, f"Neutral master contains Actions: {path}"
+    return {obj.name: mesh_signature(obj) for obj in bpy.context.scene.objects if obj.type == "MESH"}
+
+
+def check_attachment(actor):
+    """A static prop can match every neutral pixel. Exercise the actual skin."""
+    scene = bpy.context.scene
+    rig = scene.objects[RIG_NAMES[actor]]
+    meshes = [o for o in scene.objects if o.type == "MESH"]
+    assert len(meshes) == 3 and len(rig.data.bones) == 101
+    assert all(o.find_armature() == rig for o in meshes)
+    face, = [o for o in meshes if o.data.shape_keys]
+    keys = face.data.shape_keys
+    assert all(name in keys.key_blocks for name in targets()[0])
+    assert keys.animation_data.drivers and all(fc.driver.is_valid for fc in keys.animation_data.drivers)
+    hair, = [o for o in meshes if o.name.endswith(" | Hair")]
+    assert "CC_Base_Head" in hair.vertex_groups
+    assert ("CC_Base_Spine02" in hair.vertex_groups) == (actor == "skye")
+    graph = bpy.context.evaluated_depsgraph_get()
+
+    def posed(obj):
+        evaluated = obj.evaluated_get(graph)
+        coords = np.empty((len(evaluated.data.vertices), 3), np.float32)
+        evaluated.data.vertices.foreach_get("co", coords.ravel())
+        matrix = np.asarray(evaluated.matrix_world)
+        return coords @ matrix[:3, :3].T + matrix[:3, 3]
+
+    before = [posed(obj) for obj in (face, hair)]
+    bone = rig.pose.bones["CC_Base_Head"]
+    bone.rotation_mode = "XYZ"
+    bone.rotation_euler.z += .35
+    graph.update()
+    for obj, rest in zip((face, hair), before, strict=True):
+        delta = np.linalg.norm(posed(obj) - rest, axis=1)
+        assert np.isfinite(delta).all() and np.max(delta) > .01, obj.name
+
+
 def rebuild(folder):
-    for actor in BOUND_BODY:
+    for actor, master in FULL_BODY.items():
         bpy.ops.wm.open_mainfile(filepath=str(BOUND_BODY[actor]), use_scripts=False)
         source, = [o for o in bpy.context.scene.objects if o.type == "MESH"]
         assert source.find_armature().name == RIG_NAMES[actor]
@@ -98,6 +188,12 @@ def rebuild(folder):
             del source["Rodin to bind translation"]
         apply_pbr(ACTORS[actor], source)
         assert tuple(source.get("Rodin to bind translation", ())) == offset
+        output = folder / master.name
+        with patch.object(sys, "argv", ["blender", "--", "--actor", actor, "--output", str(output)]):
+            build()
+        assert character(output) == character(master), f"Assembly drift: {actor}"
+        check_attachment(actor)
+        print(f"PASS: {actor} neutral build and packed maps")
     rear_input(folder)
 
     def pixels(path):
@@ -115,6 +211,7 @@ def rebuild(folder):
 
 if __name__ == "__main__":
     check_lip_binding()
+    check("metahuman")
     check("manual")
     with TemporaryDirectory(prefix="oc-rebuild-") as temp:
         rebuild(Path(temp))

@@ -4,7 +4,6 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 
@@ -13,7 +12,7 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def _fit_neck(body, face, world, dental, *, fit_shirt):
+def _fit_neck(body, face, world, dental):
     # Sample the native skin before the original head is removed. Keep only the
     # spine-to-head chain so lifting an arm cannot pull on the replacement neck.
     source = [v for v in body.data.vertices if 1.49 < v.co.z < 1.69 and abs(v.co.x) < .13]
@@ -25,7 +24,6 @@ def _fit_neck(body, face, world, dental, *, fit_shirt):
     chain = ("CC_Base_Spine02", "CC_Base_NeckTwist01", "CC_Base_NeckTwist02", "CC_Base_Head")
     groups = {body.vertex_groups[name].index: face.vertex_groups.new(name=name) for name in chain}
     head = groups[body.vertex_groups["CC_Base_Head"].index]
-    inverse = world.inverted()
     for vertex in face.data.vertices:
         p = world @ vertex.co
         # The chin is below the head pivot, but must not bend with the neck.
@@ -34,19 +32,6 @@ def _fit_neck(body, face, world, dental, *, fit_shirt):
         if vertex.index in dental or rigid == 1:
             head.add([vertex.index], 1, "REPLACE")
             continue
-
-        # Bring the flared bust inside the shirt. Apply the same displacement
-        # to every key so the original expression deltas are unchanged.
-        if fit_shirt and p.z < 1.603:
-            radius = math.hypot(p.x, p.y - .015)
-            limit = .022 + .043 * _smooth((p.z - 1.520) / .032)
-            scale = 1 + (limit / max(radius, 1e-6) - 1) * _smooth((1.603 - p.z) / .039)
-            p.x *= scale
-            p.y = .015 + (p.y - .015) * scale
-            delta = (inverse @ p) - vertex.co
-            vertex.co += delta
-            for key in face.data.shape_keys.key_blocks:
-                key.data[vertex.index].co += delta
 
         weights = dict.fromkeys(groups, 0.0)
         for _, index, distance in tree.find_n(p, 8):
@@ -103,7 +88,7 @@ def load_bind(body_template):
     return rig, body
 
 
-def bind_head(rig, body, face, hair, dental, *, fit_shirt):
+def bind_head(rig, body, face, hair, dental):
     for obj in (face, hair):
         world = obj.matrix_world.copy()
         obj.parent = rig
@@ -112,30 +97,7 @@ def bind_head(rig, body, face, hair, dental, *, fit_shirt):
             head = obj.vertex_groups.new(name="CC_Base_Head")
             head.add(list(range(len(obj.data.vertices))), 1, "REPLACE")
         else:
-            _fit_neck(body, face, world, dental, fit_shirt=fit_shirt)
+            _fit_neck(body, face, world, dental)
         obj.modifiers.new("AccuRIG", "ARMATURE").object = rig
     rig.show_in_front = False
     rig.hide_set(True)
-
-
-def attach_body(body_template, face, hair, dental):
-    scene = bpy.context.scene
-    rig, body = load_bind(body_template)
-    # Shared similarity fit preserves the face, eye, hair and expression deltas.
-    scale = 0.185
-    fit = Matrix.Translation((0, 0.012, 1.55)) @ Matrix.Scale(scale, 4)
-    for obj in (face, hair):
-        obj.matrix_world = fit @ obj.matrix_world
-    bind_head(rig, body, face, hair, dental, fit_shirt=True)
-    _remove_original_head(body)
-
-    for obj in scene.objects:
-        if obj.type == "LIGHT":
-            obj.location = fit @ obj.location
-            obj.data.size *= scale
-            obj.data.energy *= scale**2
-    camera = scene.camera
-    camera.data.ortho_scale = 2.2
-    camera.location = (0, -4, 0.95)
-    camera.rotation_euler = (math.pi / 2, 0, 0)
-    scene.frame_set(1)

@@ -1,0 +1,35 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.6",
+    "Category": "",
+    "Description": "",
+    "Modules": [
+        {
+            "Name": "RigProbe",
+            "Type": "Editor",
+            "LoadingPhase": "PostEngineInit"
+        }
+    ],
+    "Plugins": [
+        {
+            "Name": "PythonScriptPlugin",
+            "Enabled": true
+        },
+        {
+            "Name": "MetaHumanCharacter",
+            "Enabled": true
+        },
+        {
+            "Name": "MetaHumanCoreTech",
+            "Enabled": true
+        },
+        {
+            "Name": "RigLogic",
+            "Enabled": true
+        },
+        {
+            "Name": "EditorScriptingUtilities",
+            "Enabled": true
+        }
+    ]
+}

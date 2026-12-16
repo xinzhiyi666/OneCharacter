@@ -44,14 +44,17 @@ def measure_neck(method, out):
     path = MOTION[actor, method]
     if not path.exists():
         raise FileNotFoundError(f"Restore the licensed Mixamo takes locally first: {path}")
-    source = path
-    bpy.ops.wm.open_mainfile(filepath=str(source), use_scripts=False)
+    bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
     scene = bpy.context.scene
     timeline = rows(BODY_CSV)
-    body = scene.objects["Skye | Body" if actor == "skye" else "Body - Rodin v01 Shaded"]
-    prefix = "Head - original Rodin"
-    head = next(o for o in scene.objects if o.name.startswith(prefix))
+    body = scene.objects["Body - Rodin v01 Shaded"]
+    head = next(o for o in scene.objects if o.name.startswith("Head - original Rodin"))
     rig = scene.objects[RIG_NAMES[actor]]
+    measure_loaded(scene, timeline, body, head, rig, out)
+
+
+def measure_loaded(scene, timeline, body, head, rig, out):
+    """Evaluate an assembled character with its motion strips already attached."""
     dg = bpy.context.evaluated_depsgraph_get()
     rig.data.pose_position = "REST"
     scene.frame_set(1)

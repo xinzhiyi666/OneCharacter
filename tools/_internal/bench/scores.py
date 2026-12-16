@@ -1,12 +1,15 @@
 """Full-resolution scores on the *same* selected images, without refitting."""
 
+from functools import cache
+
 import cv2
 import numpy as np
-from skimage.metrics import structural_similarity
 
+from . import contours, regions
 from .models import cached_model
-from .protocol import SIZE, rows, save_csv
+from .protocol import SIZE, read, rows, save_csv
 from .references import detector, load_image
+from .regions import ssim
 
 # Eyes/lids, eyebrows, nose, mouth, jaw; fixed indices for each identity.
 LANDMARKS = [
@@ -42,22 +45,6 @@ LANDMARKS = [
 ]
 
 
-def ssim(ref, pred, mask):
-    _, field = structural_similarity(
-        ref,
-        pred,
-        data_range=255,
-        gaussian_weights=True,
-        sigma=1.5,
-        use_sample_covariance=False,
-        channel_axis=2,
-        full=True,
-    )
-    # Score only positions whose entire 11x11 neighborhood is on the face.
-    valid = cv2.erode(mask, np.ones((11, 11), np.uint8)) > 0
-    return float(field[valid].mean())
-
-
 def landmark_errors(ref, pred):
     """Coordinates in LANDMARKS order, also used by the offline audit."""
     if ref is None or pred is None:
@@ -79,6 +66,7 @@ def landmark_errors(ref, pred):
     return result
 
 
+@cache
 def lpips_metric():
     import lpips
     import torch
@@ -101,11 +89,12 @@ def lpips_metric():
 
 def evaluate(out):
     data = rows(out / "chosen.csv")
+    ref_dir = out.parent / "ref"
+    poses = read(ref_dir / "plan.json")["poses"]
     metric = lpips_metric()
     with detector() as predict:
         for r in data:
             cue = r["cue"][:2]
-            ref_dir = out.parent / "ref"
             ref = load_image(ref_dir / (cue + ".png"))
             mask = load_image(ref_dir / (cue + "-mask.png"), True)
             pred = load_image(out / "chosen" / (cue + "-" + r["mode"] + ".png"))
@@ -115,4 +104,8 @@ def evaluate(out):
             b, _ = predict(pred)
             errors = landmark_errors(*(xy[LANDMARKS] if xy is not None else None for xy in (a, b)))
             r.update(ssim=ssim(ref, pred, mask), lpips=metric(ref, pred, mask), **errors)
+            r.update(regions.measure(ref, pred, poses[int(cue) - 1]["points"], metric=metric))
+            jaws = [contours.trace(img, pts[contours.JAW].round(5) if pts is not None else None)
+                    for img, pts in ((ref, a), (pred, b))]
+            r["contour_px"] = contours.distance(*jaws)
     save_csv(out / "scores.csv", data)

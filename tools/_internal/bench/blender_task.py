@@ -12,16 +12,21 @@ from _internal.bench.rig import Rig
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    parser.add_argument("steps", nargs="+", choices=["geometry", "render", "neck", "stress"])
+    parser.add_argument("steps", nargs="+", choices=["geometry", "render", "neck", "stress", "calibration"])
     parser.add_argument("--optix", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     out = args.out.resolve()
     method = out.name
     out.mkdir(exist_ok=True, parents=True)
-    if method == "manual" and "render" in args.steps:
+    if args.steps == ["calibration"]:
         from _internal.bench.capture import gray_card
 
         gray_card(out / "gray-card.png", args.optix, actor=out.parent.name)
+        if out.parent.name == "heartwing":
+            from _internal.bench.guide import render_guide
+
+            render_guide(out, args.optix)
+        return
     if method == "rodin":
         from _internal.bench.donors import capture_scans
 

@@ -1,0 +1,34 @@
+{
+  "source": {
+    "database": "MH.6",
+    "joints": 870,
+    "blend_channels": 0,
+    "raw_controls": 263,
+    "recipe_sha256": "4a95c6361fca5b64937b181bf6513c224ab90f9bb74b19be2553490f76a828bb",
+    "dna_sha256": "5aa64e5e147770990b9aeb2bb3cbb37729b2fdfd1c957dc634fc231843ca3860",
+    "mapping_sha256": "21bcc12b912d61d88a53f8d498889cffec84a040a373cf0bba326d7912a54429",
+    "engine": "5.6.1",
+    "changelist": 44394996,
+    "source": "FMetaHumanCharacterIdentity::FState::StateToDna",
+    "template_sha256": "9c4f1ded0eeb836e10d4735cab106a4be78117c408e0905de132a633d4d8d773",
+    "max_edit_mm": 1.8715
+  },
+  "rigs": {
+    "heartwing": "fc93507d0d9fd4bd2bb055ef0796dfea0b7ea9d8175c75628b9e9ce2559fda4a",
+    "skye": "1eee12be2ce939b8efedf7fbfdd78c0c28bd35b0c890f02582ca278e73d3d664"
+  },
+  "clips": {
+    "heartwing-expressions.mp4": "f10814f992dedd5d6a04918f8ee360e5536938f5dbe4bd1cee9d51fce1df227d",
+    "heartwing-release.mp4": "623d60760c51b1584219fc12475de52a8c5be253a14e2282329fb6d5851742ae",
+    "heartwing-isolated-52.mp4": "cd0514dd55985048c5021327502968deeef8528a0e5a53b706e73b252477a815",
+    "heartwing-accurig-mixamo.mp4": "12e7e6f46ed76e7c2ded519e048857a716f810e0972fc4be197f8b4921a6a9c3",
+    "skye-expressions.mp4": "c77eedfc1332c21a9729fda10b49007892bcf7b95d5a3b3f319801e25e61e403",
+    "skye-release.mp4": "079a2c760d9bcda8807b5ab33aa71505b778d9bde20b24eee0713b909163f960",
+    "skye-isolated-52.mp4": "8dcf0eff22a18fa67ecfe3c29bf7302cba011bf31d92ab3dbd3f2044ef43c748",
+    "skye-accurig-mixamo.mp4": "2c4b6a6c7cff8b9b8d0b131049794f1d6d464ceb65ea02bdfeab5cce29c616f8"
+  },
+  "eye_sheets": {
+    "heartwing": "647a3a8a3a24b8d9026111b2549918ab91c2941ae1599ff0d29e479f1a7108f0",
+    "skye": "5aaeec74a4cd8522e70a00bbfe8808fb5b5c134bc5920515079a32b5b1bfec9e"
+  }
+}

@@ -4,6 +4,8 @@
 # Licensed motion sources, local animation libraries and disposable renders
 /local/
 /scratch/
+# Editable template derivatives stay on the licensed workstation.
+/outputs/**/*.blend
 
 # Python environments and caches
 .venv/

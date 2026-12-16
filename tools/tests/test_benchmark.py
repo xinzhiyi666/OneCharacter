@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _internal.bench import contours, photometry, regions, roster
 from _internal.bench.audit import check_diagnostics, check_search, check_table
 from _internal.bench.camera import LIMITS, CameraFit, compose, project, psnr
 from _internal.bench.flicker import pairs, residual
@@ -20,6 +21,7 @@ from _internal.bench.markdown import tables_md
 from _internal.bench.models import cached_model
 from _internal.bench.motion import describe, jerk, metrics
 from _internal.bench.protocol import (
+    DEFAULTS,
     EXPERIMENT,
     FPS,
     MODELS,
@@ -32,6 +34,7 @@ from _internal.bench.protocol import (
     candidates,
     controls,
     expression_clip,
+    scan_paths,
     sha,
     targets,
 )
@@ -47,10 +50,25 @@ from _internal.bench.readiness import (
 from _internal.bench.references import coefficients, oval
 from _internal.bench.response import movement_error
 from _internal.bench.scores import LANDMARKS, landmark_errors, ssim
-from _internal.bench.summary import body_table, continuity, main_comparison
+from _internal.bench.summary import body_table, continuity, image_table, main_comparison
+from _internal.characters import BODY_MOTION, FULL_BODY
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_actor_motion_sources_and_neck_coverage(self):
+        skye = ROOT / "experiments/metahuman/results/skye/metahuman"
+        heartwing = ROOT / "experiments/metahuman/results/heartwing/metahuman"
+        self.assertNotIn(("skye", "manual"), MOTION)
+        for actor, folder in [("heartwing", heartwing), ("skye", skye)]:
+            self.assertEqual(BODY_MOTION[actor], ROOT / "local" / f"{actor}-accurig-body.blend")
+            self.assertEqual(FULL_BODY[actor], ROOT / "outputs" / f"{actor}-metahuman-fullbody.blend")
+            self.assertEqual(expression_clip(folder).name, f"{actor}-metahuman-expressions.mp4")
+        full = next(body_table(heartwing))
+        second = next(body_table(skye))
+        self.assertEqual(full["sectors"], NECK_SECTORS)
+        self.assertEqual(second["frames"], full["frames"])
+        self.assertTrue(0 < second["sectors"] <= NECK_SECTORS)
+
     def test_cache_validates_fresh_and_existing_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -146,6 +164,125 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Not the recorded winner"):
             check_search({"scan": winner}, proposals, pose, None, True)
 
+    def test_default_previews_are_the_measured_rig_not_a_second_source(self):
+        folder = ROOT / "experiments/metahuman/Media/videos"
+        for actor in DEFAULTS:
+            for suffix, subdir, label in [
+                ("expressions", "face", "expressions"),
+                ("isolated-52", "face", "isolated-52"),
+                ("accurig-mixamo", "body", "27-accurig-mixamo"),
+            ]:
+                self.assertEqual(sha(ROOT / "outputs" / subdir / f"{actor}-metahuman-{label}.mp4"),
+                                 sha(folder / f"{actor}-{suffix}.mp4"))
+
+    def test_eye_psnr_support_is_reference_only(self):
+        plan = json.loads((ROOT / "benchmark/results/heartwing/ref/plan.json").read_text(encoding="utf-8"))
+        for pose in plan["poses"]:
+            xy = np.asarray(pose["points"])
+            eyes = regions.eye_mask(xy)
+            for i in (33, 133, 159, 145, 263, 362, 386, 374):
+                x, y = np.rint(xy[i]).astype(int)
+                self.assertEqual(eyes[y, x], 255, pose["cue"])
+            self.assertFalse(eyes[:, SIZE // 2].any())  # no bridge across the nose
+
+    def test_eyes_include_reference_brows_without_double_counting_overlap(self):
+        disjoint = overlap = False
+        for actor in DEFAULTS:
+            path = ROOT / "benchmark/results" / actor / "ref/plan.json"
+            for pose in json.loads(path.read_text(encoding="utf-8"))["poses"]:
+                xy = np.rint(pose["points"]).astype(np.int32)
+                mask = regions.eye_mask(xy)
+                lids = cv2.fillPoly(np.zeros_like(mask), [xy[loop] for loop in regions.EYES], 255)
+                brows = cv2.fillPoly(np.zeros_like(mask), [xy[loop] for loop in regions.BROWS], 255)
+                lids, brows = regions._dilate(lids, 8), regions._dilate(brows, 4)
+                np.testing.assert_array_equal(mask, lids | brows)
+                for idx in (46, 105, 107, 276, 334, 336):
+                    x, y = xy[idx]
+                    self.assertEqual(mask[y, x], 255)
+                overlap |= bool((lids & brows).any())
+                disjoint |= not (lids & brows).any()
+                ref = np.zeros((SIZE, SIZE, 3), np.uint8)
+                pred = np.full_like(ref, 1)
+                pred[brows > 0] = 16
+                ratio = np.count_nonzero(brows) / np.count_nonzero(mask)
+                expected = 10 * np.log10(255**2 / (1 + (16**2 - 1) * ratio))
+                self.assertAlmostEqual(regions.measure(ref, pred, xy)["eyes_psnr"], expected)
+        self.assertTrue(disjoint and overlap)
+
+    def test_local_psnr_ignores_nonregion_pixels_and_counts_three_channels(self):
+        plan = json.loads((ROOT / "benchmark/results/skye/ref/plan.json").read_text(encoding="utf-8"))
+        points = plan["poses"][-1]["points"]
+        eyes = regions.eye_mask(points)
+        ref = np.zeros((SIZE, SIZE, 3), np.uint8)
+        pred = np.full_like(ref, 255)
+        pred[eyes != 0] = (12, 0, 0)
+        values = regions.measure(ref, pred, points)
+        self.assertAlmostEqual(values["eyes_psnr"], 10 * np.log10(255**2 / (12**2 / 3)))
+        with self.assertRaises(ValueError):
+            regions.eye_mask(np.zeros((478, 2)))
+        with self.assertRaises(ValueError):
+            regions.measure(ref, pred[:80], points)
+
+    def test_eye_quality_uses_only_registered_eyes_and_brows(self):
+        plan = json.loads((ROOT / "benchmark/results/skye/ref/plan.json").read_text(encoding="utf-8"))
+        points = plan["poses"][0]["points"]
+        mask = regions.eye_mask(points)
+        ref = np.full((SIZE, SIZE, 3), 100, np.uint8)
+        pred = ref.copy()
+        pred[mask == 0] = 255
+
+        def check_crop(a, b, area):
+            self.assertEqual(a.shape, (92, 208, 3))
+            np.testing.assert_array_equal(area, mask[100:192, 88:296])
+            return float(cv2.norm(a, b, cv2.NORM_L1, area))
+
+        quality = regions.measure(ref, pred, points, metric=check_crop)
+        self.assertAlmostEqual(quality["eyes_ssim"], 1)
+        self.assertEqual(quality["eyes_lpips"], 0)
+        xy = np.rint(points).astype(np.int32)
+        cv2.fillPoly(pred, [xy[loop] for loop in regions.BROWS], (10, 10, 10))
+        changed = regions.measure(ref, pred, points, metric=check_crop)
+        self.assertLess(changed["eyes_ssim"], quality["eyes_ssim"])
+        self.assertGreater(changed["eyes_lpips"], 0)
+        with self.assertRaises(ValueError):
+            regions.measure(ref, pred, xy + (0, 50))
+        with self.assertRaises(ValueError):
+            regions.ssim(ref, pred, np.zeros_like(mask))
+
+    def test_jaw_tracks_independent_edges_instead_of_comparing_cheek_colours(self):
+        # The model's entire reference band is still skin, even though
+        # the visible jaw has moved 8 px. Both traces get identical seeds.
+        seeds = np.column_stack((np.linspace(308, 76, 21), np.full(21, 260)))
+
+        def edge(y, value):
+            image = np.zeros((SIZE, SIZE, 3), np.uint8)
+            image[:y] = value
+            return contours.trace(image, seeds)
+
+        a, b = edge(256, 192), edge(264, 192)
+        self.assertAlmostEqual(contours.distance(a, b), 8, delta=0.5)
+        self.assertAlmostEqual(contours.distance(a, edge(256, 106)), 0, delta=0.5)
+        self.assertEqual(contours.distance(a, None), "")
+        flat = contours.trace(np.zeros((SIZE, SIZE, 3), np.uint8), seeds)
+        np.testing.assert_allclose(np.asarray(flat)[:, 1], 260)
+        with self.assertRaises(ValueError):
+            contours.trace(np.zeros((SIZE, SIZE, 3), np.uint8), seeds[:5])
+
+    def test_jaw_distance_uses_both_open_curves_without_fitting_or_closing(self):
+        short, long = [[0, 0], [10, 0]], [[0, 0], [20, 0]]
+        self.assertAlmostEqual(contours.distance(short, long), 1.25, delta=0.025)
+        self.assertEqual(contours.distance(short, long), contours.distance(long, short))
+        self.assertAlmostEqual(contours.distance(short, [[0, 0], [2, 0], [10, 0]]), 0)
+        self.assertAlmostEqual(contours.distance(short, [[0, 4], [10, 4]]), 4)
+
+    def test_every_displayed_jaw_matches_the_aggregate_input(self):
+        report = roster.view(roster.load_report(ROOT / "benchmark"))
+        for row in report["scores"]:
+            ref = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
+            value = contours.distance(report["outlines"][ref], report["outlines"][row["image"]])
+            self.assertAlmostEqual(value, row["contour_px"])
+            self.assertNotIn("contour_psnr", row)
+
     def test_mask_not_background(self):
         a = np.zeros((64, 64, 3), np.uint8)
         b = np.full_like(a, 200)
@@ -168,6 +305,54 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(np.all(np.abs(params) <= LIMITS))
         score, _, original = CameraFit(ref, mask).search(ref, base)
         self.assertEqual(score, original)
+
+    def test_photometry_uses_full_mask_linear_rgb_and_bounded_gains(self):
+        # A full byte ramp exposes channel reversal, the linear toe and highlight clipping.
+        ramp = np.arange(256, dtype=np.uint8)[None, :, None]
+        front = np.tile(ramp, (2, 1, 3))
+        mask = np.zeros(front.shape[:2], np.uint8)
+        mask[0] = 255
+        factors = [1.52, 1.082, 0.765]
+        rgb = front.astype(float) / 255
+        linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+        lit = np.minimum(1, linear * factors[::-1])
+        ref = np.rint(255 * np.where(lit <= 0.0031308, lit * 12.92, 1.055 * lit ** (1 / 2.4) - 0.055))
+        ref = ref.astype(np.uint8)
+        ref[1] = 0
+        fit = photometry.fit(ref, front, mask)
+        self.assertEqual(fit["mask_pixels"], 256)
+        self.assertEqual(fit["gain_rgb"], factors)
+        balanced = photometry.apply(front, photometry.lookup(fit))
+        np.testing.assert_array_equal(balanced[0], ref[0])
+        np.testing.assert_array_equal(balanced[0], balanced[1])
+        self.assertEqual(photometry.fit(front, front, mask)["gain_rgb"], [1, 1, 1])
+        with self.assertRaises(ValueError):
+            photometry.lookup(dict(fit, gain_rgb=[1, 0.49, 2.1]))
+        with self.assertRaises(ValueError):
+            photometry.fit(front, front, mask * 0)
+
+    def test_one_frozen_calibration_per_asset(self):
+        report = roster.view(roster.load_report(ROOT / "benchmark"))
+        for actor, group in report["actors"].items():
+            for method in group["methods"]:
+                origin = ROOT / group["reports"][method] if method in group["reports"] else ROOT / "benchmark"
+                camera = json.loads((origin / "results" / actor / method / "calibration.json").read_text())
+                data = [r for r in report["scores"] if roster.key(r) == (actor, method)]
+                if method == "rodin":
+                    self.assertEqual(set(camera["colors"]), {str(i) for i in scan_paths(actor)})
+                    self.assertNotIn("color", camera)
+                else:
+                    self.assertNotIn("colors", camera)
+                    changed = [dict(data[0], gain_b=data[0]["gain_b"] + 0.001), *data[1:]]
+                    with self.assertRaisesRegex(ValueError, "Nonconstant"):
+                        list(image_table(changed))
+                for r in data:
+                    cue = int(r["cue"][:2]) if method == "rodin" else 1
+                    fit = camera["colors"][str(cue)] if method == "rodin" else camera["color"]
+                    self.assertEqual(fit["cue"], cue)
+                    self.assertEqual(fit["gain_rgb"], [r[k] for k in photometry.CHANNELS])
+                    self.assertTrue(fit["native"].endswith("_+0_+0.png"))
+                    self.assertTrue((origin / "Media/images" / actor / method / "native" / fit["native"]).is_file())
 
     def test_no_landmark_fallback_score(self):
         result = landmark_errors(np.zeros((478, 2)), None)
@@ -195,7 +380,7 @@ class ProtocolTests(unittest.TestCase):
                 path.write_bytes(b"before")
                 old.append(dict(image=path.relative_to(root).as_posix(), sha256=sha(path)))
             (base / "03-time.png").write_bytes(b"revised")
-            remove_obsolete_selections(root, old, [dict(image=old[0]["image"], render="retained")])
+            remove_obsolete_selections(root, old, [dict(method="manual", image=old[0]["image"], render="retained")])
             self.assertEqual(
                 sorted(p.name for p in base.iterdir()), ["01-locked.png", "03-time.png", "my-study.png"]
             )
@@ -386,8 +571,8 @@ class ProtocolTests(unittest.TestCase):
     def test_diagnostic_coverage_is_exact_even_if_both_views_are_empty(self):
         with tempfile.TemporaryDirectory() as path:
             dest = Path(path)
-            expected = {("skye", "manual")}
-            entry = dict(actor="skye", method="manual")
+            expected = {("skye", "metahuman")}
+            entry = dict(actor="skye", method="metahuman")
             for rows in ([], [entry, entry], [dict(entry, actor="heartwing")]):
                 with self.assertRaisesRegex(ValueError, "diagnostic rows"):
                     check_diagnostics(dest, {"readiness": rows}, expected)
@@ -431,26 +616,188 @@ class ProtocolTests(unittest.TestCase):
         md = tables_md(data)
         self.assertIn("## Paper summary", md)
         self.assertIn(
-            "PSNR ↑ (dB) | LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | Head Checks",
+            "Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Contour ↓ (px) | "
+            "Face SSIM ↑ | Eyes + brows SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | NME ↓ (%) | "
+            "Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | Head Checks",
             md,
         )
+        summary = md.split("## Heartwing")[0]
+        for actor, count in (("Heartwing", 5), ("Skye", 1)):
+            entry = next(line for line in summary.splitlines() if line.startswith(f"| {actor} · Rodin"))
+            self.assertIn(f"Rodin scans (static, {count}/11)", entry)
+            self.assertEqual([s.strip() for s in entry.strip("|").split("|")[9:]], [""] * 6)
+        self.assertNotIn("metahuman", {row["method"] for row in data["scores"]})
+        self.assertEqual(data["comparison"], roster.collect(data))
+        for source in (data, data.get("comparison", {})):
+            for row in source.get("summary", []):
+                if row["split"] != "all11":
+                    continue
+                actor, method = row["actor"], row["method"]
+                label = f"{actor.title()} · {data['names'][method]}"
+                if method == "rodin":
+                    label += f" (static, {row['count']}/11)"
+                origin = data["comparison"]["actors"][actor]["reports"].get(method)
+                if origin:
+                    label = f"[{label}](../{origin}RESULTS.md#{actor})"
+                self.assertIn(
+                    f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['contour_px']:.2f} | "
+                    f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['lpips']:.4f} | {row['eyes_lpips']:.4f} |",
+                    summary,
+                )
         self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
-        self.assertNotIn("results/neck.csv", tables_md(dict(data, neck=[])))
-        partial = dict(actor="heartwing", method="manual", action="All", sectors=NECK_SECTORS - 1)
-        self.assertIn(f"Partial {NECK_SECTORS - 1}/{NECK_SECTORS}", tables_md(dict(data, neck=[partial])))
+        face_only = dict(data, neck=[], comparison=dict(data["comparison"], neck=[]))
+        self.assertNotIn("results/neck.csv", tables_md(face_only))
+
+    def test_neck_summary_keeps_both_p95_values_for_partial_coverage(self):
+        data = roster.load_report(ROOT / "benchmark")
+        full = dict(actor="heartwing", method="manual", action="All", sectors=NECK_SECTORS,
+                    skinned_p95_mm=3.25, rigid_p95_mm=17.75)
+        partial = dict(full, sectors=NECK_SECTORS - 1)
+        self.assertIn("| 3.25 (17.75) |", tables_md(dict(data, neck=[full])))
+        self.assertIn(
+            f"| 3.25 (17.75; [{partial['sectors']}/{NECK_SECTORS}](results/heartwing/manual/contact.csv)) |",
+            tables_md(dict(data, neck=[partial])),
+        )
+
+    def test_admission_is_per_asset_and_rechecks_the_measurements(self):
+        checks = roster.load_report(ROOT / "benchmark")["readiness"]
+        passing = dict(checks[0], actor="heartwing", method="new-rig")
+        failing = dict(passing, actor="skye", eye_move_mm=0)
+        failing.update(evaluate_gates(failing))
+        self.assertEqual(failing["gates_passed"], 4)
+        self.assertEqual(roster.eligible([passing, failing]), {("heartwing", "new-rig")})
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            roster.eligible([dict(failing, gates_passed=5)])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            roster.eligible([passing, passing])
+
+    def test_static_averages_only_use_available_scans(self):
+        report = roster.view(roster.load_report(ROOT / "benchmark"))
+        for actor, expected in (("heartwing", {1, 3, 5, 10, 11}), ("skye", {1})):
+            paths = scan_paths(actor)
+            self.assertEqual(set(paths), expected)
+            self.assertTrue(all(actor in p.parts for p in paths.values()))
+            scans = [r for r in report["scores"] if roster.key(r) == (actor, "rodin")]
+            self.assertEqual([int(r["cue"][:2]) for r in scans], sorted(expected))
+            self.assertTrue(all(r["frame"] is None for r in scans))
+            splits = {r["split"]: r for r in image_table(scans)}
+            self.assertNotIn("other6", splits)
+            self.assertEqual(splits["all11"]["count"], len(expected))
+            for key in ("psnr", "raw_psnr", "eyes_psnr", "contour_px", "ssim", "eyes_ssim", "lpips", "eyes_lpips", "nme"):
+                self.assertAlmostEqual(splits["all11"][key], np.mean([r[key] for r in scans]))
+            if actor == "skye":
+                self.assertNotIn("nonneutral10", splits)
+                self.assertNotIn("all11", [r["split"] for r in image_table([dict(scans[0], mode="joint")])])
+            else:
+                self.assertEqual(splits["nonneutral10"]["count"], 4)
+                self.assertEqual(splits["shared10"]["count"], 4)
+
+    def test_expression_sheets_follow_the_character_roster(self):
+        folder = ROOT / "benchmark"
+        data = roster.load_report(folder)
+        report = roster.view(data)
+        md = tables_md(data)
+        self.assertEqual(len(report["cues"]), 11)
+        for actor, group in report["actors"].items():
+            self.assertNotIn("metahuman", DEFAULTS[actor])
+            self.assertEqual(group["animated"].count("metahuman"), 1)
+            self.assertEqual(group["animated"][0], "manual" if actor == "heartwing" else "metahuman")
+            self.assertEqual("manual" in group["animated"], actor == "heartwing")
+            for suffix, width in (("comparison", 304), ("eyes-comparison", 416), ("contours-comparison", 316)):
+                path = f"Media/images/{actor}-{suffix}.png"
+                self.assertIn(f"]({path})", md)
+                image = cv2.imdecode(np.fromfile(folder / path, np.uint8), cv2.IMREAD_COLOR)
+                self.assertEqual(group["methods"], [*group["animated"], "rodin"])
+                self.assertEqual(image.shape[1], 24 + (width + 8) * (1 + len(group["methods"])))
+                x = 16 + (width + 8) * len(group["methods"])
+                step = (image.shape[0] - 74) // len(report["cues"])
+                available = scan_paths(actor)
+                for i, cue in enumerate(report["cues"]):
+                    # Measure the image tile itself, not the anti-aliased title of the next row.
+                    top = 96 + i * step
+                    cell = image[top : top + step - 38, x : x + width]
+                    self.assertEqual(bool(np.any(cell != image[0, 0])), int(cue[:2]) in available, (actor, cue))
+
+    def test_comparison_rejects_old_masks_on_matching_reference_poses(self):
+        data = roster.load_report(ROOT / "benchmark")
+        outdated = ROOT / "experiments/metahuman/Media/images/heartwing/ref/regions.png"
+        with patch.object(roster, "sha", side_effect=lambda p: "old" if p == outdated else sha(p)):
+            with self.assertRaisesRegex(ValueError, "Different regional PSNR masks"):
+                roster.collect(data)
+
+    def test_comparison_includes_every_passing_rig_and_its_images(self):
+        folder = ROOT / "benchmark"
+        data = roster.load_report(folder)
+        report = roster.view(data)
+        md = tables_md(data)
+        passed = set()
+        for source in [folder, *(ROOT / "experiments").iterdir()]:
+            if not (source / "results/readiness.csv").exists():
+                continue
+            for row in roster.load_report(source)["readiness"]:
+                if row["gates_passed"] == 5:
+                    passed.add((row["actor"], row["method"]))
+        self.assertEqual({(a, m) for a, g in report["actors"].items() for m in g["animated"]}, passed)
+        self.assertEqual({roster.key(r) for r in report["readiness"]}, passed)
+        for actor, method in passed:
+            selected = [r for r in report["scores"] if roster.key(r) == (actor, method)]
+            self.assertEqual([r["cue"] for r in selected], data["cues"])
+            section = md.split(f"## {actor.title()}\n")[1].split("\n## ")[0]
+            self.assertIn("| " + report["names"][method] + " |", section.split("### Selected frames")[1])
+            for row in selected:
+                self.assertIn(f"![{method}]({row['image']})", section)
+                self.assertEqual(sha(folder / row["image"]), row["sha256"])
+                self.assertEqual(sha(folder / row["render"]), row["render_sha256"])
+        for actor, info in report["actors"].items():
+            for clip in ("expressions", "release"):
+                rel = f"Media/videos/{info['video_dir']}{actor}-{clip}.mp4"
+                self.assertIn(f"]({rel})", md)
+                self.assertTrue((folder / rel).is_file())
+        roster.publish_tables(folder, data, verify=True)
+
+    def test_experiments_show_all_three_psnr_values_in_the_first_table(self):
+        for folder in (EXPERIMENT, ROOT / "experiments/metahuman"):
+            if not (folder / "data.js").exists():
+                continue
+            text = (folder / "data.js").read_text(encoding="utf-8").strip()
+            data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
+            report = (folder / "RESULTS.md").read_text(encoding="utf-8")
+            table = report[report.index("| Actor / Method"):].split("\n\n", 1)[0].replace("*", "")
+            self.assertTrue(table.startswith("| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Contour ↓ (px) |"))
+            self.assertNotIn("<summary>Regional PSNR", report)
+            for source in (data, data["comparison"]):
+                for row in source["summary"]:
+                    if row["split"] != "all11":
+                        continue
+                    label = f"{row['actor'].title()} · {data['names'][row['method']]}"
+                    if row["method"] == "rodin":
+                        label += f" (static, {row['count']}/11)"
+                    self.assertIn(
+                        f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['contour_px']:.2f} | "
+                        f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['lpips']:.4f} | {row['eyes_lpips']:.4f} |",
+                        table,
+                    )
 
     def test_auxiliary_tables_are_collapsed_and_comparisons_are_current(self):
-        for folder in (ROOT / "benchmark",):
+        for folder in (ROOT / "benchmark", EXPERIMENT):
             text = (folder / "data.js").read_text(encoding="utf-8").strip()
             data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
             report = tables_md(data)
             self.assertEqual(report.count("<details>"), report.count("</details>"))
             visible = re.sub(r"<details>.*?</details>", "", report, flags=re.DOTALL)
-            for label in ("Active probes", "Worst pair", "Teeth & eyes", "7-panel strip"):
+            for label in ("Active probes", "Worst pair", "Teeth & eyes", "7-panel strip", "Regional PSNR"):
                 self.assertNotIn(label, visible)
-            self.assertIn("Selected frames", visible)
-            self.assertNotIn("comparison", data)
-            self.assertNotIn("TPS projection", visible)
+            if folder == EXPERIMENT:
+                self.assertNotIn("Neck Slip", visible)
+                self.assertNotIn("Selected frames", visible)
+                self.assertEqual(visible.count("diagnostic strip]"), 4)
+                self.assertEqual(data["comparison"], main_comparison(data["actors"]))
+                self.assertIn("*Heartwing · Manual v02*", visible)
+                self.assertIn("*Skye · MetaHuman MH.6*", visible)
+            else:
+                self.assertIn("Selected frames", visible)
+                self.assertIn("Contour ↓ (px)", visible)
+                self.assertNotIn("TPS projection", visible)
             self.assertEqual(report, (folder / "RESULTS.md").read_text(encoding="utf-8"))
 
 

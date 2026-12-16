@@ -1,4 +1,4 @@
-"""Bounded orthographic camera search. Never optimize the rig or its colors."""
+"""Bounded camera search with one frozen frontal color calibration per asset."""
 
 import math
 from functools import lru_cache
@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 from scipy.optimize import minimize
 
-from .protocol import DONORS, SIZE, VIEWS, dump, read, save_csv, stem, targets
+from . import photometry
+from .protocol import DONORS, SIZE, VIEWS, dump, read, save_csv, scan_paths, sha, stem, targets
 from .references import detector, framing, load_image, write_image
 
 ZERO = (0.0, 0.0, 0.0, 0.0)
@@ -23,8 +24,21 @@ def compose(base, params):
     return mat @ np.vstack([base, (0, 0, 1)])
 
 
-def project(image, matrix):
-    return cv2.warpAffine(image, matrix, (SIZE, SIZE), flags=cv2.INTER_LINEAR)
+def project(image, matrix, lut=None):
+    cropped = cv2.warpAffine(image, matrix, (SIZE, SIZE), flags=cv2.INTER_LINEAR)
+    return photometry.apply(cropped, lut)
+
+
+def balance(out, first, initial, cue):
+    """Before camera search: 01 for a rig, the GLB's own source pose for a static scan."""
+    path = out / "frames" / (stem(first, FRONT) + ".png")
+    ref = out.parent / "ref"
+    color = photometry.fit(
+        load_image(ref / f"{cue:02d}.png"),
+        project(load_image(path), initial),
+        load_image(ref / f"{cue:02d}-mask.png", True),
+    )
+    return dict(**color, cue=cue, native=path.name, sha256=sha(path))
 
 
 def psnr(a, b, mask):
@@ -33,8 +47,8 @@ def psnr(a, b, mask):
 
 
 class CameraFit:
-    def __init__(self, ref, mask):
-        self.ref, self.mask = ref, mask
+    def __init__(self, ref, mask, lut=None):
+        self.ref, self.mask, self.lut = ref, mask, lut
         # Deterministic subsampling for the proposal only. Accept and rank with
         # full-resolution masked PSNR, including the unchanged camera.
         y, x = np.nonzero(mask[::3, ::3])
@@ -46,7 +60,7 @@ class CameraFit:
             inv = cv2.invertAffineTransform(compose(base, x * LIMITS)).astype(np.float32)
             coords = np.ascontiguousarray((inv @ self.xy).T[:, None, :])
             prediction = cv2.remap(image, coords, None, cv2.INTER_LINEAR)
-            return cv2.norm(prediction, self.colors, cv2.NORM_L2SQR) / len(coords)
+            return cv2.norm(photometry.apply(prediction, self.lut), self.colors, cv2.NORM_L2SQR) / len(coords)
 
         opt = minimize(
             objective,
@@ -57,7 +71,7 @@ class CameraFit:
         )
 
         def score(params):
-            return psnr(self.ref, project(image, compose(base, params)), self.mask)
+            return psnr(self.ref, project(image, compose(base, params), self.lut), self.mask)
 
         locked = score(ZERO)
         proposal = opt.x * LIMITS
@@ -82,19 +96,21 @@ def search(out):
         if points is None:
             raise ValueError("Neutral face not found; check camera framing")
     initial = framing(points)
-    neutral = CameraFit(load_image(ref_dir / "01.png"), load_image(ref_dir / "01-mask.png", True))
+    color = balance(out, index["first"][0], initial, 1)
+    lut = photometry.lookup(color)
+    neutral = CameraFit(load_image(ref_dir / "01.png"), load_image(ref_dir / "01-mask.png", True), lut)
     _, offset, _ = neutral.search(get(0, FRONT), initial)
     base = compose(initial, offset)
     dump(
         out / "calibration.json",
-        dict(matrix=base.tolist(), initial=initial.tolist(), offset=list(offset), bounds=LIMITS.tolist()),
+        dict(matrix=base.tolist(), initial=initial.tolist(), offset=list(offset), bounds=LIMITS.tolist(), color=color),
     )
     candidates, selected = [], []
     for i, pose in enumerate(plan["poses"]):
         cue = cues[i]
         ref = load_image(ref_dir / f"{i + 1:02d}.png")
         mask = load_image(ref_dir / f"{i + 1:02d}-mask.png", True)
-        fit = CameraFit(ref, mask)
+        fit = CameraFit(ref, mask, lut)
         cache = {}
         options = []
         for frame in sorted(pose["window"], key=lambda f: (abs(f - pose["anchor"]), f)):
@@ -122,7 +138,7 @@ def search(out):
         winner = max(options, key=lambda r: r["psnr"])
         view = winner["yaw"], winner["pitch"]
         params = [winner[k] for k in ("dx", "dy", "zoom", "roll")]
-        pred = project(get(winner["frame"], view), compose(base, params))
+        pred = project(get(winner["frame"], view), compose(base, params), lut)
         write_image(out / "chosen" / f"{i + 1:02d}-joint.png", pred)
         selected.append(dict(**winner, subset="source" if i + 1 in DONORS else "other", mode="joint"))
         print(cue, "joint PSNR:", round(winner["psnr"], 3), flush=True)
@@ -134,21 +150,23 @@ def search_scans(out):
     """No temporal search: independent head meshes have no common frame axis."""
     ref_dir = out.parent / "ref"
     poses = read(ref_dir / "plan.json")["poses"]
-    selected, candidates, bases = [], [], {}
+    selected, candidates, bases, colors = [], [], {}, {}
     with detector() as predict:
-        for cue in sorted(DONORS):
+        for cue in sorted(scan_paths(out.parent.name)):
             ref = load_image(ref_dir / f"{cue:02d}.png")
             mask = load_image(ref_dir / f"{cue:02d}-mask.png", True)
-            fit = CameraFit(ref, mask)
+            front = load_image(out / "frames" / (stem(cue, FRONT) + ".png"))
+            xy, _ = predict(front)
+            if xy is None:
+                raise ValueError(f"Cannot find frontal face in donor {cue}")
+            base = framing(xy)
+            bases[str(cue)] = base.tolist()
+            colors[str(cue)] = balance(out, cue, base, cue)
+            lut = photometry.lookup(colors[str(cue)])
+            fit = CameraFit(ref, mask, lut)
             best = -np.inf
             for view in VIEWS:
-                image = load_image(out / "frames" / (stem(cue, view) + ".png"))
-                if view == FRONT:
-                    xy, _ = predict(image)
-                    if xy is None:
-                        raise ValueError(f"Cannot find frontal face in donor {cue}")
-                    base = framing(xy)
-                    bases[str(cue)] = base.tolist()
+                image = front if view == FRONT else load_image(out / "frames" / (stem(cue, view) + ".png"))
                 score, params, original = fit.search(image, base)
                 row = dict(
                     cue=poses[cue - 1]["cue"],
@@ -166,9 +184,9 @@ def search_scans(out):
                 candidates.append(row)
                 if score > best:
                     best, winner = score, row
-                    pred = project(image, compose(base, params))
+                    pred = project(image, compose(base, params), lut)
             write_image(out / "chosen" / f"{cue:02d}-scan.png", pred)
             selected.append(dict(**winner, subset="source", mode="scan"))
     save_csv(out / "chosen.csv", selected)
     save_csv(out / "candidates.csv", candidates)
-    dump(out / "calibration.json", dict(matrices=bases, bounds=LIMITS.tolist()))
+    dump(out / "calibration.json", dict(matrices=bases, bounds=LIMITS.tolist(), colors=colors))

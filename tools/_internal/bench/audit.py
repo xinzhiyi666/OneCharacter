@@ -1,12 +1,12 @@
 """Rebuild the scored pixels from archived renders. No Blender, ML weights or video sources."""
 
-import json
 import math
 from collections import defaultdict
 
 import cv2
 import numpy as np
 
+from . import photometry, regions, roster
 from .camera import LIMITS, compose, project, psnr
 from .diagnostics import replay
 from .lighting import settings, studios, verify_studios
@@ -14,7 +14,6 @@ from .markdown import tables_md
 from .motion import metrics
 from .protocol import (
     DEFAULTS,
-    DONORS,
     EXPERIMENT,
     FACE_CSV,
     FPS,
@@ -29,14 +28,16 @@ from .protocol import (
     render_dependencies,
     rows,
     sha,
+    scan_paths,
     source_paths,
     stem,
     targets,
 )
 from .references import coefficients, images, load_image, oval
-from .response import response_table, responses, verify_landmarks, viewer_landmarks
+from .response import outlines, response_table, responses, verify_landmarks, viewer_landmarks
 from .scores import ssim
 from .summary import body_table, image_table, main_comparison, temporal
+from .video import synced_playback
 
 PARAMS = ("dx", "dy", "zoom", "roll")
 
@@ -126,6 +127,9 @@ def references(dest, actor):
         if (prior["cue"], pose["cue"], pose["anchor"], pose["window"]) != (cue, cue, anchor, window):
             raise ValueError(f"Bad candidate window: {actor}/{cue}")
         refs[cue] = (pose, ref, area)
+    atlas = cv2.imdecode(np.fromfile(pics / "regions.png", np.uint8), cv2.IMREAD_UNCHANGED)
+    if not np.array_equal(atlas, regions.atlas(plan["poses"])):
+        raise ValueError(f"Regional overlay differs from scored masks for {actor}")
     return refs
 
 
@@ -182,7 +186,22 @@ def check_method(dest, actor, method, records, refs):
         raise ValueError(f"Render/control mismatch: {folder}")
     if not scan:
         check_motion(dest, actor, method, metadata)
-    expected = {cue for cue in refs if not scan or int(cue[:2]) in DONORS}
+    expected = set(refs)
+    if scan:
+        available = scan_paths(actor)
+        expected = {cue for cue in refs if int(cue[:2]) in available}
+    # A rig has one neutral fit; each static pose has its own physical mesh and fit.
+    profiles = camera["colors"] if scan else {"1": camera["color"]}
+    if set(profiles) != ({str(k) for k in available} if scan else {"1"}):
+        raise ValueError(f"Unexpected color calibration set: {folder}")
+    for key, color in profiles.items():
+        initial = np.asarray(camera["matrices"][key] if scan else camera["initial"])
+        anchor = stem(int(key) if scan else first[0], (0, 0)) + ".png"
+        source = dest / "Media/images" / actor / method / "native" / anchor
+        _, reference, area = refs[targets()[2][int(key) - 1]]
+        proof = photometry.fit(reference, project(load_image(source), initial), area)
+        if color != dict(**proof, cue=int(key), native=anchor, sha256=sha(source)):
+            raise ValueError(f"Frontal color calibration mismatch: {source}")
     selected, offers = defaultdict(dict), defaultdict(list)
     for proposal in rows(folder / "candidates.csv"):
         offers[proposal["cue"]].append(proposal)
@@ -200,13 +219,22 @@ def check_method(dest, actor, method, records, refs):
         base = camera["matrices"][str(index)] if scan else camera["matrix"]
         matrix = compose(np.asarray(base), [r[k] for k in PARAMS])
         scored = load_image(image)
-        if not np.array_equal(project(load_image(native), matrix), scored):
+        raw = project(load_image(native), matrix)
+        color = profiles[str(index) if scan else "1"]
+        if [r[k] for k in photometry.CHANNELS] != color["gain_rgb"]:
+            raise ValueError(f"Per-pose gain change: {image}")
+        if not np.array_equal(photometry.apply(raw, photometry.lookup(color)), scored):
             raise ValueError(f"Cannot reproduce the scored PNG from this camera: {image}")
-        _, ref, mask = refs[cue]
-        if not abs(psnr(ref, scored, mask) - r["psnr"]) <= 1e-7:
-            raise ValueError(f"Wrong PSNR for {image}")
-        if not abs(ssim(ref, scored, mask) - r["ssim"]) <= 1e-7:
-            raise ValueError(f"Wrong SSIM for {image}")
+        pose, ref, mask = refs[cue]
+        for prefix, view in (("", scored), ("raw_", raw)):
+            values = regions.measure(ref, view, pose["points"])
+            values.update(psnr=psnr(ref, view, mask), ssim=ssim(ref, view, mask))
+            for field, value in values.items():
+                if not abs(value - r[prefix + field]) <= 1e-7:
+                    raise ValueError(f"Wrong {prefix}{field} for {image}")
+            for field in ("lpips", "eyes_lpips"):
+                if not np.isfinite(r[prefix + field]):
+                    raise ValueError(f"Invalid {prefix}{field} for {image}")
     if set(selected) != expected or set(offers) != expected:
         raise ValueError(f"Incomplete pose set: {actor}/{method}")
     for cue, modes in selected.items():
@@ -257,14 +285,16 @@ def check_inputs(actor, method, metadata):
 
 
 def verify(dest, *, projected=False):
-    text = (dest / "data.js").read_text(encoding="utf-8").strip()
-    data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
+    data = roster.load_report(dest)
     subjects = PROJECTED if projected else DEFAULTS
     canonical = EXPERIMENT if projected else ROOT / "benchmark"
     if data["suite"] != ("projected" if projected else "benchmark"):
         raise ValueError("Report belongs to a different evaluation suite")
-    if data.get("comparison") != (main_comparison(data["actors"]) if projected else None):
-        raise ValueError("Stale or misplaced benchmark comparison. Publish the experiment again.")
+    expected = main_comparison(data["actors"]) if projected else None
+    if dest == ROOT / "benchmark":
+        expected = roster.collect(data)
+    if data.get("comparison") != expected:
+        raise ValueError("Stale or misplaced comparison. Refresh the report from its source tables.")
     if (dest / "index.html").read_bytes() != (ROOT / "benchmark/index.html").read_bytes():
         raise ValueError("Viewer does not match the current report template")
     verify_studios()
@@ -272,6 +302,8 @@ def verify(dest, *, projected=False):
         check_table(dest, name, data[name])
     check_table(dest, "summary", image_table(data["scores"]))
     points = verify_landmarks(dest, data["scores"])
+    if data["outlines"] != outlines(dest, data["scores"], verify=True):
+        raise ValueError("Report contours do not match the archived jaw traces")
     if data["landmarks"] != viewer_landmarks(points, data["scores"]):
         raise ValueError("Report overlays do not match the archived landmarks")
     samples = list(responses(dest, data["scores"], points))
@@ -287,13 +319,16 @@ def verify(dest, *, projected=False):
     if dest.resolve() == ROOT / "benchmark":
         calibration = read(dest / "calibration.json")
         if (
-            calibration["model"] != MODEL_HASH
+            len(bytes.fromhex(calibration["guide"])) != 32
+            or calibration["model"] != MODEL_HASH
             or calibration["studios"] != studios()
         ):
             raise ValueError("Stale neutral calibration inputs")
         for label, name in [
             ("gray_card", "gray-card"),
+            ("gray_card_skye", "gray-card-skye"),
             ("rodin", "rodin"),
+            ("metahuman", "metahuman"),
         ]:
             if sha(dest / "Media/images/calibration" / (name + ".png")) != calibration[label]["sha256"]:
                 raise ValueError(f"Wrong calibration image: {name}")
@@ -324,6 +359,12 @@ def verify(dest, *, projected=False):
     check_table(dest, "temporal", motion, numeric=True)
     check_table(dest, "neck", neck, numeric=True)
     readiness = check_diagnostics(dest, data, expected)
+    if dest == ROOT / "benchmark":
+        roster.publish_tables(dest, data, verify=True)
+        synced_playback(dest, data)
+        report = roster.view(data)
+        print(f"Verified 5/5 comparison: {len(report['readiness'])} rigs, "
+              f"{len(report['scores'])} selections including static references, synchronized clips.")
     if (dest / "RESULTS.md").read_text(encoding="utf-8").strip() != tables_md(data).strip():
         raise ValueError("Published Markdown tables do not match the evidence")
     print(

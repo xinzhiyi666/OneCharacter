@@ -1,19 +1,10 @@
-"""Skye's neutral full-body facial study; units after placement are metres."""
-
-import math
+"""Skye's v01 body, skirt weights and crown masks for the fitted head."""
 
 import bmesh
 import bpy
-from mathutils import Vector
 import numpy as np
 
-from .rodin_hair import _crown_component, _ramp, extract_surface, selection_image
-
-
-def points(data):
-    coords = np.empty(len(data) * 3, np.float32)
-    data.foreach_get("co", coords)
-    return coords.reshape(-1, 3)
+from .rodin_hair import _crown_component, _ramp, selection_image
 
 
 def _red(uv, image):
@@ -123,7 +114,9 @@ def _trim_body(body, rodin):
     # Deleting faces rather than rebuilding the mesh preserves its skin weights.
     mesh = body.data
     offset = np.asarray(body["Rodin to bind translation"])
-    xyz = points(mesh.vertices) - offset
+    coords = np.empty(3 * len(mesh.vertices), np.float32)
+    mesh.vertices.foreach_get("co", coords)
+    xyz = coords.reshape(-1, 3) - offset
     triangles = np.empty((len(mesh.polygons), 3), np.int32)
     uv = np.empty((*triangles.shape, 2), np.float32)
     mesh.loops.foreach_get("vertex_index", triangles.ravel())
