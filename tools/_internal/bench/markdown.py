@@ -107,7 +107,8 @@ EYE_NOTE = (
 
 
 def eye_details(data):
-    rows = [r for r in data["summary"] if r["split"] == "all11" and "apex_count" in r]
+    summaries = data["summary"] + data.get("numbers", {}).get("summary", [])
+    rows = [r for r in summaries if r["split"] == "all11" and "apex_count" in r]
     if not rows:
         return []
     lines = [
@@ -116,23 +117,24 @@ def eye_details(data):
         "Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes "
         "and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness "
         "are not scored. Per-eye decisions in scores.csv are drawing/render.", "",
-        "Brow edges: absolute vertical error at mutually observed columns. Peak: mean absolute "
+        "Brow contour: symmetric 2D distance on visible upper and lower edges, excluding hidden and inferred spans. Peak: mean absolute "
         "horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. "
         "Coverage counts measured peaks out of two per available view.", "",
-        "| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow edges ΔY (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |",
+        "| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow contour (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         label = f"{r['actor'].title()} · {data['names'][r['method']]}"
         values = [f"{r[k]:.2f}" if r[k] is not None else "" for k in
-                  ("eye_contour_px", "brow_edge_px", "apex_x_px", "apex_y_px")]
+                  ("eye_contour_px", "brow_contour_px", "apex_x_px", "apex_y_px")]
         match = f"{r['glint_matches']}/{r['glint_count']}" if r.get("glint_count") else "n/a"
         lines.append(f"| {label} | {match} | " + " | ".join(values) + f" | {r['apex_count']}/{2 * r['count']} |")
     return [*lines, "", "</details>"]
 
 
 def tables_md(data):
-    experiment = data.get("suite") == "projected"
+    humanoit = data.get("suite") == "humanoit"
+    experiment = humanoit or data.get("suite") == "projected"
     base = data.get("repo", "../../" if experiment else "../")
     data = roster.view(data)
     eyes = "eyelids" in data
@@ -148,7 +150,7 @@ def tables_md(data):
         ("Neck", "neck"),
     ]
     lines = [
-        "# Projected controls experiment" if experiment else "# Benchmark evidence",
+        "# Humanoit: portrait vs scan" if humanoit else "# Projected controls experiment" if experiment else "# Benchmark evidence",
         "",
         "[Offline report](index.html) | [Protocol](README.md) | "
         + " | ".join(f"[{title} CSV]({tables}/{name}.csv)" for title, name in files if data.get(name)),
@@ -156,6 +158,10 @@ def tables_md(data):
         "## Paper summary" if experiment else "## Paper summary (5 axes)",
         "",
         (
+            "Humanoit 2D fits one neutral portrait. Humanoit 3D fits the face surface of one neutral Rodin bust. "
+            "Hair Studio uses SAFE-Hair for 2D and Follow mesh on an automatically separated wig for 3D. "
+            f"Italics show [existing rigs]({base}benchmark/RESULTS.md) for context, not matched supervision."
+            if humanoit else
             f"Projections reuse the neutral drawing. Italics show [PBR controls]({base}benchmark/RESULTS.md) "
             "for comparison only. High image scores do not imply a complete head."
             if experiment
@@ -168,11 +174,20 @@ def tables_md(data):
     ]
     temporal = data["temporal"]
     readiness = data["readiness"]
+    numbers = data.get("numbers", {})
     for actor, info in data["actors"].items():
         reports = info.get("reports", {})
-        for method in info["methods"]:
+        methods = list(info["methods"])
+        for row in numbers.get("readiness", []):
+            if row["actor"] == actor:
+                methods.insert(next((i for i,m in enumerate(methods) if m in ("humanoit-3d", "rodin")), len(methods)),
+                               row["method"])
+        for method in methods:
             prefix = base + reports[method] if method in reports else ""
-            cells = _paper_row(data, actor, method, neck_column=not experiment, prefix=prefix)
+            numeric = method not in info["methods"]
+            cells = _paper_row(numbers if numeric else data, actor, method, neck_column=not experiment, prefix=prefix)
+            if numeric:
+                cells[0] += " (numbers only)"
             if prefix:
                 cells[0] = f"[{cells[0]}]({prefix}RESULTS.md#{actor})"
             lines.append("| " + " | ".join(cells) + " |")
@@ -182,6 +197,12 @@ def tables_md(data):
                 if _find(comparison["summary"], actor=actor, method=method, split="all11"):
                     cells = _paper_row(comparison, actor, method, neck_column=False)
                     lines.append("| " + " | ".join(f"*{v}*" for v in cells) + " |")
+    if numbers:
+        source = f"{base}experiments/humanoit/" if combined else ""
+        lines.extend(["", "SAFE-Hair is a research-only comparison. Its media stay local. "
+                      f"[Portrait scores]({source}results/portrait/scores.csv) | "
+                      f"[Checks]({source}results/portrait/readiness.csv) | "
+                      f"[Method and attribution]({source}README.md#portrait-hair)"])
     lines.extend(eye_details(data))
     if combined:
         lines.extend(["", "All published animated rigs passing **5/5** head checks for that character are shown. "
@@ -210,7 +231,8 @@ def tables_md(data):
             (
                 "Each strip shows front, side, back, mouth, dark, left light and right light."
                 if experiment
-                else f"[Separate projected-controls experiment]({base}experiments/projected-controls/RESULTS.md)."
+                else f"[Humanoit 2D and 3D]({base}experiments/humanoit/RESULTS.md) | "
+                f"[Projected controls]({base}experiments/projected-controls/RESULTS.md)"
             ),
             "",
         ]
@@ -235,8 +257,12 @@ def tables_md(data):
             ]
         )
 
-        lines.extend(calibration_details(data, actor, sheet=combined))
-        if combined and info["animated"]:
+        lines.extend(calibration_details(data, actor, sheet=combined or humanoit))
+        if humanoit:
+            lines.extend(["Plates show unrestricted fits before the 5/5 filter, plus the existing rigs "
+                          "and available static scans. Fractions are passed head checks. "
+                          f"[Brow contours and hair-hidden checks](Media/images/{actor}-brow-contours-comparison.png)", ""])
+        if (combined or humanoit) and info["animated"]:
             face = f"Media/images/{actor}-comparison.png"
             lines.extend([
                 f"[![{actor.title()} reference, animated rigs and available static scans]({face})]({face})",
@@ -281,9 +307,35 @@ def tables_md(data):
                 lines.append(
                     f"| {names[method]} | " + " | ".join(checks) + f" | [7-panel strip]({r['strip']}) |"
                 )
+            for r in numbers.get("readiness", []):
+                if r["actor"] == actor:
+                    checks = ["Pass" if r["gate_" + k] else "**Fail**" for k in ("closure", "uv", "oral", "parts", "relight")]
+                    lines.append(f"| {names[r['method']]} | " + " | ".join(checks)
+                                 + f" | [Checks CSV]({source}results/portrait/readiness.csv) |")
+            lines.extend([
+                "",
+                "UV checks use neutral surface area (P95 ≤ 3.5, smear ≤ 15%). "
+                "The original triangle-count figures are for comparison only.",
+                "",
+                "| Method | UV P95 by area | Smear by area | P95 by count | Smear by count |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ])
+            for r in [*actor_ready, *numbers.get("readiness", [])]:
+                if r["actor"] == actor:
+                    lines.append(
+                        f"| {names[r['method']]} | {r['uv_area_p95']:.4f} | {r['uv_area_smear_pct']:.2f}% "
+                        f"| {r['uv_anisotropy_p95']:.4f} | {r['uv_smear_pct']:.2f}% |"
+                    )
             lines.append("")
             for r in actor_ready:
                 method = r["method"]
+                if "uv_unit_square_p95" in r:
+                    lines.append(
+                        f"- {names[method]}: UV P95 by triangle count {r['uv_anisotropy_p95']:.4f} in "
+                        f"{r['uv_width']} x {r['uv_height']} texel space "
+                        f"({r['uv_unit_square_p95']:.4f} assuming a square). "
+                        f"[Fit receipt]({folders[method]}results/{actor}/{method}/origin.json)"
+                    )
                 lines.append(
                     f"- {names[method]}: [measurements]({folders[method]}results/{actor}/{method}/readiness.json) · "
                     f"[mouth probe](Media/images/{actor}/{method}/mouth-probe.png) · "
@@ -320,6 +372,13 @@ def tables_md(data):
                     f"| {r['supported_pairs']}/55 | {r['active']}/{r['total']} "
                     f"| {r['residual_pair']} · {r['residual_probe']} · {r['residual_sample']} |"
                 )
+            for r in numbers.get("temporal", []):
+                if r["actor"] == actor:
+                    lines.append(
+                        f"| [{names[r['method']]}]({source}results/portrait/temporal.csv) "
+                        f"| {r['supported_pairs']}/55 | {r['active']}/{r['total']} "
+                        f"| {r['residual_pair']} · {r['residual_probe']} · {r['residual_sample']} |"
+                    )
             lines.append("")
             ablation = [r for r in motion if r.get("muted_epsilon_mm") is not None]
             historical = [r for r in data["archived"] if r["actor"] == actor]

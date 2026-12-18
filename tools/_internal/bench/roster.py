@@ -6,7 +6,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from .photometry import PROTOCOL
-from .protocol import ROOT, read, rows, save_csv, sha, stem
+from .protocol import HUMANOIT_ROOT, ROOT, read, rows, save_csv, sha, stem
 from .readiness import GATE_LABELS, evaluate_gates
 
 TABLES = ("scores", "summary", "response", "temporal", "readiness", "neck", "archived")
@@ -51,12 +51,25 @@ def collect(data):
             traces={m: info["traces"][m] for m in animated},
         )
     extra = dict(actors=groups, names={}, landmarks={}, outlines={}, **{table: [] for table in TABLES})
-    for path in sorted((ROOT / "experiments").glob("*/results/readiness.csv")):
+    reports = (ROOT / "experiments").glob("*/results/readiness.csv")
+    for path in sorted(reports, key=lambda path: (path.parents[1].name != "metahuman", path)):
         folder = path.parents[1]
         selected = {pair for pair in eligible(rows(path)) if pair[0] in groups}
-        if not selected:
+        if not selected and folder != HUMANOIT_ROOT:
             continue
         source = load_report(folder)
+        if folder == HUMANOIT_ROOT:
+            from . import portrait_scores
+
+            portrait_scores.review(folder, source, verify=True)
+            measurements = source["numbers"]
+            passing_portraits = eligible(measurements["readiness"])
+            if passing_portraits:
+                extra["numbers"] = {
+                    k: [r for r in values if key(r) in passing_portraits]
+                    for k, values in measurements.items()
+                }
+                extra["names"][portrait_scores.METHOD] = source["names"][portrait_scores.METHOD]
         if source["cues"] != data["cues"]:
             raise ValueError(f"Different expression timeline: {folder}")
         for table in TABLES:
@@ -123,12 +136,49 @@ def view(data):
     for part in ("eyelids", "brows"):
         if part in data:
             result[part] = {**data[part], **extra.get(part, {})}
+    if "numbers" in extra:
+        result["numbers"] = extra["numbers"]
     if "uncovered" in extra:
         result["uncovered"] = {**data.get("uncovered", {}), **extra["uncovered"]}
     for table in TABLES:
         combined = [r for r in data[table] + extra[table] if key(r) in order]
         result[table] = sorted(combined, key=lambda r: (r["actor"], order[key(r)]))
     return result
+
+
+def experiment_plates(dest, data, *, verify=False):
+    """Include failed experiments for inspection, never as leaderboard entries."""
+    from .sheets import brow_sheet, calibration_sheet, comparison_sheets
+
+    main = ROOT / "benchmark"
+    reference = view(load_report(main))
+    for actor, info in data["actors"].items():
+        if data["cues"] != reference["cues"]:
+            raise ValueError(f"Different comparison timeline: {dest}")
+        for source in (f"results/{actor}/ref/plan.json", f"Media/images/{actor}/ref/regions.png"):
+            if sha(dest / source) != sha(main / source):
+                raise ValueError(f"Different reference or masks: {source}")
+        columns = []
+        for method in ("manual", "metahuman", *info["methods"], "rodin"):
+            own = method in info["methods"]
+            report, root = (data, dest) if own else (reference, main)
+            rows = {r["cue"]: r for r in report["scores"] if key(r) == (actor, method)}
+            if not rows:
+                continue
+            label = report["names"][method]
+            if own:
+                row = next(r for r in data["readiness"] if key(r) == (actor, method))
+                label += f" {row['gates_passed']}/5"
+            columns.append((label, root, rows))
+        comparison_sheets(
+            dest / "Media/images", actor, data["cues"], columns,
+            reference["outlines"] | data["outlines"], verify=verify,
+        )
+        brow_sheet(
+            dest / "Media/images", actor, data["cues"], columns, reference["brows"] | data["brows"],
+            uncovered=reference.get("uncovered", {}) | data.get("uncovered", {}), verify=verify,
+        )
+        calibration_sheet(dest, actor, info, data["scores"], data["names"], verify=verify)
 
 
 def media(extra):
@@ -187,7 +237,7 @@ def publish_tables(dest, data, *, verify=False):
     for table in TABLES:
         if table == "archived":
             continue
-        records = report[table]
+        records = report[table] + report.get("numbers", {}).get(table, [])
         # Some experiments store the hash of the probe in readiness.json, not in the CSV.
         fields = dict.fromkeys(k for row in records for k in row)
         records = [{k: row.get(k) for k in fields} for row in records]

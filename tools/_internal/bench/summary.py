@@ -27,7 +27,7 @@ def _eye_details(rows):
         for r in rows for side in ("left", "right") if r[f"apex_{side}_dx"] not in (None, "")
     ]
     dx, dy = np.abs(np.asarray(pairs, dtype=float)).mean(axis=0).tolist() if pairs else (None, None)
-    result = dict(apex_x_px=dx, apex_y_px=dy, apex_count=len(pairs), brow_edge_px=avg(rows, "brow_edge_px"))
+    result = dict(apex_x_px=dx, apex_y_px=dy, apex_count=len(pairs), brow_contour_px=avg(rows, "brow_contour_px"))
     if "glint_left" in rows[0]:
         # Score both sides independently of apex visibility. A rig that
         # closes an eye in an open reference cannot escape the denominator.

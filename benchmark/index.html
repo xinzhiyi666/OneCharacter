@@ -165,7 +165,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <summary>Eyes + brows · catchlights, contour and upper-lid peaks</summary>
 <div id="eye-summary" class="scroll"></div>
 <p class="note">Catchlight match: eyes with the same visible or absent reflection / measurable eyes. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Brightness and position are not scored.</p>
-<p class="note">Errors on the selected 384 px views. Eye contour includes both rims and the fold. Brow edges use only mutually visible columns. Peak errors are absolute, per eye; coverage excludes closed or unresolved arches from the numerator.</p>
+<p class="note">Errors on the selected 384 px views. Eye contour includes both rims and the fold. Brow contour measures both axes along the upper and lower edges, excluding occlusions and inferred tips. Peak errors are absolute, per eye; coverage excludes closed or unresolved arches from the numerator.</p>
 </details>
 <p class="note">One RGB fit per rig (01) or per static GLB (its own pose), after shared lighting. All image scores use the same face-selected view. Response uses a fixed camera. The subset applies only to image scores. <span id="context"></span></p>
 <div class="row" id="evidence" hidden>
@@ -175,6 +175,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <a id="all-eyes" target="_blank" rel="noopener">Eyes + brows</a>
 <a id="all-outlines" target="_blank" rel="noopener">Outlines</a>
 <a id="all-colors" target="_blank" rel="noopener">Raw vs balanced</a>
+<a id="all-trials" target="_blank" rel="noopener" hidden>Humanoit 3D plates</a>
 </nav>
 </div>
 <details id="calibration">
@@ -242,7 +243,8 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <details id="head-details">
 <summary>Head checks and measurements</summary>
 <div class="scroll" id="readiness-table"></div>
-<p class="note">Five pilot checks on the evaluated head: 3D head closure (depth ≥ 150 mm, back &amp; profile outward-facing ≥ 60%), conformal UV unwrap (P95 Jacobian anisotropy ≤ 3.5, smear ≤ 15%), oral recess or registered dental surfaces at 03 Laugh (interior ≥ 25%, lip stretch P99 ≤ 25×), articulated teeth &amp; eyes (lower teeth ≥ 2 mm, each eye ≥ 3 mm; P95 over registered vertices), and direct light response (dark-room luma ≤ 25, left-vs-right single-light RMS ≥ 25 and asymmetry ≥ 20). <a href="results/readiness.csv">Head checks CSV</a> · <a id="other-suite" href="../experiments/projected-controls/RESULTS.md">Projected controls experiment</a></p>
+<div class="scroll" id="uv-table"></div>
+<p class="note">Five pilot checks on the evaluated head: 3D head closure (depth ≥ 150 mm, back &amp; profile outward-facing ≥ 60%), UV distortion (P95 ≤ 3.5, smear ≤ 15% of neutral surface area; triangle counts shown for comparison only), oral recess or registered dental surfaces at 03 Laugh (interior ≥ 25%, lip stretch P99 ≤ 25×), articulated teeth &amp; eyes (lower teeth ≥ 2 mm, each eye ≥ 3 mm; P95 over registered vertices), and direct light response (dark-room luma ≤ 25, left-vs-right single-light RMS ≥ 25 and asymmetry ≥ 20). <a href="results/readiness.csv">Head checks CSV</a> · <a id="other-suite" href="../experiments/projected-controls/RESULTS.md">Projected controls experiment</a></p>
 </details>
 <div id="readiness-strips"></div>
 </section>
@@ -258,12 +260,14 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <script>
 
 const $ = id => document.getElementById(id);
-const projected = DATA.suite === 'projected';
+const humanoit = DATA.suite === 'humanoit';
 const overview = DATA.suite === 'benchmark';
-const repo = DATA.repo || (projected ? '../../' : '../');
+const repo = DATA.repo || (overview ? '../' : '../../');
 const comparison = overview && DATA.comparison;
 const actors = comparison ? comparison.actors : DATA.actors;
 const {names, cues} = DATA;
+const numbers = comparison?.numbers || DATA.numbers;
+const portraitPath = (overview ? repo+'experiments/humanoit/' : '')+'results/portrait/';
 if(comparison){
   // The publisher decides eligibility per character. Only join at display time.
   for(const [key, rows] of Object.entries(comparison)){
@@ -289,16 +293,28 @@ if(DATA.eyelids){
   $('region-key').append(' Eye contour: rings mark upper-lid peaks. Tint marks the visible fold; merged lines coincide.');
 }
 document.querySelector('footer a').href = repo+'LICENSE.md';
-$('other-suite').href = repo+(projected?'benchmark':'experiments/projected-controls')+'/RESULTS.md';
-if(projected){
-  document.title = 'OneCharacter | Projected controls';
-  document.querySelector('h1 span').textContent = '/ Projected controls experiment';
+if(!overview){
+  const label = humanoit ? 'Humanoit: portrait vs scan' : 'Projected controls experiment';
+  document.title = 'OneCharacter | '+label;
+  document.querySelector('h1 span').textContent = '/ '+label;
+  $('other-suite').href = repo+'benchmark/RESULTS.md';
   $('other-suite').textContent = 'Main benchmark';
-  $('context').innerHTML='Italics: <a href="'+repo+'benchmark/RESULTS.md">PBR controls</a>. The projections reuse the neutral image.';
+  $('context').innerHTML='Italics: <a href="'+repo+'benchmark/RESULTS.md">existing rigs</a>. '+
+    (humanoit?'2D: neutral portrait + SAFE-Hair. 3D: automatic hair separation from a neutral Rodin scan + Follow mesh.':'The projections reuse the neutral image.');
 }else{
+  const trial = document.createElement('a');
+  trial.href = repo+'experiments/humanoit/index.html';
+  trial.textContent = 'Humanoit 2D and 3D';
+  $('other-suite').after(' · ',trial);
   $('context').textContent='Neck slip: skinned P95 (rigid P95; coverage if partial). Head checks are not engine certification.';
 }
-if(overview){
+if(numbers){
+  const portrait=document.createElement('a');
+  portrait.href=portraitPath+'scores.csv';
+  portrait.textContent='Portrait scores';
+  $('context').append(' SAFE-Hair media stay local for research. ',portrait);
+}
+if(overview || humanoit){
   $('evidence').hidden=false;
   $('evidence').append($('actors'));
   if(comparison)$('context').append(' Animated rigs pass 5/5. Rodin averages only available stills in this subset. Blank cells are unmeasured.');
@@ -362,6 +378,7 @@ function summary() {
     const resp=find(data.response),temp=find(data.temporal),head=find(data.readiness);
     const poseCoverage=still?(r?.count??0)+'/'+split.match(/\d+$/)[0]:'';
     let label=names[m]+(still?' <span class="coverage">(static, '+poseCoverage+')</span>':'');
+    if(data===numbers)label+=' <span class="coverage">(numbers only)</span>';
     if(overview){
       if(origin(m,who))label='<a href="'+origin(m,who)+'index.html?actor='+who+'">'+label+'</a>';
       const start=previousActor&&previousActor!==who?' actor-start':'';
@@ -379,20 +396,25 @@ function summary() {
       temp?fmt(temp.residual_p95_mm,5):'—',
       temp?fmt(temp.warp_max):'—'
     );
-    if(!projected){
-      const nk=find(data.neck.filter(x=>x.action==='All'));
+    if(overview){
+      const nk=find((data.neck||[]).filter(x=>x.action==='All'));
       const coverage=nk&&nk.sectors<72?'; <a href="'+results(m,who,reference)+'contact.csv">'+nk.sectors+'/72</a>':'';
       line.push(nk?fmt(nk.skinned_p95_mm)+' ('+fmt(nk.rigid_p95_mm)+coverage+')':'—');
     }
     line.push(head?'<span class="'+(head.gates_passed<5?'warn':'')+'">'+head.gates_passed+'/5</span>':'—');
     if(still)line.fill('',r?appearanceCount:1);
     lines.push(reference&&!overview?line.map(v=>v?'<em>'+v+'</em>':''):line);
-    if(r?.apex_count!=null)eyeLines.push([line[0],glintMatch(r),fmt(r.eye_contour_px),fmt(r.brow_edge_px),
+    if(r?.apex_count!=null)eyeLines.push([line[0],glintMatch(r),fmt(r.eye_contour_px),fmt(r.brow_contour_px),
       fmt(r.apex_x_px),fmt(r.apex_y_px),r.apex_count+'/'+(2*r.count)]);
-    if(!reference&&who===actor)srcLines.push([names[m],still?poseCoverage:r.supported+'/'+r.count,identity().sources[m].map(source).join('<br>')]);
+    if(data!==numbers&&!reference&&who===actor)srcLines.push([names[m],still?poseCoverage:r.supported+'/'+r.count,identity().sources[m].map(source).join('<br>')]);
   }
   for(const who of overview?Object.keys(actors):[actor]){
-    actors[who].methods.forEach(m=>add(DATA,m,who));
+    const methods=actors[who].methods;
+    const splitAt=methods.findIndex(m=>m==='rodin'||m==='humanoit-3d');
+    const i=splitAt<0?methods.length:splitAt;
+    methods.slice(0,i).forEach(m=>add(DATA,m,who));
+    for(const r of numbers?.readiness||[])if(r.actor===who)add(numbers,r.method,who);
+    methods.slice(i).forEach(m=>add(DATA,m,who));
     if(!overview && DATA.comparison)for(const m of new Set(DATA.comparison.summary.map(row=>row.method)))add(DATA.comparison,m,who,true);
   }
   const db='<span>(dB) ↑</span>';
@@ -400,10 +422,10 @@ function summary() {
   const columns=[...appearance,'Face <span>SSIM ↑</span>','Eyes + brows <span>SSIM ↑</span>',
     'Face <span>LPIPS ↓</span>','Eyes + brows <span>LPIPS ↓</span>',
     'NME ↓','Resp. Gain ↑','ΔNME ↓','3D Residual <span>(mm) ↓</span>','2D Flicker ↓'];
-  if(!projected)columns.push('Neck Slip <span>(mm) ↓</span>');
+  if(overview)columns.push('Neck Slip <span>(mm) ↓</span>');
   table($('summary'),[...columns,'Head checks'],lines,1);
   $('eye-details').hidden=!eyeLines.length;
-  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow edges |ΔY| ↓','Peak |ΔX| ↓','Peak |ΔY| ↓','Peaks'],eyeLines);
+  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow contour ↓','Peak |ΔX| ↓','Peak |ΔY| ↓','Peaks'],eyeLines);
   table($('source-list'),['Method','Pose support','Source files'],srcLines);
 }
 function marks(src){
@@ -484,7 +506,7 @@ function frames(){
       const delta=v=>v===''||v==null?'':(v>0?'+':'')+fmt(v);
       offsets.push([label,glintPair(r.glint_left),glintPair(r.glint_right),
         ...[r.apex_left_dx,r.apex_left_dy,r.apex_right_dx,r.apex_right_dy].map(delta),
-        fmt(r.eye_contour_px),fmt(r.brow_edge_px)]);
+        fmt(r.eye_contour_px),fmt(r.brow_contour_px)]);
     }
     const pair=(a,b)=>'<span class="reading"><span>'+a+'</span><span>'+b+'</span></span>';
     const note=pair(r.frame==null?'Static scan':'F'+r.frame,r.supported?'':'<span class="warn">No tongue</span>');
@@ -501,7 +523,7 @@ function frames(){
   $('frames').dataset.count=pictures.length;
   $('frames').innerHTML=pictures.join('');
   $('pose-eyes').hidden=!offsets.length;
-  table($('eye-pair'),['Method','Left catchlight','Right catchlight','Left ΔX','Left ΔY','Right ΔX','Right ΔY','Eye contour','Brow edges |ΔY|'],offsets);
+  table($('eye-pair'),['Method','Left catchlight','Right catchlight','Left ΔX','Left ΔY','Right ΔX','Right ΔY','Eye contour','Brow contour'],offsets);
   for(const link of $('frames').querySelectorAll('figure>a')){
     const layer=document.createElement('span');
     layer.className='regions';
@@ -607,11 +629,13 @@ function evidence(){
 
 function selectActor(a){
   actor=a;
-  $('lid-sheet').hidden=!DATA.eyelids||projected||!DATA.scores.some(r=>r.actor===a&&'eye_contour_px' in r);
+  $('lid-sheet').hidden=!DATA.eyelids||!overview||!DATA.scores.some(r=>r.actor===a&&'eye_contour_px' in r);
   if(!$('lid-sheet').hidden)$('lid-sheet').href='Media/images/'+a+'-eye-contours-comparison.png';
-  $('brow-sheet').hidden=!DATA.brows||projected||!DATA.scores.some(r=>r.actor===a&&DATA.brows[r.image]);
+  $('brow-sheet').hidden=!DATA.brows||!(overview||humanoit)||!DATA.scores.some(r=>r.actor===a&&DATA.brows[r.image]);
   if(!$('brow-sheet').hidden)$('brow-sheet').href='Media/images/'+a+'-brow-contours-comparison.png';
-  $('plates').hidden=!comparison||!identity().animated.length;
+  $('plates').hidden=!(comparison||humanoit)||!identity().animated.length;
+  $('all-trials').hidden=!overview;
+  if(overview)$('all-trials').href=repo+'experiments/humanoit/Media/images/'+actor+'-comparison.png';
   if(!$('plates').hidden){
     $('all-faces').href='Media/images/'+actor+'-comparison.png';
     $('all-eyes').href='Media/images/'+actor+'-eyes-comparison.png';
@@ -626,14 +650,17 @@ function selectActor(a){
       return [names[m],'<a target="_blank" rel="noopener" href="'+front+'">'+r.cue+'</a>',
         fmt(r.gain_r,3),fmt(r.gain_g,3),fmt(r.gain_b,3),fmt(r.raw_psnr),fmt(r.psnr)];
     }));
+  for(const r of numbers?.scores||[])if(r.actor===actor&&r.cue.startsWith('01')){
+    gains.push([names[r.method],r.cue,fmt(r.gain_r,3),fmt(r.gain_g,3),fmt(r.gain_b,3),fmt(r.raw_psnr),fmt(r.psnr)]);
+  }
   table($('gains'),['Asset','Fit input','R','G','B','Raw (dB)','Balanced (dB)'],gains);
-  const driven=DATA.response.filter(r=>r.actor===actor);
+  const driven=DATA.response.concat(numbers?.response||[]).filter(r=>r.actor===actor);
   $('response').hidden=!driven.length;
   if(driven.length){
     const misses=driven.filter(r=>r.detected<r.count);
     table($('driven'),['Method','Driven (dB)','Frozen (dB)','Improved'],
       driven.map(r=>[names[r.method],fmt(r.fixed_db),fmt(r.frozen_db),r.improved+'/'+r.count]));
-    const folders=[...new Set(driven.map(r=>origin(r.method)))];
+    const folders=[...new Set(DATA.response.filter(r=>r.actor===actor).map(r=>origin(r.method)))];
     $('driven-note').innerHTML='Same pose set (02–09, 11), no per-pose alignment. '+
       misses.map(r=>names[r.method]+': '+r.detected+'/'+r.count+' detected. ').join('')+
       folders.map(path=>(folders.length>1?(path?driven.filter(r=>origin(r.method)===path).map(r=>names[r.method]).join(', '):'Baseline')+': ':'')+
@@ -658,21 +685,26 @@ function selectActor(a){
     labels.innerHTML=identity().animated.map(m=>'<span>'+names[m]+'</span>').join('');
   }
   if(identity().animated.length)playback(clip);
-  const motion=DATA.temporal.filter(r=>r.actor===actor);
+  const motion=DATA.temporal.concat(numbers?.temporal||[]).filter(r=>r.actor===actor);
   table($('transitions'),['Method','3D P95 / Max (mm)','Supported / Active','2D Flicker (P95 / Peak RGB)','Worst frame'],
     motion.map(r=>[names[r.method],fmt(r.residual_p95_mm,5)+' / '+fmt(r.residual_max_mm,5),
       r.supported_pairs+'/55 · '+r.active+'/'+r.total,
       fmt(r.warp_p95)+' / '+fmt(r.warp_max),
-      '<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),1);
+      !identity().animated.includes(r.method)?'F'+r.worst_frame:'<button class="jump" data-peak="'+r.worst_frame+'" title="Pause at peak residual">F'+r.worst_frame+'</button>']),1);
   $('legend').innerHTML=identity().animated.map(m=>'<span style="border-color:'+palette[m]+'">'+names[m]+'</span>').join('');
   if(identity().animated.length){draw();evidence()}
-  const ready=(DATA.readiness||[]).filter(r=>r.actor===actor);
+  const ready=(DATA.readiness||[]).concat(numbers?.readiness||[]).filter(r=>r.actor===actor);
   $('readiness').hidden=!ready.length;
   const gates=['gate_closure','gate_uv','gate_oral','gate_parts','gate_relight'];
   table($('readiness-table'),['Method','Closure','UV','Mouth','Teeth & eyes','Light'],
     ready.map(r=>[names[r.method],...gates.map(g=>r[g]?'Pass':'<span class="warn">Fail</span>')]));
-  if(!projected)$('head-details').append($('readiness-strips'));
-  $('readiness-strips').innerHTML=ready.map(r=>
+  table($('uv-table'),['Method','UV P95 by area','Smear by area','P95 by count','Smear by count'],
+    ready.map(r=>[names[r.method],fmt(r.uv_area_p95,4),fmt(r.uv_area_smear_pct,2)+'%',
+      fmt(r.uv_anisotropy_p95,4),fmt(r.uv_smear_pct,2)+'%']));
+  if(overview)$('head-details').append($('readiness-strips'));
+  $('readiness-strips').innerHTML=ready.map(r=>!r.strip?
+    '<p class="note">'+names[r.method]+': <a href="'+portraitPath+'readiness.csv">Measurements only</a></p>':
+    (r.uv_width?'<p class="note">'+names[r.method]+': UV P95 by triangle count '+fmt(r.uv_anisotropy_p95,4)+' at '+r.uv_width+' × '+r.uv_height+' ('+fmt(r.uv_unit_square_p95,4)+' assuming a square). <a href="'+results(r.method)+'origin.json">Fit receipt</a></p>':'')+
     '<figure><a href="'+r.strip+'" target="_blank" rel="noopener"><img src="'+r.strip+'" alt="'+names[r.method]+' head diagnostics"></a>'+
     '<figcaption><div class="row"><strong>'+names[r.method]+'</strong><span class="'+(r.gates_passed===5?'value':'warn')+'">'+r.verdict+(r.failed_gates?' · '+r.failed_gates:'')+'</span></div>'+
     (!r.oral_samples?'<small>No measurable 36 mm aperture in the frontal laugh render.</small>':

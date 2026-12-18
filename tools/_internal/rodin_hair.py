@@ -60,7 +60,7 @@ def _ramp(start, end, x):
     return t * t * (3 - 2 * t)
 
 
-def extract_surface(path, name, select, transform):
+def extract_surface(path, name, select, transform, *, packed_color=False):
     bpy.ops.import_scene.gltf(filepath=str(path), merge_vertices=True)
     obj, = bpy.context.selected_objects
     source = obj.data
@@ -79,11 +79,16 @@ def extract_surface(path, name, select, transform):
     source.uv_layers.active.uv.foreach_get("vector", uv.ravel())
     points, inverse = np.unique(coords, axis=0, return_inverse=True)
     triangles = inverse.ravel()[corners]
-    image = selection_image(path)
-    try:
+    if packed_color:
+        # The base color is the only sRGB image in the packed glTF material.
+        image, = [m for m in maps if m.colorspace_settings.name == "sRGB"]
         keep = select(points, triangles, uv, image)
-    finally:
-        bpy.data.images.remove(image)
+    else:
+        image = selection_image(path)
+        try:
+            keep = select(points, triangles, uv, image)
+        finally:
+            bpy.data.images.remove(image)
     used, indices = np.unique(triangles[keep], return_inverse=True)
 
     mesh = bpy.data.meshes.new(name)

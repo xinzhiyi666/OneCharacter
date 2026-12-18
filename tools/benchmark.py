@@ -9,14 +9,16 @@ from _internal.characters import FULL_BODY
 from _internal.bench.protocol import (
     DEFAULTS,
     EXPERIMENT,
+    HUMANOIT,
+    HUMANOIT_ROOT,
     MOTION,
-    PROJECTED,
     PROJECTED_FILES,
     ROOT,
     dump,
     read,
     sha,
     source_paths,
+    suite,
 )
 
 
@@ -65,36 +67,14 @@ def prepare_projected(args, actor, methods):
 def run(args):
     import cv2
     from _internal.bench.camera import search, search_scans
-    from _internal.bench.diagnostics import run_track
     from _internal.bench.flicker import archived, fixed
+    from _internal.bench.jobs import check_track, run_blender
     from _internal.bench.motion import summarize
     from _internal.bench.references import prepare
     from _internal.bench.scores import evaluate
 
     cv2.setNumThreads(2)
-    worker = ROOT / "tools/_internal/bench/blender_task.py"
-
-    def blender(out, steps):
-        cmd = [
-            args.blender,
-            "-b",
-            "--factory-startup",
-            "--disable-autoexec",
-            "-t",
-            "6",
-            "--python-exit-code",
-            "1",
-            "-P",
-            str(worker),
-            "--",
-            str(out),
-            *steps,
-        ]
-        if args.optix:
-            cmd.append("--optix")
-        subprocess.run(cmd, check=True)
-
-    subjects = PROJECTED if args.projected else DEFAULTS
+    subjects = args.subjects
     actors = [args.actor] if args.actor else list(subjects)
     if args.method and (not args.actor or args.method not in subjects[args.actor]):
         raise SystemExit("Choose a compatible --actor with --method.")
@@ -104,8 +84,8 @@ def run(args):
             prepare(root / "ref", actor)
         if args.references_only:
             continue
-        if not args.projected and not args.rescore and not args.method:
-            blender(root / "ref", ["calibration"])
+        if not (args.projected or args.humanoit or args.rescore or args.method):
+            run_blender(root / "ref", ["calibration"], args.blender, args.optix)
         methods = [args.method] if args.method else subjects[actor]
         if args.projected and not args.rescore:
             prepare_projected(args, actor, methods)
@@ -116,9 +96,9 @@ def run(args):
                 steps = ["render"] if method == "rodin" else ["geometry", "render", "stress"]
                 if args.neck and (actor, method) in MOTION:
                     steps.append("neck")
-                blender(out, steps)
+                run_blender(out, steps, args.blender, args.optix)
                 if method != "rodin":
-                    run_track(out, args.blender, args.optix)
+                    check_track(out, args.blender, args.optix)
             if method == "rodin":
                 search_scans(out)
             else:
@@ -128,18 +108,22 @@ def run(args):
                 if (actor, method) in MOTION:
                     archived(out)
             evaluate(out)
+            if args.humanoit and not args.rescore:
+                run_blender(out, ["brows"], args.blender, args.optix)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["run", "publish", "refresh", "verify", "calibrate", "models", "lighting"])
     parser.add_argument("--run-dir", type=Path)
-    parser.add_argument(
+    reports = parser.add_mutually_exclusive_group()
+    reports.add_argument("--humanoit", action="store_true", help="Run both local Humanoit game exports")
+    reports.add_argument(
         "--projected", action="store_true", help="Run the separate projected-controls experiment"
     )
     parser.add_argument("--dest", type=Path)
     parser.add_argument("--actor", choices=list(DEFAULTS))
-    parser.add_argument("--method", choices=DEFAULTS["heartwing"] + tuple(PROJECTED_FILES))
+    parser.add_argument("--method", choices=DEFAULTS["heartwing"] + tuple(PROJECTED_FILES) + HUMANOIT["heartwing"])
     parser.add_argument("--blender", default="blender")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--optix", action="store_true")
@@ -150,15 +134,18 @@ def main():
     group.add_argument("--references-only", action="store_true")
     group.add_argument("--rescore", action="store_true", help="Use existing renders and geometry samples")
     args = parser.parse_args()
-    canonical = EXPERIMENT if args.projected else ROOT / "benchmark"
-    args.run_dir = (
-        args.run_dir or ROOT / ("scratch/projected-v2" if args.projected else "scratch/benchmark-v2")
-    ).resolve()
+    flags = dict(projected=args.projected, humanoit=args.humanoit)
+    name, args.subjects, canonical = suite(**flags)
+    args.run_dir = (args.run_dir or ROOT / "scratch" / f"{name}-v2").resolve()
     args.dest = (args.dest or canonical).resolve()
-    if args.dest in (ROOT / "benchmark", EXPERIMENT) and args.dest != canonical:
-        parser.error("Use --projected only with the separate experimental report.")
-    if args.projected and (args.neck or args.command in ("calibrate", "lighting")):
-        parser.error("The experimental suite uses the main calibration and has no body motions.")
+    if args.humanoit and args.command in ("run", "publish") and not any(
+        args.run_dir.is_relative_to(ROOT / name) for name in ("scratch", "local")
+    ):
+        parser.error("Keep Humanoit working files in ignored local/ or scratch/ storage.")
+    if args.dest in (ROOT / "benchmark", EXPERIMENT, HUMANOIT_ROOT) and args.dest != canonical:
+        parser.error("Use the matching experimental flag for the selected report.")
+    if (args.projected or args.humanoit) and (args.neck or args.command in ("calibrate", "lighting")):
+        parser.error("The experiment uses the main calibration and has no body motions.")
     if args.command == "models":
         from _internal.bench.models import cached_model
         from _internal.bench.protocol import MODELS
@@ -186,11 +173,11 @@ def main():
     elif args.command == "verify":
         from _internal.bench.audit import verify
 
-        verify(args.dest, projected=args.projected)
+        verify(args.dest, **flags)
     else:
         from _internal.bench.publish import publish
 
-        publish(args.run_dir, args.dest, args.ffmpeg, projected=args.projected)
+        publish(args.run_dir, args.dest, args.ffmpeg, **flags)
 
 
 if __name__ == "__main__":

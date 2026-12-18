@@ -14,6 +14,8 @@ from .references import load_image
 TITLES = {
     "manual": "Manual v02",
     "metahuman": "MetaHuman MH.6",
+    "humanoit-2d": "Humanoit 2D",
+    "humanoit-3d": "Humanoit 3D",
     "rodin": "Rodin scans",
     "tps": "TPS projection",
     "proxy": "2.5D puppet",

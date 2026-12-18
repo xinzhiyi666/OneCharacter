@@ -38,6 +38,8 @@
     "uv_anisotropy_med": 1.531,
     "uv_anisotropy_p95": 3.0134,
     "uv_smear_pct": 3.03,
+    "uv_area_p95": 2.538,
+    "uv_area_smear_pct": 0.27,
     "uv_map": "UVMap",
     "oral_cavity_pct": 95.05,
     "oral_depth_mm": 14.99,

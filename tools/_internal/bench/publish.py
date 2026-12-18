@@ -9,25 +9,25 @@ from shutil import copyfile
 import cv2
 import numpy as np
 
-from . import photometry, regions, roster
+from . import brow_review, photometry, portrait_scores, regions, roster
 from .camera import compose, project, psnr
 from .diagnostics import archive as archive_diagnostics
 from .diagnostics import inputs as diagnostic_inputs
 from .protocol import (
-    DEFAULTS,
-    EXPERIMENT,
     FACE_CSV,
     FPS,
-    PROJECTED,
     ROOT,
+    check_humanoit,
     dump,
     expression_clip,
     read,
+    render_dependencies,
     rows,
     save_csv,
     sha,
     source_paths,
     stem,
+    suite,
     targets,
 )
 from .references import load_image, write_image
@@ -236,7 +236,7 @@ def remove_obsolete_selections(dest, previous, scores):
                 continue
             path = dest / rel
             if not re.fullmatch(
-                r"Media/images/(heartwing|skye)/[a-z-]+/"
+                r"Media/images/(heartwing|skye)/[a-z0-9-]+/"
                 r"(?:[0-9]{2}-(?:joint|scan|locked|time|camera|oracle|prior)|native/[0-9]{3}_[+-]\d_[+-]\d)\.png",
                 rel,
             ):
@@ -245,12 +245,24 @@ def remove_obsolete_selections(dest, previous, scores):
                 path.unlink()
 
 
-def publish(run, dest, ffmpeg, *, projected=False):
+def publish(run, dest, ffmpeg, *, projected=False, humanoit=False):
     from .audit import check_inputs, verify
     from .lighting import verify_studios
 
-    subjects = PROJECTED if projected else DEFAULTS
+    suite_name, subjects, canonical = suite(projected=projected, humanoit=humanoit)
     verify_studios()
+    portrait = None
+    if humanoit and dest == canonical:
+        # Build and verify both fits privately first. Never even stage restricted
+        # images, traces, hair-hidden views or combined clips in the public tree.
+        private = portrait_scores.PRIVATE
+        if not all((run / a / m / "scores.csv").is_file() for a, ms in subjects.items() for m in ms):
+            raise ValueError("Both native routes are required for each character")
+        publish(run, private, ffmpeg, humanoit=True)
+        portrait = portrait_scores.measurements(roster.load_report(private))
+        subjects = {a: ("humanoit-3d",) for a in subjects}
+    elif humanoit and not dest.resolve().is_relative_to((ROOT / "local").resolve()):
+        raise ValueError("Use an ignored local/ directory for a full research report")
     # Validate before touching a previously good report, even for partial runs.
     selected = [
         run / a / m
@@ -260,9 +272,7 @@ def publish(run, dest, ffmpeg, *, projected=False):
     ]
     if not selected:
         raise ValueError(f"No completed benchmark scores in {run}")
-    if dest == (EXPERIMENT if projected else ROOT / "benchmark") and len(selected) != sum(
-        map(len, subjects.values())
-    ):
+    if dest == canonical and len(selected) != sum(map(len, subjects.values())):
         raise ValueError("Incomplete canonical report. Use a separate --dest for a subset.")
     if dest == ROOT / "benchmark":
         for actor in subjects:
@@ -273,6 +283,8 @@ def publish(run, dest, ffmpeg, *, projected=False):
             raise ValueError(f"Missing references for {out}")
         render = read(out / "frames/index.json")
         check_inputs(out.parent.name, out.name, render)
+        if humanoit:
+            check_humanoit(out.parent.name, out.name, read(out / "origin.json"), render["asset"])
         if out.name != "rodin":
             diagnostic = read(out / "readiness/readiness.json")
             if diagnostic["geometry"]["asset"] != render["asset"] or diagnostic[
@@ -299,8 +311,12 @@ def publish(run, dest, ffmpeg, *, projected=False):
         )
         for method in methods:
             out = root / method
-            scores.extend(archive_scores(out, dest))
+            chosen = list(archive_scores(out, dest))
+            scores.extend(chosen)
             archive_method(out, dest)
+            if humanoit:
+                brow_review.archive(out, dest, chosen)
+                copyfile(out / "origin.json", dest / "results" / actor / method / "origin.json")
             if method in animated:
                 readiness.append(archive_diagnostics(out, dest))
             if (out / "mp4-residual.csv").exists():
@@ -310,10 +326,12 @@ def publish(run, dest, ffmpeg, *, projected=False):
         if animated:
             motion.extend(temporal(root, animated))
             comparison(root, animated, dest / "Media", ffmpeg)
-    landmark_cache(dest, scores, actors=actors)
+    diagnostics = map(brow_review.image, scores) if humanoit else ()
+    landmark_cache(dest, scores, actors=actors, diagnostics=diagnostics)
     lines = outlines(dest, scores)
     lids = eye_outlines(dest, scores)
-    brows = brow_outlines(dest, scores)
+    uncovered = brow_review.traces(dest, scores) if humanoit else None
+    brows = brow_outlines(dest, scores, uncovered)
     eye_details(scores, lids, brows)
     points = read_landmarks(dest)
     samples = list(responses(dest, scores, points))
@@ -341,10 +359,21 @@ def publish(run, dest, ffmpeg, *, projected=False):
         calibrate(run, dest)
     else:
         copyfile(ROOT / "benchmark/index.html", dest / "index.html")
-        if dest != EXPERIMENT:
-            copyfile((EXPERIMENT if projected else ROOT / "benchmark") / "README.md", dest / "README.md")
+        if humanoit and dest != canonical:
+            # The local report has an extra route and a different directory depth.
+            protocol = Path(os.path.relpath(canonical / "README.md", dest)).as_posix()
+            (dest / "README.md").write_text(
+                "# Humanoit: local research review\n\n"
+                "[Comparison](index.html) | [Measurements](RESULTS.md) | "
+                f"[Method and reproduction]({protocol})\n\n"
+                "For internal noncommercial research only. Keep the portrait hair, images and "
+                f"videos local. See [terms and attribution]({protocol}#portrait-hair).\n",
+                encoding="utf-8", newline="\n",
+            )
+        elif dest != canonical:
+            copyfile(canonical / "README.md", dest / "README.md")
     data = dict(
-        suite="projected" if projected else "benchmark",
+        suite=suite_name,
         repo=Path(os.path.relpath(ROOT, dest)).as_posix() + "/",
         actors=actors,
         names={m: TITLES[m] for m in dict.fromkeys(r["method"] for r in scores)},
@@ -355,12 +384,19 @@ def publish(run, dest, ffmpeg, *, projected=False):
         brows=brows,
         **tables,
     )
-    if projected:
+    if portrait:
+        data["numbers"] = portrait
+        data["portrait_inputs"] = {a: render_dependencies(a, portrait_scores.METHOD) for a in subjects}
+        data["names"][portrait_scores.METHOD] = TITLES[portrait_scores.METHOD]
+        portrait_scores.review(dest, data)
+    if uncovered:
+        data["uncovered"] = uncovered
+    if projected or humanoit:
         data["comparison"] = main_comparison(actors)
     write_report(dest, data, ffmpeg)
-    verify(dest, projected=projected)
+    verify(dest, projected=projected, humanoit=humanoit)
     remove_obsolete_selections(dest, old, scores)
-    if dest == EXPERIMENT:
+    if dest == canonical and (projected or humanoit):
         refresh_summary(ffmpeg)
 
 
@@ -378,6 +414,8 @@ def write_report(dest, data, ffmpeg):
         roster.publish_tables(dest, data)
         remove_obsolete_selections(dest, old, data["scores"] + data["comparison"]["scores"])
     elif "comparison" in data:
+        if data["suite"] == "humanoit":
+            roster.experiment_plates(dest, data)
         data["names"].update({r["method"]: TITLES[r["method"]] for r in data["comparison"]["summary"]})
     text = json.dumps(data, allow_nan=False, separators=(",", ":"))
     (dest / "data.js").write_text("const DATA = " + text + ";\n", encoding="utf-8", newline="\n")

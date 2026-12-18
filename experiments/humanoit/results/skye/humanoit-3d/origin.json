@@ -1,0 +1,75 @@
+{
+  "actor": "skye",
+  "dimension": "3d",
+  "revision": "577032eaa47d7a0e7d3e17f314a07f1b88553ba8",
+  "recipe": "334d1cd15d59016b0171a60d966b1602ebc1a33277421a4da8701c6e2bb278d7",
+  "inputs": {
+    "001_+0_+0.png": "2e779930cf50f7cd532a80980650bcc5d4c329c28434bd7ecd70da50e15a1b53",
+    "skye-neutral-pbr-detail-10.glb": "5f080a26426cc65f251e5010ffffba891c349b593ad759540cedf970346820a6"
+  },
+  "triangles": {
+    "input": 500000,
+    "face": 30590
+  },
+  "scan": {
+    "regions": 22,
+    "modes": 1198,
+    "keypoints": 19,
+    "iterations": 10,
+    "initialMm": 44.24858856201172,
+    "initialPinMm": 13.95679759979248,
+    "fitMm": 39.79126739501953,
+    "pinMm": 0.9247015714645386,
+    "autoSolve": true,
+    "refined": false
+  },
+  "registration": {
+    "views": [
+      {
+        "angle": "Front",
+        "marks": 33,
+        "sections": 0
+      }
+    ],
+    "results": []
+  },
+  "layers": {
+    "cheeks": 6,
+    "skin": 1,
+    "brows": 33
+  },
+  "groom": {
+    "kind": "mesh",
+    "color": "#4f392c",
+    "strands": 20000,
+    "edits": 0,
+    "fit": {
+      "scale": 133,
+      "height": 100,
+      "depth": 100,
+      "x": 0,
+      "y": -3,
+      "z": -7,
+      "pitch": 0,
+      "yaw": 0,
+      "parting": 0,
+      "follow": true,
+      "comb": false,
+      "bangs": false,
+      "up": "y"
+    },
+    "strandOnly": false,
+    "mesh": {
+      "automaticPlacement": true,
+      "triangles": 199998,
+      "flow": [
+        1024,
+        1024
+      ]
+    },
+    "recipe": "0e338606417045ca1eb23a461d88c690be753669ddc8f298825e73c72784a535",
+    "input": "a6ac2a33e5c454a328b42969e69133a169edf82c44f27b71bb650e0d97e76d70",
+    "vertices": 29999
+  },
+  "sha256": "655ae030ec6780005329d999f16873e8ce38aaeee241240f75c9f6f1b2857a29"
+}

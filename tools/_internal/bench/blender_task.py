@@ -5,14 +5,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from _internal.bench.protocol import read
+from _internal.bench.protocol import HUMANOIT, HUMANOIT_ROOT, dump, read
 from _internal.bench.rig import Rig
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    parser.add_argument("steps", nargs="+", choices=["geometry", "render", "neck", "stress", "calibration"])
+    parser.add_argument(
+        "steps", nargs="+", choices=["geometry", "render", "neck", "stress", "calibration", "readiness", "brows"]
+    )
     parser.add_argument("--optix", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     out = args.out.resolve()
@@ -32,7 +34,24 @@ def main():
 
         capture_scans(out, args.optix)
         return
-    rig = Rig(method, out.parent.name, out.parents[1] / "rigs")
+    if method in HUMANOIT[out.parent.name]:
+        sys.path.insert(0, str(HUMANOIT_ROOT))
+        from adapter import GameRig
+
+        rig = GameRig(out.parent.name, method)
+        if args.steps == ["brows"]:
+            from _internal.bench import brow_review
+
+            brow_review.render(rig, out, rig.hair, args.optix)
+            return
+        if "render" in args.steps:
+            dump(out / "origin.json", rig.origin)
+    else:
+        rig = Rig(method, out.parent.name, out.parents[1] / "rigs")
+    if "readiness" in args.steps:
+        from _internal.bench import experiment_checks
+
+        experiment_checks.render(rig, out, args.optix)
     if "geometry" in args.steps:
         from _internal.bench.measure import measure
 

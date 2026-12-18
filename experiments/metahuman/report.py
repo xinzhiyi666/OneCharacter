@@ -4,16 +4,15 @@ import json
 import os
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from common import RECIPE, ROOT, RIGS, neutral, provenance
 from review import clip_hashes, sync_outputs, verify_clips
 from _internal.characters import BOUND_BODY
-from _internal.bench import audit, camera, contours, diagnostics, eyebrows, eyelids, protocol as oc, publish, readiness, regions, response, summary
+from _internal.bench import audit, brow_review, camera, contours, diagnostics, eyelids, experiment_checks, protocol as oc, publish, readiness, regions, response, summary
 from _internal.bench.sheets import brow_sheet, eyelid_sheet
 from _internal.bench.photometry import lookup
-from _internal.bench.references import load_image, write_image
+from _internal.bench.references import load_image
 from _internal.bench.video import TITLES
 
 NAME = "metahuman"
@@ -22,30 +21,8 @@ MAIN = ROOT / "benchmark"
 
 def head_checks(out, dest):
     actor = out.parent.name
-    folder = out / "readiness"
     pics = dest / "Media/images" / actor / NAME
-    front, box = diagnostics.locate_aperture(out)
-    if box != oc.read(out / "aperture.json"):
-        raise ValueError("Laugh measurement and panel use different rays")
-    head = oc.read(folder / "geometry_readiness.json")
-    if head["asset"] != oc.read(out / "frames/index.json")["asset"]:
-        raise ValueError("Different rigs in render and head checks")
-    # Use the original, unscaled diagnostic pixels, with a label above each.
-    panels = []
-    for filename, label in diagnostics.PANELS:
-        panel = load_image(folder / filename)
-        panel = cv2.copyMakeBorder(
-            panel, diagnostics.HEADER, 0, 0, 0, cv2.BORDER_CONSTANT, value=(24, 24, 24)
-        )
-        cv2.putText(panel, label, (8, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (238, 240, 236), 1, cv2.LINE_AA)
-        panels.append(panel)
-    strip = pics / "readiness.png"
-    write_image(strip, np.hstack(panels))
-    mask = pics / "face-mask.png"
-    write_image(mask, np.load(folder / "face_mask.npy", allow_pickle=False))
-    probe = pics / "mouth-probe.png"
-    write_image(probe, diagnostics.probe_panel(front, load_image(folder / "04_mouth.png"), box["box_m"]))
-    evidence = dict(aperture=box, geometry=head, strip=oc.sha(strip), mask=oc.sha(mask), probe=oc.sha(probe))
+    evidence = experiment_checks.evidence(out, pics)
     oc.dump(dest / "results" / actor / NAME / "readiness.json", evidence)
     return replay_head(dest, actor)
 
@@ -125,39 +102,6 @@ def eye_sheet_hashes(dest, actors):
     return {actor: oc.sha(dest / "Media/images" / f"{actor}-eyes.png") for actor in actors}
 
 
-def uncovered_path(row):
-    return f"Media/images/{row['actor']}/{NAME}/uncovered/{row['cue'][:2]}.png"
-
-
-def archive_uncovered(out, dest, chosen):
-    """Use the winner's exact camera and color transform. Never fit the bare brow."""
-    folder = out / "uncovered"
-    rendered = oc.read(folder / "index.json")
-    if rendered["render"] != oc.sha(out / "frames/index.json"):
-        raise ValueError(f"Stale hair-hidden renders: rerun review for {out.parent.name}")
-    calibration = oc.read(out / "calibration.json")
-    lut = lookup(calibration["color"])
-    for row in chosen:
-        raw = folder / Path(row["render"]).name
-        if rendered["files"].get(raw.name) != oc.sha(raw):
-            raise ValueError(f"Missing or stale hair-hidden camera: rerun review for {raw}")
-        matrix = camera.compose(np.asarray(calibration["matrix"]), [row[k] for k in audit.PARAMS])
-        write_image(dest / uncovered_path(row), camera.project(load_image(raw), matrix, lut))
-
-
-def uncovered_brows(dest, scores):
-    cache = oc.read(dest / "results/landmarks.json")["detections"]
-    views = {}
-    for row in scores:
-        path = uncovered_path(row)
-        record = cache[path]
-        views[row["image"]] = dict(
-            image=path, sha256=record["sha256"], points=record["xy"],
-            trace=eyebrows.trace(load_image(dest / path), record["brows"]),
-        )
-    return views
-
-
 def archive(root, dest, subjects, face_only):
     actors = {}
     source = provenance()
@@ -172,7 +116,7 @@ def archive(root, dest, subjects, face_only):
                 or oc.read(out / "origin.json") != dict(rig=rigs[actor], source=source)):
             raise ValueError("Wrong neutral rig or UE export for this run")
         chosen = list(publish.archive_scores(out, dest))
-        archive_uncovered(out, dest, chosen)
+        brow_review.archive(out, dest, chosen)
         # Record tongue coverage from the measured response. Never drop a pose.
         channels = oc.rows(out / "channels.csv")
         tongue = next(c for c in channels if c["channel"] == "tongueOut")
@@ -215,11 +159,11 @@ def archive(root, dest, subjects, face_only):
         source=source, rigs=rigs, clips=clip_hashes(dest, actors, not face_only),
         eye_sheets=eye_sheet_hashes(dest, actors),
     ))
-    response.landmark_cache(dest, scores, diagnostics=map(uncovered_path, scores))
+    response.landmark_cache(dest, scores, diagnostics=map(brow_review.image, scores))
     points = response.read_landmarks(dest)
     lines = response.outlines(dest, scores)
     lids = response.eye_outlines(dest, scores)
-    uncovered = uncovered_brows(dest, scores)
+    uncovered = brow_review.traces(dest, scores)
     brows = response.brow_outlines(dest, scores, uncovered)
     response.eye_details(scores, lids, brows)
     samples = list(response.responses(dest, scores, points))
@@ -328,7 +272,7 @@ def verify(dest):
         audit.check_table(dest, label, data[label])
     audit.check_table(dest, "summary", summary.image_table(scores))
     points = response.verify_landmarks(dest, scores)
-    if "uncovered" in data and data["uncovered"] != uncovered_brows(dest, scores):
+    if "uncovered" in data and data["uncovered"] != brow_review.traces(dest, scores):
         raise ValueError("Hair-hidden brow contours differ from the archived renders")
     response.verify_eye_outlines(dest, data)
     if data["outlines"] != response.outlines(dest, scores, verify=True):

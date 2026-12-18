@@ -9,9 +9,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _internal.bench import eyebrows, response
-from _internal.bench.protocol import SIZE, dump
-from _internal.bench.references import write_image
+from _internal.bench import brow_review, eyebrows, photometry, response
+from _internal.bench.protocol import SIZE, dump, sha
+from _internal.bench.references import load_image, write_image
 
 
 def drawings(*, fringe=False):
@@ -29,18 +29,57 @@ def drawings(*, fringe=False):
 
 
 class BrowContours(unittest.TestCase):
-    def test_edge_errors_ignore_hidden_columns_on_either_curve(self):
-        def line(dy, hidden):
-            shape = [[x, 130 + (dy if x < 100 else 45)] for x in range(60, 120)]
-            return dict(top=shape, bottom=shape, hidden=hidden)
+    @staticmethod
+    def line(start=60, stop=120, y=130):
+        points = [[x, y] for x in range(start, stop)]
+        return dict(top=points, bottom=[[x, y+5] for x in range(start, stop)],
+                    hidden=[False] * len(points), tip_clear=True)
 
-        a = line(3, [False] * 60)
-        b = line(1, [False] * 40 + [True] * 20)
-        self.assertEqual(eyebrows.visible_error([a], [b]), 2)
-        self.assertEqual(eyebrows.visible_error([b], [a]), 2)
+    def test_length_and_horizontal_position_count_on_both_sides(self):
+        full = self.line()
+        short = self.line(stop=110)
+        self.assertEqual(eyebrows.distance([full], [full]), 0)
+        loss = eyebrows.distance([full], [short])
+        self.assertGreater(loss, 0)
+        self.assertAlmostEqual(eyebrows.distance([short], [full]), loss)
+        self.assertAlmostEqual(eyebrows.distance([self.line(start=70)], [full]), loss)
+        self.assertGreater(eyebrows.distance([self.line(70, 130)], [full]), loss)
+        for b in (short, full):
+            for key in ("top", "bottom", "hidden"):
+                b[key].reverse()
+        self.assertAlmostEqual(eyebrows.distance([full], [short]), loss)
+
+    def test_shared_segments_ignore_occlusion_and_extrapolation(self):
+        a = self.line()
+        b = self.line(y=132)
+        b["hidden"][-10:] = [True] * 10
+        b["tip_clear"] = False
+        b["hidden"][18:24] = [True] * 6
+        for i in range(18, 24):
+            a["top"][i][1] += 30
+        self.assertAlmostEqual(eyebrows.distance([a], [b]), 2)
+        self.assertAlmostEqual(eyebrows.distance([b], [a]), 2)
         b["hidden"] = [True] * 60
-        self.assertEqual(eyebrows.visible_error([a], [b]), "")
-        self.assertEqual(eyebrows.visible_error([None], [a]), "")
+        self.assertEqual(eyebrows.distance([a], [b]), "")
+        self.assertEqual(eyebrows.distance([None], [a]), "")
+        self.assertEqual(eyebrows.distance([self.line(stop=67)], [a]), "")
+
+    def test_an_inferred_taper_cannot_erase_a_visible_shortfall(self):
+        full, short = self.line(), self.line(stop=110)
+        inferred = self.line()
+        inferred["hidden"][-10:] = [True] * 10
+        self.assertAlmostEqual(eyebrows.distance([full], [inferred]), eyebrows.distance([full], [short]))
+        inferred["tip_clear"] = False
+        self.assertEqual(eyebrows.distance([full], [inferred]), 0)
+
+    def test_nearest_point_distance_includes_both_axes(self):
+        a, b = self.line(), self.line(y=132)
+        for brow in (a, b):
+            for edge in ("top", "bottom"):
+                for point in brow[edge]:
+                    point[1] += point[0] - 60
+        # A vertical offset of two pixels on a diagonal is about sqrt(2) normal to it.
+        self.assertAlmostEqual(eyebrows.distance([a], [b]), 2**0.5, delta=.02)
 
     def test_independent_nose_to_tip_chains(self):
         image, loops = drawings()
@@ -59,6 +98,29 @@ class BrowContours(unittest.TestCase):
             self.assertTrue(any(brow["hidden"][-25:]))
             self.assertFalse(all(brow["hidden"]))
             self.assertLess(np.abs(np.diff(np.array(brow["top"])[:, 1])).max(), 3)
+
+    def test_hidden_view_reuses_winning_projection_and_color(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, dest = Path(tmp) / "fit", Path(tmp) / "report"
+            bare, _ = drawings()
+            raw = out / "uncovered/057_+0_+0.png"
+            write_image(raw, bare)
+            index = out / "frames/index.json"
+            dump(index, {"asset": "test"})
+            dump(raw.parent / "index.json", dict(render=sha(index), files={raw.name: sha(raw)}))
+            color = dict(protocol=photometry.PROTOCOL, gain_rgb=[1.1, 1.0, 0.9])
+            dump(out / "calibration.json", dict(matrix=[[1, 0, 0], [0, 1, 0]], color=color))
+            row = dict(actor="skye", cue="03 Laugh", render=raw.name, dx=3, dy=-4, zoom=0, roll=0)
+            rows = [dict(row, method=m) for m in ("humanoit-2d", "humanoit-3d")]
+            self.assertNotEqual(*map(brow_review.image, rows))
+            brow_review.archive(out, dest, rows)
+            expected = np.zeros_like(bare)
+            expected[:-4, 3:] = photometry.apply(bare[4:, :-3], photometry.lookup(color))
+            for r in rows:
+                np.testing.assert_array_equal(load_image(dest / brow_review.image(r)), expected)
+            write_image(raw, drawings(fringe=True)[0])
+            with self.assertRaisesRegex(ValueError, "stale hair-hidden camera"):
+                brow_review.archive(out, dest, rows)
 
     def test_paired_render_keeps_the_actual_tip_under_hair(self):
         bare, loops = drawings()

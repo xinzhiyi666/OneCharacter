@@ -102,8 +102,9 @@ these exposed brows and use the same arc in the paired views, marking
 additional regions affected by hair or shadow with dashes. This is not
 a segmentation ground truth. **Brow contours** shows the pair side by
 side. The bare renders never replace the scored pixels, masks, camera
-search or videos. The optional brow-edge diagnostic uses only shared
-visible columns. The viewer, archive and sheets are checked by `verify`.
+search or videos. The brow contour diagnostic measures symmetric 2D
+point-to-curve distances on visible edges, not through hair or along
+inferred tips. The viewer, archive and sheets are checked by `verify`.
 
 The two identities are development examples. [Brow profiles](materials.py)
 are authored in fitted head centimetres; the same height, width and density

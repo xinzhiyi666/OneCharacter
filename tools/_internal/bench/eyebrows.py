@@ -3,6 +3,7 @@
 import cv2
 import numpy as np
 
+from . import contours
 from .protocol import SIZE
 from .regions import BROWS
 
@@ -89,7 +90,7 @@ def _profile(gray, loop):
         hi = min(last + 3, len(x) - 1)
     hidden[last + 1:] = True
     visible = np.flatnonzero(~hidden & good)
-    if len(visible) < 8:
+    if len(visible) < 8 or visible[-1] < lo:
         return None
     slope = np.clip((center[end] - center[end - 12]) / 12, -0.05, 0.355)
     center[end + 1:hi + 1] = center[end] + slope * np.arange(1, hi - end + 1)
@@ -110,12 +111,17 @@ def _profile(gray, loop):
         return (w * (1 - mix) + mix * w[hi - feather] * taper) * np.sqrt(head * (2 - head))
 
     section = slice(lo, hi + 1)
+    # Low contrast can simply mean the brow ended on clear skin. Dark flanks
+    # instead indicate an obstruction, so the other brow must stop here too.
+    tip = lo + np.flatnonzero(~hidden[section])[-1]
+    tip_clear = not np.any(flank[tip:hi + 1] < 0.59 * skin)
     top = np.column_stack((sign * x, center - edge(values[:, 44::-1], above)))
     bottom = np.column_stack((sign * x, center + edge(values[:, 44:], below)))
     return dict(
         top=top[section].round(2).tolist(),
         bottom=bottom[section].round(2).tolist(),
         hidden=hidden[section].tolist(),
+        tip_clear=tip_clear,
     )
 
 
@@ -146,26 +152,55 @@ def with_hair(image, bare, trace):
         samples = np.linspace(brow["top"], brow["bottom"], 5, dtype=np.float32)
         change = cv2.remap(diff, samples, None, cv2.INTER_LINEAR)
         shaded = _smooth(np.percentile(change, 75, axis=0), 1.2) > 14
-        marked.append(dict(brow, hidden=(shaded | brow["hidden"]).tolist()))
+        tip = np.flatnonzero(~np.asarray(brow["hidden"]))[-1]
+        marked.append(dict(brow, hidden=(shaded | brow["hidden"]).tolist(),
+                           tip_clear=brow["tip_clear"] and not np.any(shaded[tip:])))
     return marked
 
 
-def visible_error(a, b):
-    """Vertical edge error at shared, observed columns. Never bridge a hidden gap."""
+def _runs(brow):
+    """Return observed arcs in screen order. Occlusion clips both images; a real end does not."""
+    hidden = np.asarray(brow["hidden"])
+    visible = np.flatnonzero(~hidden)
+    if not len(visible):
+        return
+    points = np.column_stack((brow["top"], np.asarray(brow["bottom"])[:, 1]))
+    for run in np.split(visible, np.flatnonzero(np.diff(visible) > 1) + 1):
+        if len(run) < 2:
+            continue
+        arc = points[run]
+        clear_start = run[0] == 0
+        clear_end = run[-1] == visible[-1] and brow["tip_clear"]
+        if arc[0, 0] > arc[-1, 0]:
+            arc = arc[::-1]
+            clear_start, clear_end = clear_end, clear_start
+        yield arc, -np.inf if clear_start else arc[0, 0], np.inf if clear_end else arc[-1, 0]
+
+
+def _clip(arc, lo, hi):
+    x = np.unique(np.clip(arc[:, 0], lo, hi))
+    return [np.column_stack((x, np.interp(x, arc[:, 0], y))) for y in arc[:, 1:].T]
+
+
+def distance(a, b):
+    """Symmetric 2D point-to-curve distance on matching upper and lower brow edges."""
     if a is None or b is None:
         return ""
     errors = []
-    for left, right in zip(a, b, strict=True):
-        if left is None or right is None:
+    for ref, view in zip(a, b, strict=True):
+        if ref is None or view is None:
             continue
-        for edge in ("top", "bottom"):
-            samples = []
-            for brow in (left, right):
-                x, y = np.asarray(brow[edge]).T
-                order = np.argsort(x)
-                values = np.where(brow["hidden"], np.nan, y)
-                samples.append(np.interp(np.arange(SIZE), x[order], values[order], left=np.nan, right=np.nan))
-            delta = np.abs(samples[1] - samples[0])
-            if np.isfinite(delta).sum() >= 8:
-                errors.append(np.nanmean(delta))
+        distances, weights = [], []
+        for p, p0, p1 in _runs(ref):
+            for q, q0, q1 in _runs(view):
+                lo, hi = max(p0, q0), min(p1, q1)
+                # A clear tip can extend past the other curve. Never count a projected
+                # taper or compare across a hidden gap, even on a hair-hidden preview.
+                if min(p[-1, 0], q[-1, 0]) - max(p[0, 0], q[0, 0]) < 7:
+                    continue
+                for u, v in zip(_clip(p, lo, hi), _clip(q, lo, hi), strict=True):
+                    distances.append(contours.distance(u, v))
+                    weights.append(np.ptp(u[:, 0]) + np.ptp(v[:, 0]))
+        if distances:
+            errors.append(np.average(distances, weights=weights))
     return float(np.mean(errors)) if errors else ""

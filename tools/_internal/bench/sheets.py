@@ -187,13 +187,16 @@ def brow_sheet(folder, actor, cues, columns, traces, *, uncovered=None, verify=F
     pitch, step = 728, 255
     canvas = np.full((74 + step * len(cues), 24 + pitch * (1 + len(columns)), 3), (29, 26, 24), np.uint8)
     _text(canvas, f"{actor.title()}  /  Brow contour", 16, 39, 0.79, True)
-    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Dashed: obscured or uncertain   /   Review only", 460, 39, 0.62)
+    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Dashed: hidden or inferred, not scored", 460, 39, 0.62)
     for i, cue in enumerate(cues):
         y = 96 + step * i
         ref = f"Media/images/{actor}/ref/{cue[:2]}.png"
         tiles = [(f"2D input   /   {cue}", folder / actor / "ref" / (cue[:2] + ".png"), ref)]
         for title, root, rows in columns:
             row = rows.get(cue)
+            if row and "brow_contour_px" in row:
+                error = row["brow_contour_px"]
+                title += "   /   " + ("n/a" if error == "" else f"{error:.2f} px")
             tiles.append((title, root / row["image"], row["image"]) if row else None)
         for j, item in enumerate(tiles):
             if item is None:
@@ -230,7 +233,8 @@ def calibration_sheet(dest, actor, group, scores, names, *, verify=False):
     _text(canvas, "Same scored frame and camera   /   Linear RGB gains", 488, 34, 0.58)
     for i, r in enumerate(rows):
         method, cue = r["method"], r["cue"][:2]
-        source = ROOT / group["reports"][method] if method in group["reports"] else dest
+        reports = group.get("reports", {})
+        source = ROOT / reports[method] if method in reports else dest
         config = read(source / "results" / actor / method / "calibration.json")
         base = config["matrices"][str(int(cue))] if r["mode"] == "scan" else config["matrix"]
         matrix = compose(np.array(base), [r[k] for k in ("dx", "dy", "zoom", "roll")])

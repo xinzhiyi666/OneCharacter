@@ -65,16 +65,22 @@ def oral_metrics(rim, depths, registered, overlay):
     )
 
 
-def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
-    """Compute 3D-to-UV Jacobian singular value ratio (sigma_max / sigma_min) per triangle.
+def _missing_uv():
+    return dict(median=0.0, p95=0.0, smear_pct=100.0, oob_pct=100.0, count=0,
+                area_p95=100.0, area_smear_pct=100.0)
+
+
+def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10, *, texture_size=(1, 1)):
+    """Compute the per-triangle 3D-to-texel Jacobian singular value ratio.
 
     Args:
         verts_3d: (N, 3) float array of 3D positions in meters.
+        texture_size: active atlas (width, height); uniform resolution cancels out.
         uv_2d: (M, 2) float array of UV coordinates (indexed by ``uv_tris`` or same as ``tris``).
         tris: (T, 3) integer vertex indices into ``verts_3d`` (or tuple ``(v_tris, uv_tris)``).
     Returns:
-        dict with ``median``, ``p95``, ``smear_pct`` (% with ratio > 4 or UV outside [0, 1]),
-        ``oob_pct``, and ``count``.
+        Surface-weighted ``area_p95`` and ``area_smear_pct`` (ratio > 4 or UV
+        outside [0, 1]). Keep the original triangle-count statistics for audit.
     """
     if isinstance(tris, tuple):
         v_tris, uv_tris = np.asarray(tris[0], dtype=np.int64), np.asarray(tris[1], dtype=np.int64)
@@ -83,7 +89,7 @@ def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
     verts_3d = np.asarray(verts_3d, dtype=np.float64)
     uv_2d = np.asarray(uv_2d, dtype=np.float64)
     if len(v_tris) == 0:
-        return dict(median=0.0, p95=0.0, smear_pct=100.0, oob_pct=100.0, count=0)
+        return _missing_uv()
 
     p0 = verts_3d[v_tris[:, 0]]
     p1 = verts_3d[v_tris[:, 1]]
@@ -95,14 +101,20 @@ def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
     valid = area2 > 2.0 * area_floor
 
     if not np.any(valid):
-        return dict(median=0.0, p95=0.0, smear_pct=100.0, oob_pct=100.0, count=0)
+        return _missing_uv()
 
     e1, e2, area2 = e1[valid], e2[valid], area2[valid]
     u0 = uv_2d[uv_tris[valid, 0]]
     u1 = uv_2d[uv_tris[valid, 1]]
     u2 = uv_2d[uv_tris[valid, 2]]
-    du1 = u1 - u0
-    du2 = u2 - u0
+    # A two-tile atlas can halve U and double texture width without stretching
+    # a single texel. Scale derivatives only; the out-of-bounds test stays in UV.
+    extent = np.asarray(texture_size, dtype=np.float64)
+    if extent.shape != (2,) or not np.isfinite(extent).all() or np.any(extent <= 0):
+        raise ValueError(f"Invalid texture extent: {texture_size}")
+    aspect = extent / extent.max()
+    du1 = (u1 - u0) * aspect
+    du2 = (u2 - u0) * aspect
 
     # Orthonormal 2D tangent frame (t1, t2) in each triangle plane:
     # e1 = (len1, 0), e2 = (x2, y2) with y2 = area2 / len1.
@@ -112,7 +124,7 @@ def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
     du1, du2 = du1[good], du2[good]
     u0, u1, u2 = u0[good], u1[good], u2[good]
     if len(len1) == 0:
-        return dict(median=0.0, p95=0.0, smear_pct=100.0, oob_pct=100.0, count=0)
+        return _missing_uv()
 
     x2 = np.einsum("ij,ij->i", e2, e1) / len1
     y2 = area2 / len1
@@ -142,7 +154,12 @@ def uv_anisotropy(verts_3d, uv_2d, tris, area_floor=1e-10):
     oob = np.any((tri_uvs < -1e-4) | (tri_uvs > 1.0 + 1e-4), axis=(1, 2))
     smeared = (ratios > 4.0) | oob
 
+    # A split triangle has more votes by count, but covers the same skin.
+    # Use the neutral 3D area, never the UV area that collapses at a bad projection.
+    weights = area2
     return dict(
+        area_p95=float(np.percentile(ratios, 95, weights=weights, method="inverted_cdf")),
+        area_smear_pct=float(100.0 * np.average(smeared, weights=weights)),
         median=float(np.median(ratios)),
         p95=float(np.percentile(ratios, 95)),
         smear_pct=float(100.0 * np.mean(smeared)),
@@ -218,9 +235,11 @@ def evaluate_gates(row):
         and float(row["back_frontface_pct"]) >= MIN_BACK_FRONTFACE_PCT
         and float(row["profile_frontface_pct"]) >= MIN_PROFILE_FRONTFACE_PCT
     )
+    if "uv_area_p95" not in row or "uv_area_smear_pct" not in row:
+        raise ValueError("Missing surface-weighted UV measurements; rerun head diagnostics")
     gate_uv = int(
-        float(row["uv_anisotropy_p95"]) <= MAX_UV_ANISOTROPY_P95
-        and float(row["uv_smear_pct"]) <= MAX_UV_SMEAR_PCT
+        float(row["uv_area_p95"]) <= MAX_UV_ANISOTROPY_P95
+        and float(row["uv_area_smear_pct"]) <= MAX_UV_SMEAR_PCT
     )
     gate_oral = int(
         float(row["oral_cavity_pct"]) >= MIN_ORAL_CAVITY_PCT

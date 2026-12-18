@@ -1,0 +1,75 @@
+{
+  "actor": "heartwing",
+  "dimension": "3d",
+  "revision": "577032eaa47d7a0e7d3e17f314a07f1b88553ba8",
+  "recipe": "334d1cd15d59016b0171a60d966b1602ebc1a33277421a4da8701c6e2bb278d7",
+  "inputs": {
+    "001_+0_+0.png": "96c1787de51b57dde4d6dbc1b8666ce1e8e53bd04bd1293618fc112339ed269c",
+    "heartwing-rodin-v02-pbr-detail-10.glb": "69a3f2a38508158853a8cb388ad16d88bb7a1d14eb5ef3526e3ce31a8effc45c"
+  },
+  "triangles": {
+    "input": 499996,
+    "face": 33544
+  },
+  "scan": {
+    "regions": 22,
+    "modes": 1198,
+    "keypoints": 19,
+    "iterations": 10,
+    "initialMm": 46.08700180053711,
+    "initialPinMm": 13.639121055603027,
+    "fitMm": 40.43702697753906,
+    "pinMm": 0.8591223955154419,
+    "autoSolve": true,
+    "refined": false
+  },
+  "registration": {
+    "views": [
+      {
+        "angle": "Front",
+        "marks": 33,
+        "sections": 0
+      }
+    ],
+    "results": []
+  },
+  "layers": {
+    "cheeks": 6,
+    "skin": 1,
+    "brows": 31
+  },
+  "groom": {
+    "kind": "mesh",
+    "color": "#4f392c",
+    "strands": 20000,
+    "edits": 0,
+    "fit": {
+      "scale": 100,
+      "height": 100,
+      "depth": 100,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "pitch": 0,
+      "yaw": 0,
+      "parting": 0,
+      "follow": true,
+      "comb": false,
+      "bangs": false,
+      "up": "y"
+    },
+    "strandOnly": false,
+    "mesh": {
+      "automaticPlacement": false,
+      "triangles": 199998,
+      "flow": [
+        1024,
+        1024
+      ]
+    },
+    "recipe": "0e338606417045ca1eb23a461d88c690be753669ddc8f298825e73c72784a535",
+    "input": "d6f92b5399cff9009e784dff4cf3b72834a14a10077ae98ca854d3e2c885032b",
+    "vertices": 30000
+  },
+  "sha256": "6959c6f6d0a1afedd68bad35b9f7fccd932927c49bf71b59659c9e70d455b4f1"
+}

@@ -21,35 +21,38 @@ PANEL_SIZE = 256
 
 
 def _active_uv_for_material(mat, mesh):
-    """Trace active Material Output surface chain to find the UV map actually sampled at neutral."""
+    """Follow the neutral surface to its first sampled UV map and image extent."""
     fallback = mesh.uv_layers.active.name if mesh.uv_layers.active else None
+    default = fallback, (1, 1)
     if not mat or not mat.node_tree:
-        return fallback
+        return default
     tree = mat.node_tree
     output = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
     if output is None:
         output = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL"), None)
     if output is None:
-        return fallback
+        return default
 
     found = []
     visited = set()
 
-    def walk(node):
-        if node in visited:
+    def walk(node, size=(1, 1)):
+        if (node, size) in visited:
             return
-        visited.add(node)
+        visited.add((node, size))
         if node.type == "UVMAP" and node.uv_map and node.uv_map in mesh.uv_layers:
-            found.append(node.uv_map)
+            found.append((node.uv_map, size))
             return
         if node.type == "TEX_IMAGE":
+            if node.image:
+                size = tuple(node.image.size)
             vec_in = node.inputs.get("Vector")
             if vec_in is None or not vec_in.is_linked:
                 if fallback:
-                    found.append(fallback)
+                    found.append((fallback, size))
                 return
             for link in vec_in.links:
-                walk(link.from_node)
+                walk(link.from_node, size)
             return
         if node.type in ("MIX_SHADER", "MIX", "MIX_RGB"):
             fac_in = node.inputs[0]
@@ -59,16 +62,16 @@ def _active_uv_for_material(mat, mesh):
             if len(branches) >= 2:
                 chosen = branches[0] if val <= 0.5 else branches[1]
                 for link in chosen.links:
-                    walk(link.from_node)
+                    walk(link.from_node, size)
                 return
         for inp in node.inputs:
             for link in inp.links:
-                walk(link.from_node)
+                walk(link.from_node, size)
 
     for link in output.inputs["Surface"].links:
         walk(link.from_node)
 
-    return found[0] if found else fallback
+    return found[0] if found else default
 
 
 def _triangulate_polys(mesh, poly_filter):
@@ -98,9 +101,10 @@ def measure_uv(rig):
     verts_m = xyz(mesh.vertices, eo.matrix_world) * 0.001
     skin_idx = rig.anatomy.skin
     mat = mesh.materials[skin_idx] if skin_idx >= 0 else None
-    uv_name = _active_uv_for_material(mat, mesh)
+    uv_name, size = _active_uv_for_material(mat, mesh)
     if not uv_name:
-        return dict(uv_anisotropy_med=0.0, uv_anisotropy_p95=100.0, uv_smear_pct=100.0, uv_map="")
+        return dict(uv_anisotropy_med=0.0, uv_anisotropy_p95=100.0, uv_smear_pct=100.0,
+                    uv_area_p95=100.0, uv_area_smear_pct=100.0, uv_map="")
     uv_layer = mesh.uv_layers[uv_name]
     uvs = np.empty(2 * len(mesh.loops), dtype=np.float32)
     uv_layer.data.foreach_get("uv", uvs)
@@ -113,12 +117,19 @@ def measure_uv(rig):
         return -0.11 <= v0[0] <= 0.11 and v0[1] <= -0.01 and 1.61 <= v0[2] <= 1.83
 
     v_tris, l_tris = _triangulate_polys(mesh, is_face_skin)
-    stats = uv_anisotropy(verts_m, uvs, (v_tris, l_tris))
+    stats = uv_anisotropy(verts_m, uvs, (v_tris, l_tris), texture_size=size)
+    extra = {}
+    if size[0] != size[1]:
+        raw = uv_anisotropy(verts_m, uvs, (v_tris, l_tris))
+        extra = dict(uv_width=size[0], uv_height=size[1], uv_unit_square_p95=round(raw["p95"], 4))
     return dict(
         uv_anisotropy_med=round(stats["median"], 4),
         uv_anisotropy_p95=round(stats["p95"], 4),
         uv_smear_pct=round(stats["smear_pct"], 2),
+        uv_area_p95=round(stats["area_p95"], 4),
+        uv_area_smear_pct=round(stats["area_smear_pct"], 2),
         uv_map=uv_name,
+        **extra,
     )
 
 

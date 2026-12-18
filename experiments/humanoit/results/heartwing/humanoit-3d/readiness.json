@@ -1,0 +1,85 @@
+{
+  "inputs": {
+    "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
+    "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
+    "inputs/heartwing/intermediate/rodin/3d-modeling/neutral/heartwing-rodin-v02-pbr-detail-10.glb": "69a3f2a38508158853a8cb388ad16d88bb7a1d14eb5ef3526e3ce31a8effc45c",
+    "benchmark/Media/images/heartwing/rodin/native/001_+0_+0.png": "96c1787de51b57dde4d6dbc1b8666ce1e8e53bd04bd1293618fc112339ed269c",
+    "tools/_internal/rodin_hair.py": "0f6426c6d71f10679e0086b637432a89e01b56205e9c1dddf4b474c9339334d3",
+    "experiments/humanoit/hair-study/prepare_wig.py": "0e338606417045ca1eb23a461d88c690be753669ddc8f298825e73c72784a535",
+    "experiments/humanoit/fit.mjs": "334d1cd15d59016b0171a60d966b1602ebc1a33277421a4da8701c6e2bb278d7",
+    "experiments/humanoit/adapter.py": "bfea9d31c41dc8b19c1ecdbe0ba6c05946fad6b692d62ac7d072d65f65685b67",
+    "tools/_internal/bench/experiment_checks.py": "e1e24e7ec4debb5d19347f05265ca17bde3d1c1496d8051e75b0bb7bf54ed414",
+    "tools/_internal/bench/blender_task.py": "816ef202ff55771c54a4fdabc4e314be7441b07331a306df4f4962a3f42c369d",
+    "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
+    "inputs/controls/lighting/studios.json": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572",
+    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
+    "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
+    "tools/_internal/bench/readiness_blender.py": "f03c62b31d77f2247fbc72a852e6f37fa633990cb59d03b0614e9399f0461365",
+    "tools/_internal/bench/readiness.py": "d3cfd111ec0d533d898c847a1bdd3c75ac5394d92725399610021270b0aca866",
+    "tools/_internal/bench/references.py": "66d5a5b8e74596425a507e673aa81984273e3688818fff70f370e0e40743d016",
+    "tools/_internal/bench/diagnostics.py": "d56537202996c9a09cbe9d0394bb3ff31943776b08aabcd334350457ad7e0148"
+  },
+  "aperture": {
+    "frame": 57,
+    "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    "pixels": {
+      "78": [
+        210.21307373046875,
+        318.1428527832031
+      ],
+      "13": [
+        255.04302978515625,
+        312.42596435546875
+      ],
+      "14": [
+        255.13818359375,
+        340.33624267578125
+      ],
+      "308": [
+        297.1718444824219,
+        318.27459716796875
+      ]
+    },
+    "box_m": [
+      -0.0006216555833816528,
+      1.7014275729656219,
+      1.6823482811450958
+    ]
+  },
+  "geometry": {
+    "actor": "heartwing",
+    "method": "humanoit-3d",
+    "asset": "6959c6f6d0a1afedd68bad35b9f7fccd932927c49bf71b59659c9e70d455b4f1",
+    "engine": "5.2.0 LTS",
+    "optix": true,
+    "head_depth_mm": 234.62,
+    "back_frontface_pct": 89.64,
+    "profile_frontface_pct": 96.08,
+    "uv_anisotropy_med": 1.5542,
+    "uv_anisotropy_p95": 4.1502,
+    "uv_smear_pct": 5.5,
+    "uv_area_p95": 3.102,
+    "uv_area_smear_pct": 2.66,
+    "uv_map": "UVMap",
+    "uv_width": 4096,
+    "uv_height": 2048,
+    "uv_unit_square_p95": 6.2381,
+    "oral_cavity_pct": 89.45,
+    "oral_depth_mm": 20.9,
+    "oral_samples": 768,
+    "oral_registered_hits": 680,
+    "oral_overlay_hits": 0,
+    "oral_jaw_delta_mm": 0.0,
+    "oral_tongue_delta_mm": 0.0,
+    "mouth_stretch_p99": 2.519,
+    "teeth_move_mm": 26.23,
+    "eye_left_mm": 9.78,
+    "eye_right_mm": 10.34,
+    "eye_move_mm": 9.78,
+    "tongue_move_mm": 14.18
+  },
+  "strip": "98a84b33ba50e2f591e58dd8a2a592814de4a72ccc7803c3883300cda434cf97",
+  "mask": "1dc5af0279180bdb353c9081dcc46f26c74decd8e4f928512e8a382ab9f972e4",
+  "probe": "ffa1a743e6e41e91f29fc082df6bd9b08864ba1c4d935e76c93f5ff7f957b1be"
+}

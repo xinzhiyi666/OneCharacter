@@ -4,8 +4,8 @@
 import argparse
 from pathlib import Path
 
-from _internal.bench.diagnostics import run_track
-from _internal.bench.protocol import DEFAULTS, PROJECTED, ROOT
+from _internal.bench.jobs import check_track
+from _internal.bench.protocol import DEFAULTS, ROOT, suite
 
 
 def main():
@@ -13,12 +13,14 @@ def main():
     parser.add_argument("--blender", default="blender")
     parser.add_argument("--optix", action="store_true")
     parser.add_argument("--run-dir", type=Path)
-    parser.add_argument("--projected", action="store_true")
+    reports = parser.add_mutually_exclusive_group()
+    reports.add_argument("--projected", action="store_true")
+    reports.add_argument("--humanoit", action="store_true")
     parser.add_argument("--actor", choices=DEFAULTS)
     parser.add_argument("--method")
     args = parser.parse_args()
-    tracks = PROJECTED if args.projected else DEFAULTS
-    root = args.run_dir or ROOT / ("scratch/projected-v2" if args.projected else "scratch/benchmark-v2")
+    name, tracks, _ = suite(projected=args.projected, humanoit=args.humanoit)
+    root = args.run_dir or ROOT / "scratch" / f"{name}-v2"
     selected = [
         (actor, method)
         for actor, methods in tracks.items()
@@ -30,7 +32,7 @@ def main():
         parser.error("Choose at least one animated method from this suite.")
     for actor, method in selected:
         print(f"Diagnostics: {actor}/{method}", flush=True)
-        run_track(root.resolve() / actor / method, args.blender, args.optix)
+        check_track(root.resolve() / actor / method, args.blender, args.optix)
 
 
 if __name__ == "__main__":

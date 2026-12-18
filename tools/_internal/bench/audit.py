@@ -13,17 +13,16 @@ from .lighting import settings, studios, verify_studios
 from .markdown import tables_md
 from .motion import metrics
 from .protocol import (
-    DEFAULTS,
-    EXPERIMENT,
+    HUMANOIT,
     FACE_CSV,
     FPS,
     ISO_CSV,
     MODEL_HASH,
-    PROJECTED,
     PROJECTED_FILES,
     ROOT,
     VIEWS,
     candidates,
+    check_humanoit,
     read,
     render_dependencies,
     rows,
@@ -31,6 +30,7 @@ from .protocol import (
     scan_paths,
     source_paths,
     stem,
+    suite,
     targets,
 )
 from .references import coefficients, images, load_image, oval
@@ -280,17 +280,21 @@ def check_inputs(actor, method, metadata):
         if list(metadata["sources"].values()) != [sha(p) for p in paths]:
             raise ValueError("Changed scan assets")
         return
-    if method not in PROJECTED_FILES and metadata["asset"] != sha(paths[0]):
+    if method not in PROJECTED_FILES and method not in HUMANOIT[actor] and metadata["asset"] != sha(paths[0]):
         raise ValueError(f"Source hash mismatch for {actor}/{method}")
 
 
-def verify(dest, *, projected=False):
+def verify(dest, *, projected=False, humanoit=False):
     data = roster.load_report(dest)
-    subjects = PROJECTED if projected else DEFAULTS
-    canonical = EXPERIMENT if projected else ROOT / "benchmark"
-    if data["suite"] != ("projected" if projected else "benchmark"):
+    name, subjects, canonical = suite(projected=projected, humanoit=humanoit)
+    if data["suite"] != name:
         raise ValueError("Report belongs to a different evaluation suite")
-    expected = main_comparison(data["actors"]) if projected else None
+    if humanoit and dest.resolve() == canonical:
+        from . import portrait_scores
+
+        subjects = {a: ("humanoit-3d",) for a in subjects}
+        portrait_scores.review(dest, data, verify=True)
+    expected = main_comparison(data["actors"]) if projected or humanoit else None
     if dest == ROOT / "benchmark":
         expected = roster.collect(data)
     if data.get("comparison") != expected:
@@ -302,6 +306,11 @@ def verify(dest, *, projected=False):
         check_table(dest, name, data[name])
     check_table(dest, "summary", image_table(data["scores"]))
     points = verify_landmarks(dest, data["scores"])
+    if humanoit:
+        from . import brow_review
+
+        if data.get("uncovered") != brow_review.traces(dest, data["scores"]):
+            raise ValueError("Brow review does not match the hair-hidden frames")
     verify_eye_outlines(dest, data)
     if data["outlines"] != outlines(dest, data["scores"], verify=True):
         raise ValueError("Report contours do not match the archived jaw traces")
@@ -349,6 +358,8 @@ def verify(dest, *, projected=False):
                 raise ValueError(f"Incorrect source for {actor}/{method}")
             metadata = read(root / method / "render.json")
             check_inputs(actor, method, metadata)
+            if humanoit:
+                check_humanoit(actor, method, read(root / method / "origin.json"), metadata["asset"])
             check_method(dest, actor, method, tracks[actor, method], refs)
             if any(r["method"] == method and r["actor"] == actor for r in data["neck"]):
                 neck.extend(body_table(root / method))
@@ -360,6 +371,8 @@ def verify(dest, *, projected=False):
     check_table(dest, "temporal", motion, numeric=True)
     check_table(dest, "neck", neck, numeric=True)
     readiness = check_diagnostics(dest, data, expected)
+    if humanoit:
+        roster.experiment_plates(dest, data, verify=True)
     if dest == ROOT / "benchmark":
         roster.publish_tables(dest, data, verify=True)
         synced_playback(dest, data)

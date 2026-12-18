@@ -114,7 +114,7 @@ class EyeContours(unittest.TestCase):
         brows = dict.fromkeys(lids)
         response.eye_details(rows, lids, brows)
         self.assertEqual((rows[0]["apex_left_dx"], rows[0]["apex_right_dx"]), (3, -3))
-        self.assertEqual(summary._eye_details(rows), dict(apex_count=3, apex_x_px=2, apex_y_px=2/3, brow_edge_px=None))
+        self.assertEqual(summary._eye_details(rows), dict(apex_count=3, apex_x_px=2, apex_y_px=2/3, brow_contour_px=None))
         self.assertIsNone(summary._eye_details(rows[2:])["apex_x_px"])
         response.eye_details(rows, lids, brows, verify=True)
         rows[0]["apex_left_dx"] = 0

@@ -20,12 +20,12 @@ Eye contour: symmetric point-to-curve error on the same 384 px views, averaged o
 
 Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness are not scored. Per-eye decisions in scores.csv are drawing/render.
 
-Brow edges: absolute vertical error at mutually observed columns. Peak: mean absolute horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. Coverage counts measured peaks out of two per available view.
+Brow contour: symmetric 2D distance on visible upper and lower edges, excluding hidden and inferred spans. Peak: mean absolute horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. Coverage counts measured peaks out of two per available view.
 
-| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow edges ΔY (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |
+| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow contour (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Heartwing · MetaHuman MH.6 | 20/20 | 1.01 | 0.71 | 1.95 | 0.71 | 18/22 |
-| Skye · MetaHuman MH.6 | 20/20 | 0.77 | 0.84 | 0.97 | 0.60 | 20/22 |
+| Heartwing · MetaHuman MH.6 | 20/20 | 1.01 | 0.82 | 1.95 | 0.71 | 18/22 |
+| Skye · MetaHuman MH.6 | 20/20 | 0.77 | 0.90 | 0.97 | 0.60 | 20/22 |
 
 </details>
 

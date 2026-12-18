@@ -22,14 +22,14 @@ Eye contour: symmetric point-to-curve error on the same 384 px views, averaged o
 
 Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness are not scored. Per-eye decisions in scores.csv are drawing/render.
 
-Brow edges: absolute vertical error at mutually observed columns. Peak: mean absolute horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. Coverage counts measured peaks out of two per available view.
+Brow contour: symmetric 2D distance on visible upper and lower edges, excluding hidden and inferred spans. Peak: mean absolute horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. Coverage counts measured peaks out of two per available view.
 
-| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow edges ΔY (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |
+| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow contour (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Heartwing · 2.5D puppet | 18/20 | 1.90 | 1.13 | 3.22 | 1.79 | 15/22 |
-| Heartwing · TPS projection | 20/20 | 1.29 | 0.97 | 2.35 | 0.93 | 18/22 |
-| Skye · 2.5D puppet | 17/20 | 1.79 | 1.05 | 4.01 | 1.67 | 16/22 |
-| Skye · TPS projection | 20/20 | 1.24 | 0.95 | 2.56 | 0.79 | 20/22 |
+| Heartwing · 2.5D puppet | 18/20 | 1.90 | 1.10 | 3.22 | 1.79 | 15/22 |
+| Heartwing · TPS projection | 20/20 | 1.29 | 0.96 | 2.35 | 0.93 | 18/22 |
+| Skye · 2.5D puppet | 17/20 | 1.79 | 1.06 | 4.01 | 1.67 | 16/22 |
+| Skye · TPS projection | 20/20 | 1.24 | 0.98 | 2.56 | 0.79 | 20/22 |
 
 </details>
 
@@ -70,6 +70,13 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | --- | --- | --- | --- | --- | --- | --- |
 | TPS projection | Pass | **Fail** | Pass | Pass | **Fail** | [7-panel strip](Media/images/heartwing/tps/readiness.png) |
 | 2.5D puppet | **Fail** | **Fail** | **Fail** | **Fail** | **Fail** | [7-panel strip](Media/images/heartwing/proxy/readiness.png) |
+
+UV checks use neutral surface area (P95 ≤ 3.5, smear ≤ 15%). The original triangle-count figures are for comparison only.
+
+| Method | UV P95 by area | Smear by area | P95 by count | Smear by count |
+| --- | ---: | ---: | ---: | ---: |
+| TPS projection | 33.0835 | 30.59% | 12.9753 | 16.77% |
+| 2.5D puppet | 10.0367 | 15.35% | 4.8670 | 8.96% |
 
 - TPS projection: [measurements](results/heartwing/tps/readiness.json) · [mouth probe](Media/images/heartwing/tps/mouth-probe.png) · [lighting mask](Media/images/heartwing/tps/face-mask.png)
 - 2.5D puppet: [measurements](results/heartwing/proxy/readiness.json) · [mouth probe](Media/images/heartwing/proxy/mouth-probe.png) · [lighting mask](Media/images/heartwing/proxy/face-mask.png)
@@ -139,6 +146,13 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | --- | --- | --- | --- | --- | --- | --- |
 | TPS projection | Pass | **Fail** | Pass | Pass | **Fail** | [7-panel strip](Media/images/skye/tps/readiness.png) |
 | 2.5D puppet | **Fail** | **Fail** | **Fail** | **Fail** | **Fail** | [7-panel strip](Media/images/skye/proxy/readiness.png) |
+
+UV checks use neutral surface area (P95 ≤ 3.5, smear ≤ 15%). The original triangle-count figures are for comparison only.
+
+| Method | UV P95 by area | Smear by area | P95 by count | Smear by count |
+| --- | ---: | ---: | ---: | ---: |
+| TPS projection | 27.2813 | 30.17% | 11.1073 | 16.93% |
+| 2.5D puppet | 8.5581 | 14.00% | 5.8215 | 8.96% |
 
 - TPS projection: [measurements](results/skye/tps/readiness.json) · [mouth probe](Media/images/skye/tps/mouth-probe.png) · [lighting mask](Media/images/skye/tps/face-mask.png)
 - 2.5D puppet: [measurements](results/skye/proxy/readiness.json) · [mouth probe](Media/images/skye/proxy/mouth-probe.png) · [lighting mask](Media/images/skye/proxy/face-mask.png)

@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _internal.bench import contours, photometry, regions, roster
+from _internal.bench import contours, photometry, portrait_scores, regions, roster
 from _internal.bench.audit import check_diagnostics, check_search, check_table
 from _internal.bench.camera import LIMITS, CameraFit, compose, project, psnr
 from _internal.bench.flicker import pairs, residual
@@ -24,6 +24,8 @@ from _internal.bench.protocol import (
     DEFAULTS,
     EXPERIMENT,
     FPS,
+    HUMANOIT,
+    HUMANOIT_ROOT,
     MODELS,
     MOTION,
     NECK_SECTORS,
@@ -32,10 +34,13 @@ from _internal.bench.protocol import (
     SIZE,
     VIEWS,
     candidates,
+    check_humanoit,
     controls,
     expression_clip,
     scan_paths,
     sha,
+    source_paths,
+    suite,
     targets,
 )
 from _internal.bench.publish import remove_obsolete_selections
@@ -419,6 +424,61 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(sheared["smear_pct"], 100.0)
         self.assertEqual(sheared["oob_pct"], 100.0)
 
+    def test_uv_surface_area_is_invariant_to_local_retessellation(self):
+        def measure(n):
+            # Same two patches, but split only the undistorted triangle into n pieces.
+            t = np.linspace(0, 1, n + 1)
+            patch = np.vstack(([0, 0], np.column_stack((1 - t, t))))
+            xy = np.vstack((patch, [[2, 0], [2.2, 0], [2, .2]]))
+            uv = np.vstack((.25 + .5 * patch, [[.05, .05], [.15, .05], [.05, .06]]))
+            tris = [[0, k, k + 1] for k in range(1, n + 1)] + [[n + 2, n + 3, n + 4]]
+            return uv_anisotropy(np.column_stack((xy, np.zeros(len(xy)))), uv, tris)
+
+        coarse, fine = measure(1), measure(40)
+        self.assertGreater(coarse["p95"], 9)
+        self.assertLess(fine["p95"], 1.01)
+        for sample in (coarse, fine):
+            self.assertAlmostEqual(sample["area_p95"], 1, places=5)
+            self.assertAlmostEqual(sample["area_smear_pct"], 100 * .04 / 1.04)
+
+    def test_uv_area_follows_short_edge_filter(self):
+        xyz = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [5e-10, 0, 0]]
+        uv = [[0, 0], [1, 0], [0, 1], [0, 0]]
+        # The second triangle clears the area floor, but its first edge cannot
+        # form a stable tangent. The weights must match the one remaining face.
+        stats = uv_anisotropy(xyz, uv, [[0, 1, 2], [0, 3, 2]])
+        self.assertEqual(stats["count"], 1)
+        self.assertEqual(stats["area_p95"], 1)
+        self.assertEqual(stats["area_smear_pct"], 0)
+
+    def test_collapsed_uv_cannot_hide_a_large_patch(self):
+        xyz = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, -3, 0]])
+        uv = np.array([[.1, .1], [.7, .1], [.1, .7], [.1, .1]])
+        # The middle triangle has no 3D area. The last has zero UV area but
+        # covers three quarters of the actual surface.
+        stats = uv_anisotropy(xyz, uv, [[0, 1, 2], [0, 0, 1], [1, 0, 3]])
+        self.assertEqual(stats["count"], 2)
+        self.assertEqual(stats["area_p95"], 100)
+        self.assertEqual(stats["area_smear_pct"], 75)
+        for empty in ([], [[0, 0, 0]]):
+            self.assertEqual(uv_anisotropy(xyz, uv, empty)["area_smear_pct"], 100)
+
+    def test_packing_square_tiles_preserves_texel_stretch_but_not_out_of_bounds(self):
+        xyz = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]])
+        uv = np.array([[0.1, 0.1], [0.9, 0.1], [0.1, 0.9]])
+        tri = [[0, 1, 2]]
+        expected = uv_anisotropy(xyz, uv, tri)
+        for size in [(4096, 2048), (1024, 2048)]:
+            packed = uv * (min(size) / np.asarray(size))
+            self.assertEqual(uv_anisotropy(xyz, packed, tri, texture_size=size), expected)
+            self.assertAlmostEqual(uv_anisotropy(xyz, packed, tri)["p95"], 2.0)
+            outside = uv_anisotropy(xyz, packed + (0.2, 0.2), tri, texture_size=size)
+            self.assertEqual(outside["oob_pct"], 100.0)
+            self.assertEqual(outside["smear_pct"], 100.0)
+            self.assertEqual(outside["area_smear_pct"], 100.0)
+        with self.assertRaises(ValueError):
+            uv_anisotropy(xyz, uv, tri, texture_size=(0, 0))
+
     def test_triangle_stretch_and_relight_metrics(self):
         rest = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.0, 0.001]])
         torn = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.0, 0.10]])
@@ -476,8 +536,8 @@ class ProtocolTests(unittest.TestCase):
             head_depth_mm=235.0,
             back_frontface_pct=93.0,
             profile_frontface_pct=95.0,
-            uv_anisotropy_p95=3.1,
-            uv_smear_pct=2.7,
+            uv_area_p95=3.1,
+            uv_area_smear_pct=2.7,
             oral_cavity_pct=84.0,
             mouth_stretch_p99=9.5,
             teeth_move_mm=22.0,
@@ -487,17 +547,25 @@ class ProtocolTests(unittest.TestCase):
             relight_lr_asym=127.0,
         )
         self.assertEqual(evaluate_gates(pbr_full)["verdict"], "5/5")
+        limit = dict(pbr_full, uv_area_p95=3.5, uv_area_smear_pct=15.0)
+        self.assertEqual(evaluate_gates(limit)["gate_uv"], 1)
+        self.assertEqual(evaluate_gates(dict(limit, uv_area_p95=3.5001))["gate_uv"], 0)
+        self.assertEqual(evaluate_gates(dict(limit, uv_area_smear_pct=15.01))["gate_uv"], 0)
+        stale = dict(limit, uv_anisotropy_p95=1.0, uv_smear_pct=0.0)
+        del stale["uv_area_p95"]
+        with self.assertRaisesRegex(ValueError, "surface-weighted"):
+            evaluate_gates(stale)
         self.assertEqual(evaluate_gates({**pbr_full, "eye_move_mm": 0})["gate_parts"], 0)
         baked = {**pbr_full, "dark_luma": 75.0, "relight_lr_rms": 12.0, "relight_lr_asym": 7.0}
         self.assertEqual(evaluate_gates(baked)["verdict"], "4/5")
-        tps = {**baked, "uv_anisotropy_p95": 10.5, "uv_smear_pct": 18.0, "has_3d_hair": 0}
+        tps = {**baked, "uv_area_p95": 10.5, "uv_area_smear_pct": 18.0, "has_3d_hair": 0}
         self.assertEqual(evaluate_gates(tps)["verdict"], "3/5")
         puppet = dict(
             head_depth_mm=90.0,
             back_frontface_pct=0.0,
             profile_frontface_pct=50.0,
-            uv_anisotropy_p95=5.0,
-            uv_smear_pct=9.0,
+            uv_area_p95=5.0,
+            uv_area_smear_pct=9.0,
             oral_cavity_pct=0.0,
             mouth_stretch_p99=150.0,
             teeth_move_mm=0.0,
@@ -725,6 +793,117 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Different regional PSNR masks"):
                 roster.collect(data)
 
+    def test_humanoit_tracks_use_only_their_neutral_source(self):
+        self.assertEqual(suite(humanoit=True), ("humanoit", HUMANOIT, HUMANOIT_ROOT))
+        with self.assertRaises(ValueError):
+            suite(projected=True, humanoit=True)
+        for actor in DEFAULTS:
+            for method, expected in (
+                ("humanoit-2d", [f"{actor}-v02-neutral-source.png"]),
+                ("humanoit-3d", [scan_paths(actor)[1].name, "001_+0_+0.png"]),
+            ):
+                paths = source_paths(actor, method)
+                self.assertTrue(all("local" not in p.relative_to(ROOT).parts for p in paths))
+                self.assertEqual([p.name for p in paths if p.suffix in (".png", ".glb")], expected)
+
+    def test_readiness_cli_selects_only_the_requested_track(self):
+        import check_readiness
+
+        for flag, name, method in (
+            ([], "benchmark", "manual"),
+            (["--projected"], "projected", "tps"),
+            (["--humanoit"], "humanoit", "humanoit-3d"),
+        ):
+            args = ["check_readiness.py", *flag, "--actor", "heartwing", "--method", method]
+            with patch.object(sys, "argv", args), patch.object(check_readiness, "check_track") as check:
+                check_readiness.main()
+                check.assert_called_once_with(ROOT / "scratch" / f"{name}-v2" / "heartwing" / method, "blender", False)
+
+    def test_humanoit_working_files_cannot_be_written_to_public_results(self):
+        import benchmark
+        import contextlib
+        import io
+
+        flags = ["benchmark.py", "run", "--humanoit", "--run-dir", str(HUMANOIT_ROOT / "renders")]
+        with patch.object(sys, "argv", flags), contextlib.redirect_stderr(io.StringIO()) as output:
+            with self.assertRaises(SystemExit):
+                benchmark.main()
+        self.assertIn("ignored local/ or scratch/", output.getvalue())
+
+    def test_humanoit_scan_receipts_require_automatic_grooming(self):
+        method = "humanoit-3d"
+        for actor in HUMANOIT:
+            folder = HUMANOIT_ROOT / "results" / actor / method
+            origin = json.loads((folder / "origin.json").read_text(encoding="utf-8"))
+            render = json.loads((folder / "render.json").read_text(encoding="utf-8"))
+            check_humanoit(actor, method, origin, render["asset"])
+            hair = origin["groom"]
+            for mutation in (
+                dict(inputs={}), dict(sha256="0" * 64), dict(recipe="stale"), dict(dimension="2d"),
+                dict(groom={}), dict(groom=hair | {"kind": "bob"}), dict(groom=hair | {"edits": 1}),
+                dict(groom=hair | {"recipe": "wrong"}), dict(groom=hair | {"vertices": 0}),
+                dict(scan=origin["scan"] | {"autoSolve": False}),
+                dict(groom=hair | {"mesh": hair["mesh"] | {"automaticPlacement": None}}),
+                dict(groom=hair | {"mesh": hair["mesh"] | {"automaticPlacement": False},
+                                   "fit": hair["fit"] | {"x": 3}}),
+                dict(groom=hair | {"fit": hair["fit"] | {"parting": 1}}),
+                dict(groom=hair | {"strands": 19_999}),
+                dict(groom=hair | {"mesh": hair["mesh"] | {"triangles": 200_001}}),
+            ):
+                with self.assertRaises(ValueError):
+                    check_humanoit(actor, method, origin | mutation, render["asset"])
+
+    def test_portrait_receipt_rejects_manual_offsets_without_private_media(self):
+        actor, method = "heartwing", portrait_scores.METHOD
+        sample = HUMANOIT_ROOT / "results" / actor / "humanoit-3d" / "origin.json"
+        origin = json.loads(sample.read_text(encoding="utf-8"))
+        origin.pop("scan")
+        origin["dimension"] = "2d"
+        origin["inputs"] = {f.name: sha(f) for f in source_paths(actor, method) if f.suffix == ".png"}
+        fit = dict(scale=100, height=100, depth=100, x=0, y=0, z=0, pitch=0, yaw=0,
+                   parting=0, follow=False, comb=False, bangs=False)
+        origin["groom"] = dict(kind="safe-hair", fit=fit, edits=0, strandOnly=True, strands=20_000,
+                               vertices=30_000, input="0" * 64,
+                               recipe=sha(HUMANOIT_ROOT / "hair-study/portrait.mjs"))
+        check_humanoit(actor, method, origin, origin["sha256"])
+        for key in ("x", "scale", "parting", "follow"):
+            origin["groom"]["fit"] = fit | {key: 1}
+            with self.assertRaisesRegex(ValueError, "Non-native"):
+                check_humanoit(actor, method, origin, origin["sha256"])
+
+    def test_portrait_hair_is_numbers_only_and_subject_to_the_same_gates(self):
+        experiment = roster.load_report(HUMANOIT_ROOT)
+        portrait_scores.review(HUMANOIT_ROOT, experiment, verify=True)
+        numbers = experiment["numbers"]
+        self.assertEqual(len(numbers["scores"]), 22)
+        self.assertEqual(numbers, portrait_scores.measurements(numbers))
+        sample = numbers["scores"][0]
+        decorated = dict(sample, image="private.png", render="pose.png", pixels=[1, 2], geometry={"x": 1})
+        self.assertEqual(portrait_scores.measurements(dict(numbers, scores=[decorated]))["scores"], [sample])
+
+        main = roster.load_report(ROOT / "benchmark")
+        eligible = roster.eligible(numbers["readiness"])
+        report = roster.view(main)
+        self.assertEqual({roster.key(r) for r in report.get("numbers", {}).get("readiness", [])}, eligible)
+        for folder in (HUMANOIT_ROOT, ROOT / "benchmark"):
+            for actor in HUMANOIT:
+                self.assertFalse(any((folder / "Media/images" / actor / portrait_scores.METHOD).rglob("*")))
+            visible = roster.view(roster.load_report(folder))
+            page = (folder / "RESULTS.md").read_text(encoding="utf-8")
+            for actor in HUMANOIT:
+                self.assertNotIn(portrait_scores.METHOD, visible["actors"][actor]["methods"])
+                label = f"{actor.title()} · Humanoit 2D (numbers only)"
+                shown = folder == HUMANOIT_ROOT or (actor, portrait_scores.METHOD) in eligible
+                self.assertEqual(label in page, shown)
+
+    def test_published_projections_fail_uv_independently_of_lighting(self):
+        checks = roster.load_report(EXPERIMENT)["readiness"]
+        self.assertEqual({(r["actor"], r["method"]) for r in checks},
+                         {(a, m) for a in ("heartwing", "skye") for m in ("tps", "proxy")})
+        for row in checks:
+            self.assertEqual(evaluate_gates(row)["gate_uv"], 0)
+            self.assertGreater(row["uv_area_p95"], 3.5)
+
     def test_comparison_includes_every_passing_rig_and_its_images(self):
         folder = ROOT / "benchmark"
         data = roster.load_report(folder)
@@ -756,7 +935,7 @@ class ProtocolTests(unittest.TestCase):
         roster.publish_tables(folder, data, verify=True)
 
     def test_experiments_show_all_three_psnr_values_in_the_first_table(self):
-        for folder in (EXPERIMENT, ROOT / "experiments/metahuman"):
+        for folder in (EXPERIMENT, HUMANOIT_ROOT, ROOT / "experiments/metahuman"):
             if not (folder / "data.js").exists():
                 continue
             text = (folder / "data.js").read_text(encoding="utf-8").strip()
@@ -779,7 +958,7 @@ class ProtocolTests(unittest.TestCase):
                     )
 
     def test_auxiliary_tables_are_collapsed_and_comparisons_are_current(self):
-        for folder in (ROOT / "benchmark", EXPERIMENT):
+        for folder in (ROOT / "benchmark", EXPERIMENT, HUMANOIT_ROOT):
             text = (folder / "data.js").read_text(encoding="utf-8").strip()
             data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
             report = tables_md(data)
@@ -787,10 +966,10 @@ class ProtocolTests(unittest.TestCase):
             visible = re.sub(r"<details>.*?</details>", "", report, flags=re.DOTALL)
             for label in ("Active probes", "Worst pair", "Teeth & eyes", "7-panel strip", "Regional PSNR"):
                 self.assertNotIn(label, visible)
-            if folder == EXPERIMENT:
+            if folder in (EXPERIMENT, HUMANOIT_ROOT):
                 self.assertNotIn("Neck Slip", visible)
                 self.assertNotIn("Selected frames", visible)
-                self.assertEqual(visible.count("diagnostic strip]"), 4)
+                self.assertEqual(visible.count("diagnostic strip]"), sum(len(g["animated"]) for g in data["actors"].values()))
                 self.assertEqual(data["comparison"], main_comparison(data["actors"]))
                 self.assertIn("*Heartwing · Manual v02*", visible)
                 self.assertIn("*Skye · MetaHuman MH.6*", visible)

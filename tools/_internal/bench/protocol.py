@@ -13,12 +13,13 @@ FACE_CSV = INPUTS / "controls/face/expressions-24fps.csv"
 ISO_CSV = INPUTS / "controls/face/isolated-52-24fps.csv"
 BODY_CSV = INPUTS / "controls/body/accurig-mixamo-24fps.csv"
 MANUAL = ROOT / "baselines/face/heartwing-animation-v02.blend"
-# Native baselines only. The public leaderboard merges the verified MH.6
-# experiment per character, including Skye, who has no manual baseline.
+# The main report also merges qualified experimental rigs per character.
 DEFAULTS = {"heartwing": ("manual", "rodin"), "skye": ("rodin",)}
 EXPERIMENT = ROOT / "experiments/projected-controls"
 PROJECTED_FILES = {"tps": "tps.blend", "proxy": "puppet-25d.blend"}
 PROJECTED = {actor: tuple(PROJECTED_FILES) for actor in DEFAULTS}
+HUMANOIT_ROOT = ROOT / "experiments/humanoit"
+HUMANOIT = {actor: ("humanoit-2d", "humanoit-3d") for actor in DEFAULTS}
 MOTION = {("heartwing", "manual"): ROOT / "local" / BODY_BASELINE.name}
 NECK_SECTORS = 72
 MODELS = json.loads((ROOT / "tools/benchmark-models.json").read_text(encoding="utf-8"))
@@ -33,6 +34,16 @@ FPS = 24
 # the exact in-plane degrees of freedom of an orthographic camera.
 VIEWS = [(0, 0), (-5, 0), (5, 0), (0, -5), (0, 5)]
 RADIUS = 3
+
+
+def suite(*, projected=False, humanoit=False):
+    if projected and humanoit:
+        raise ValueError("Choose one experimental report")
+    if humanoit:
+        return "humanoit", HUMANOIT, HUMANOIT_ROOT
+    if projected:
+        return "projected", PROJECTED, EXPERIMENT
+    return "benchmark", DEFAULTS, ROOT / "benchmark"
 
 
 def sha(path):
@@ -91,6 +102,22 @@ def scan_paths(actor):
 
 
 def source_paths(actor, method):
+    if method in HUMANOIT[actor]:
+        neutral = scan_paths(actor)[1] if method == "humanoit-3d" else None
+        inputs = (
+            [neutral, ROOT / "benchmark/Media/images" / actor / "rodin/native/001_+0_+0.png"]
+            if neutral
+            else [INPUTS / actor / f"intermediate/rodin/3d-modeling/neutral/{actor}-v02-neutral-source.png"]
+        )
+        return [
+            *inputs,
+            *([Path(__file__).parents[1] / "rodin_hair.py"] if neutral else []),
+            HUMANOIT_ROOT / "hair-study" / ("prepare_wig.py" if neutral else "portrait.mjs"),
+            HUMANOIT_ROOT / "fit.mjs",
+            HUMANOIT_ROOT / "adapter.py",
+            Path(__file__).with_name("experiment_checks.py"),
+            Path(__file__).with_name("blender_task.py"),
+        ]
     if method in PROJECTED_FILES:
         return [
             ROOT / "benchmark/Media/images/calibration/metahuman.png",
@@ -109,6 +136,59 @@ def source_paths(actor, method):
     raise ValueError(f"No source for {actor}/{method}")
 
 
+def humanoit_asset(actor, method):
+    if method not in HUMANOIT[actor]:
+        raise ValueError(f"Unexpected experiment: {actor}/{method}")
+    return ROOT / "local/humanoit" / f"{actor}-{method.removeprefix('humanoit-')}.glb"
+
+
+def check_humanoit(actor, method, origin, asset):
+    """Verify native fit receipts without fetching the private character pack."""
+    groom = origin.get("groom", {})
+    scan = method == "humanoit-3d"
+    recipe = HUMANOIT_ROOT / "hair-study" / ("prepare_wig.py" if scan else "portrait.mjs")
+    # Only the mesh solver can estimate offsets. If it declines an ambiguous
+    # placement, require the same untouched defaults as Hair Studio.
+    fit = groom.get("fit", {})
+    defaults = dict(scale=100, height=100, depth=100, x=0, y=0, z=0, pitch=0, yaw=0,
+                    parting=0, follow=scan, comb=False, bangs=False)
+    estimated_keys = set()
+    if scan:
+        mesh = groom.get("mesh", {})
+        automatic = mesh.get("automaticPlacement")
+        if (
+            not isinstance(automatic, bool) or not 0 < mesh.get("triangles", 0) <= 200_000
+            or mesh.get("flow") != [1024, 1024]
+        ):
+            raise ValueError(f"Invalid Humanoit placement or texture flow: {actor}")
+        defaults["up"] = "y"
+        if automatic:
+            estimated_keys = {"scale", "x", "y", "z", "yaw"}
+    if (fit.keys() != defaults.keys()
+            or any(fit[k] != defaults[k] for k in defaults.keys() - estimated_keys)):
+        raise ValueError(f"Non-native Humanoit hair settings: {actor}/{method}")
+    refs = {p.name: sha(p) for p in source_paths(actor, method) if p.suffix in (".glb", ".png")}
+    if (
+        origin["actor"] != actor
+        or method != "humanoit-" + origin["dimension"]
+        or origin["inputs"] != refs
+        or origin["sha256"] != asset
+        or origin["recipe"] != sha(HUMANOIT_ROOT / "fit.mjs")
+        or groom.get("kind") != ("mesh" if scan else "safe-hair")
+        or groom.get("recipe") != sha(recipe)
+        or len(groom.get("input", "")) != 64
+        or groom.get("edits") != 0
+        or groom.get("strandOnly") != (not scan)
+        or groom.get("strands") != 20_000
+        or groom.get("vertices", 0) <= 0
+        or origin["revision"] != "577032eaa47d7a0e7d3e17f314a07f1b88553ba8"
+        or scan != ("scan" in origin)
+        or (scan and (not origin["scan"].get("autoSolve")
+                      or origin["scan"]["refined"] or origin["scan"]["keypoints"] != 19))
+    ):
+        raise ValueError(f"Wrong Humanoit fit or neutral reference: {actor}/{method}")
+
+
 def render_dependencies(actor, method):
     """Pin the public dependencies; local template identity is checked during assembly."""
     code = Path(__file__).parent
@@ -117,7 +197,7 @@ def render_dependencies(actor, method):
         paths.extend([code / "donors.py", code.parent / "pbr.py"])
     else:
         paths.append(code / "rig.py")
-    if method in PROJECTED_FILES:
+    if method in PROJECTED_FILES or method in HUMANOIT[actor]:
         paths.extend(source_paths(actor, method))
     return {p.relative_to(ROOT).as_posix(): sha(p) for p in paths}
 

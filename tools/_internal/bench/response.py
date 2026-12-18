@@ -72,7 +72,7 @@ def eye_details(scores, lids, brows, *, verify=False):
     for row in scores:
         ref = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
         view = row["image"]
-        fields = {"brow_edge_px": eyebrows.visible_error(brows[ref], brows[view])}
+        fields = {"brow_contour_px": eyebrows.distance(brows[ref], brows[view])}
         for i, side in enumerate(("left", "right")):
             p, q = [(lids[name] or {}).get("apices", [None, None])[i] for name in (ref, view)]
             valid = p is not None and q is not None
