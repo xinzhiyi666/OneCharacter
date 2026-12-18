@@ -98,6 +98,13 @@ def collect(data):
                 if source["outlines"][ref] != data["outlines"][ref]:
                     raise ValueError(f"Different reference contour: {folder}/{ref}")
                 extra["outlines"][image] = source["outlines"][image]
+                for part in ("eyelids", "brows"):
+                    if part in data and part in source:
+                        if source[part][ref] != data[part][ref]:
+                            raise ValueError(f"Different reference {part} contours: {folder}/{ref}")
+                        extra.setdefault(part, {})[image] = source[part][image]
+                if "brows" in data and image in source.get("uncovered", {}):
+                    extra.setdefault("uncovered", {})[image] = source["uncovered"][image]
     for actor, group in groups.items():
         group["methods"] = [*group["animated"], *(m for m in actors[actor]["methods"] if m == "rodin")]
         group["video_dir"] = "comparison/" if group["animated"] != actors[actor]["animated"] else ""
@@ -113,6 +120,11 @@ def view(data):
     order = {(a, m): i for a, g in groups.items() for i, m in enumerate(g["methods"])}
     result = dict(data, actors=groups, landmarks={**data["landmarks"], **extra["landmarks"]})
     result["outlines"] = {**data["outlines"], **extra["outlines"]}
+    for part in ("eyelids", "brows"):
+        if part in data:
+            result[part] = {**data[part], **extra.get(part, {})}
+    if "uncovered" in extra:
+        result["uncovered"] = {**data.get("uncovered", {}), **extra["uncovered"]}
     for table in TABLES:
         combined = [r for r in data[table] + extra[table] if key(r) in order]
         result[table] = sorted(combined, key=lambda r: (r["actor"], order[key(r)]))
@@ -124,10 +136,13 @@ def media(extra):
     for row in extra["scores"]:
         actor, method = key(row)
         folder = ROOT / extra["actors"][actor]["reports"][method]
-        for name, digest in (("image", "sha256"), ("render", "render_sha256")):
-            rel = row[name]
+        stills = [(row["image"], row["sha256"]), (row["render"], row["render_sha256"])]
+        review = extra.get("uncovered", {}).get(row["image"])
+        if review:
+            stills.append((review["image"], review["sha256"]))
+        for rel, digest in stills:
             if (not Path(rel).is_relative_to(f"Media/images/{actor}/{method}")
-                    or ".." in Path(rel).parts or sha(folder / rel) != row[digest]):
+                    or ".." in Path(rel).parts or sha(folder / rel) != digest):
                 raise ValueError(f"Invalid comparison image: {folder}/{rel}")
             yield rel, folder / rel
     for actor, group in extra["actors"].items():
@@ -143,7 +158,7 @@ def media(extra):
 def publish_tables(dest, data, *, verify=False):
     """Provide the actual cross-method rows for downloads without overwriting native CSVs."""
     from .audit import check_table
-    from .sheets import calibration_sheet, comparison_sheets
+    from .sheets import brow_sheet, calibration_sheet, comparison_sheets, eyelid_sheet
 
     report = view(data)
     for rel, source in media(data["comparison"]):
@@ -163,6 +178,11 @@ def publish_tables(dest, data, *, verify=False):
             columns.append((report["names"][method], dest, selected))
         if columns:
             comparison_sheets(dest / "Media/images", actor, report["cues"], columns, report["outlines"], verify=verify)
+            if "eyelids" in report:
+                eyelid_sheet(dest / "Media/images", actor, report["cues"], columns, report["eyelids"], verify=verify)
+            if "brows" in report:
+                brow_sheet(dest / "Media/images", actor, report["cues"], columns, report["brows"],
+                           uncovered=report.get("uncovered"), verify=verify)
             calibration_sheet(dest, actor, group, report["scores"], report["names"], verify=verify)
     for table in TABLES:
         if table == "archived":

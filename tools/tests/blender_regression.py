@@ -153,8 +153,16 @@ def check_attachment(actor):
     assert all(name in keys.key_blocks for name in targets()[0])
     assert keys.animation_data.drivers and all(fc.driver.is_valid for fc in keys.animation_data.drivers)
     hair, = [o for o in meshes if o.name.endswith(" | Hair")]
-    assert "CC_Base_Head" in hair.vertex_groups
-    assert ("CC_Base_Spine02" in hair.vertex_groups) == (actor == "skye")
+    # Both cuts now blend the nape into the neck and torso. Empty groups do not count.
+    head, neck, spine = (hair.vertex_groups[name].index for name in (
+        "CC_Base_Head", "CC_Base_NeckTwist01", "CC_Base_Spine02"
+    ))
+    weights = np.zeros((len(hair.data.vertices), len(hair.vertex_groups)), np.float32)
+    for vertex in hair.data.vertices:
+        for group in vertex.groups:
+            weights[vertex.index, group.group] = group.weight
+    assert np.allclose(weights.sum(axis=1), 1, rtol=0, atol=1e-5), actor
+    assert weights[:, neck].max() > 0, actor
     graph = bpy.context.evaluated_depsgraph_get()
 
     def posed(obj):
@@ -165,6 +173,8 @@ def check_attachment(actor):
         return coords @ matrix[:3, :3].T + matrix[:3, 3]
 
     before = [posed(obj) for obj in (face, hair)]
+    height = before[1][:, 2]
+    assert weights[height.argmax(), head] == 1 and weights[height.argmin(), spine] > 0, actor
     bone = rig.pose.bones["CC_Base_Head"]
     bone.rotation_mode = "XYZ"
     bone.rotation_euler.z += .35

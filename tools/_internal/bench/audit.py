@@ -34,7 +34,7 @@ from .protocol import (
     targets,
 )
 from .references import coefficients, images, load_image, oval
-from .response import outlines, response_table, responses, verify_landmarks, viewer_landmarks
+from .response import outlines, response_table, responses, verify_eye_outlines, verify_landmarks, viewer_landmarks
 from .scores import ssim
 from .summary import body_table, image_table, main_comparison, temporal
 from .video import synced_playback
@@ -302,6 +302,7 @@ def verify(dest, *, projected=False):
         check_table(dest, name, data[name])
     check_table(dest, "summary", image_table(data["scores"]))
     points = verify_landmarks(dest, data["scores"])
+    verify_eye_outlines(dest, data)
     if data["outlines"] != outlines(dest, data["scores"], verify=True):
         raise ValueError("Report contours do not match the archived jaw traces")
     if data["landmarks"] != viewer_landmarks(points, data["scores"]):

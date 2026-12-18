@@ -1,12 +1,12 @@
 {
   "version": "5.2.0 LTS",
   "optix": true,
-  "asset": "f6d254e50239e6acda85005fe9cb110eaa6216a653e49dad3e328430a61db4ac",
+  "asset": "58c4be7f7984f37fe783ebb3e9f948b52d3ba01756f55c8b69b6c9b3722372a2",
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "c47a8b8ea75c2d43f604286b6c5a4c0fe41bdc9162ee0fc7095e6fd21c580de5",
-    "benchmark/calibration.json": "4b5617a415db605498aeb073356e6a78571215a116213310b4ec4582da2c4388",
+    "benchmark/Media/images/calibration/metahuman.png": "ef8247756c73800ebc14edfe304ac70bf73034b935e0796e284edcb087e01b9f",
+    "benchmark/calibration.json": "e0e8bc1bebd94e2b49eff871646242b3b1b1cde29c17c2ea18a045ee6ecd061d",
     "benchmark/Media/images/heartwing/ref/01.png": "6b32f02806db025ed5da01d4bc3f743e70fffb59b28f2f0c1baf690d67ee1749",
     "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",

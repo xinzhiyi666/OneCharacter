@@ -6,7 +6,7 @@ import numpy as np
 from common import ROOT
 from _internal.bench import markdown
 from _internal.bench.references import load_image
-from _internal.bench.sheets import comparison_sheets, draw_contours
+from _internal.bench.sheets import brow_sheet, comparison_sheets, draw_contours, eyelid_sheet
 
 BASE = ROOT / "benchmark"
 NAME = "metahuman"
@@ -117,7 +117,7 @@ def viewer(dest, doc):
   $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.png';
   $('blink-detail').href='Media/images/'+actor+'-eyes.png';
   if(method==='all'){
-    for(const key of Object.keys(names)){
+    for(const key of ['manual','rodin']){
       const row=DATA.comparison.pictures.find(r=>r.actor===actor&&r.cue===cue&&r.method===key);
       if(!row) continue;
       const src=repo+'benchmark/'+row.image;
@@ -125,7 +125,9 @@ def viewer(dest, doc):
       DATA.outlines[src]=row.outline;
       const support=row.supported?'':' · <span class="warn">No tongue</span>';
       const frame=row.frame==null?'Static scan':'F'+row.frame;
-      pictures.push(image(src,names[key],fmt(row.psnr)+' dB',frame+support+localScores(row),mask(pose)+'.png'));
+      const tile=image(src,names[key],fmt(row.psnr)+' dB',frame+support+localScores(row),mask(pose)+'.png');
+      if(key==='manual')pictures.splice(1,0,tile);
+      else pictures.push(tile);
     }
   }
 """
@@ -144,7 +146,9 @@ tabs($('playback'),clips,clip,playback);"""
             '<a id="jaw-sheet" target="_blank" rel="noopener">Outlines</a>\n'
             '<label>Detail <select'
         ),
-        "  const settings=[];": "  const settings=[];" + references,
+        "  $('frames').style.setProperty('--n',pictures.length);": (
+            references + "  $('frames').style.setProperty('--n',pictures.length);"
+        ),
         "Camera settings and native renders": "MetaHuman camera settings and native renders",
         "tabs($('playback'),{expressions:'Expressions',release:'Laugh release · ¼×'},clip,playback);": clips,
         "scrub.max=k==='expressions'?287:24;": "scrub.max={expressions:287,release:24,'isolated-52':1299,'accurig-mixamo':2045}[k];",
@@ -195,6 +199,7 @@ def present(dest, data):
             if method == NAME:
                 cells[0] = "**" + cells[0] + "**"
             lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(markdown.eye_details(data))
     lines.extend(
         [
             "",
@@ -224,6 +229,11 @@ def present(dest, data):
         lines_by_image = {r["image"]: r["outline"] for r in comparison["pictures"]}
         lines_by_image.update(data["outlines"])
         comparison_sheets(dest / "Media/images", actor, data["cues"], columns, lines_by_image)
+        if "eyelids" in data:
+            eyelid_sheet(dest / "Media/images", actor, data["cues"], columns, data["eyelids"])
+        if "brows" in data:
+            brow_sheet(dest / "Media/images", actor, data["cues"], columns, data["brows"],
+                       uncovered=data.get("uncovered"))
         manual = baselines.get("manual")
         if manual:
             paired_regions(dest, actor, records, manual, lines_by_image)
@@ -244,7 +254,9 @@ def present(dest, data):
                 *markdown.calibration_details(data, actor),
                 f"[Face comparison](Media/images/{actor}-comparison.png) | "
                 f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
-                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)",
+                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)"
+                + (f" | [Eye contours](Media/images/{actor}-eye-contours-comparison.png)" if "eyelids" in data else "")
+                + (f" | [Brow contours](Media/images/{actor}-brow-contours-comparison.png)" if "brows" in data else ""),
                 "",
                 *(
                     [f"[Manual vs MetaHuman: all regional scores](Media/images/{actor}-regions.png)", ""]

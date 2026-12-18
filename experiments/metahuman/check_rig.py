@@ -9,7 +9,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import LOCAL
-from eyelashes import STRAND_VERTICES
+from eyelashes import RIMS, STRAND_VERTICES, lid_quads, margin
 from _internal.bench import protocol as oc
 from _internal.bench.rig import xyz
 from _internal.characters import FULL_BODY
@@ -60,12 +60,32 @@ def check_coverage(head, dg, eye):
     skin = BVHTree.FromPolygons(coords, tri[slots == 0], all_triangles=True)
     # In head space -Y faces forward. Check oblique views too: the
     # cornea can clear the front of the lid but poke through a corner.
-    for yaw in (-68, -32, 0, 32, 68):
+    for yaw in (-68, -55, -32, 0, 32, 55, 68):
         angle = np.radians(yaw)
         direction = (np.sin(angle), -np.cos(angle), 0)
         for point in coords[eye]:
             if skin.ray_cast(point, direction)[0] is None:
                 raise ValueError(f"Exposed cornea through closed lid at {point}, yaw {yaw}")
+
+
+def check_fold(head, dg, blink_side, amount):
+    """The active lid darkens along its own crease, not the other eye's."""
+    nodes = head.data.materials[0].evaluated_get(dg).node_tree.nodes
+    for side in RIMS:
+        name = "LidFold" + side
+        mask, = (n for n in nodes if n.type == "ATTRIBUTE" and n.attribute_name == name)
+        gate, = mask.outputs["Fac"].links
+        value = gate.to_node.inputs[1].default_value
+        expected = (1 - amount) ** 2 if side == blink_side else 1
+        if not np.isclose(value, expected, atol=1e-5):
+            raise ValueError(f"{name} at {blink_side} blink {amount}: {value} instead of {expected}")
+        name = "SkinBlink" + side
+        tint, = (n for n in nodes if n.type == "ATTRIBUTE" and n.attribute_name == name)
+        link, = tint.outputs["Color"].links
+        value = link.to_node.inputs[0].default_value
+        expected = amount**2 * (3 - 2 * amount) if side == blink_side else 0
+        if not np.isclose(value, expected, atol=1e-5):
+            raise ValueError(f"{name} at {blink_side} blink {amount}: {value} instead of {expected}")
 
 
 def check_eyes(head, dg):
@@ -74,7 +94,9 @@ def check_eyes(head, dg):
     # Centering millimetre coordinates at world head height loses precision
     # in float32 across hundreds of vertices.
     rest = xyz(head.evaluated_get(dg).data.vertices, head.matrix_world).astype(np.float64)
-    ids = np.unique([v for f in head.data.polygons if f.material_index == 4 for v in f.vertices])
+    tri, slots = triangles(head.data)
+    quads = lid_quads(tri[slots == 0])
+    ids = np.unique(tri[slots == 4])
     if not len(ids):
         raise ValueError("No eyeballs in packed head")
     lid = np.ones(len(rest), dtype=bool)
@@ -112,10 +134,20 @@ def check_eyes(head, dg):
             worst = max(worst, error)
             for name in channels:
                 keys.key_blocks[name + side].value = 0.0
-        keys.key_blocks["eyeBlink" + side].value = 1.0
-        keys.update_tag()
-        dg.update()
-        closed = xyz(head.evaluated_get(dg).data.vertices, head.matrix_world)
+        # Paired lash roots measure progress, not closure: the two margins
+        # have thickness. The ray tests below check actual coverage.
+        upper, lower = (margin(quads, seed)[3:14] for seed in RIMS[side])
+        previous = rest[upper, 2] - rest[lower, 2]
+        for amount in (0.25, 0.5, 0.75, 1.0):
+            keys.key_blocks["eyeBlink" + side].value = amount
+            keys.update_tag()
+            dg.update()
+            check_fold(head, dg, side, amount)
+            closed = xyz(head.evaluated_get(dg).data.vertices, head.matrix_world)
+            gap = closed[upper, 2] - closed[lower, 2]
+            if not (gap < previous).all():
+                raise ValueError(f"{side} blink reverses or stalls at {amount}")
+            previous = gap
         check_coverage(head, dg, own)
         for channel in ("eyeLookUp", "eyeLookDown", "eyeLookIn", "eyeLookOut", "eyeWide"):
             control = keys.key_blocks[channel + side]
@@ -128,9 +160,80 @@ def check_eyes(head, dg):
             check_coverage(head, dg, own)
             control.value = 0.0
         keys.key_blocks["eyeBlink" + side].value = 0.0
+    # A brow or cheek corrective can open a slit even if blink by itself
+    # passes. Exercise both lids with the other expression channels live.
+    names, _, cues, peaks = oc.targets()
+    for cue, pose in zip(cues, peaks, strict=True):
+        for name, value in zip(names, pose, strict=True):
+            keys.key_blocks[name].value = 1.0 if name.startswith("eyeBlink") else float(value)
+        keys.update_tag()
+        dg.update()
+        try:
+            check_coverage(head, dg, ids)
+        except ValueError as exc:
+            raise ValueError(f"Blink during {cue}: {exc}") from exc
+    for name in names:
+        keys.key_blocks[name].value = 0.0
     keys.update_tag()
     dg.update()
     print("Maximum eye rigidity error (mm):", worst)
+
+
+def check_incisors(head, dg):
+    """A unilateral smile must not shear or displace either dental arch."""
+    tri, slots = triangles(head.data)
+    teeth = np.unique(tri[slots == 1])
+    keys = head.data.shape_keys
+    poses = []
+    keys.key_blocks["jawOpen"].value = 0.73
+    for side in ("Left", "Right"):
+        smile = keys.key_blocks["mouthSmile" + side]
+        smile.value = 1.0
+        keys.update_tag()
+        dg.update()
+        poses.append(xyz(head.evaluated_get(dg).data.vertices, head.matrix_world)[teeth])
+        smile.value = 0.0
+    keys.key_blocks["jawOpen"].value = 0.0
+    keys.update_tag()
+    dg.update()
+    error = np.linalg.norm(poses[0] - poses[1], axis=1).max()
+    if not np.isfinite(error) or error > 0.002:
+        raise ValueError(f"Changing smile side moved the teeth by {error} mm")
+
+
+def check_tongue_clearance(head, dg):
+    """Test lip clearance at partial extension, including a solitary tongueOut signal."""
+    mesh = head.data
+    tri, slots = triangles(mesh)
+    uv = np.empty((len(mesh.loops), 2), np.float32)
+    mesh.uv_layers.active.data.foreach_get("uv", uv.ravel())
+    # Same tongue island as finish.tongue_pose; the material also covers the throat.
+    tongue = tri[(slots == 2) & (uv.reshape(-1, 3, 2)[:, :, 0].mean(axis=1) < 0.45)]
+    if not len(tongue):
+        raise ValueError("Missing tongue surface")
+    keys = mesh.shape_keys
+    coords = np.empty((len(mesh.vertices), 3), np.float32)
+    keys.key_blocks["Basis"].data.foreach_get("co", coords.ravel())
+    # -Y is forward in this head. Include the lips and inner cheeks up to
+    # 4 cm behind the resting tip, not the template's tongue/throat junction.
+    skin = tri[slots == 0]
+    lips = skin[coords[skin, 1].min(axis=1) <= coords[tongue, 1].min() + 0.04]
+    if not len(lips):
+        raise ValueError("Missing lip surface")
+    for opening in (0, 0.36, 0.5):
+        for amount in np.linspace(0, 1, 33):
+            keys.key_blocks["tongueOut"].value = amount
+            keys.key_blocks["jawOpen"].value = opening * amount
+            keys.update_tag()
+            dg.update()
+            head.evaluated_get(dg).data.vertices.foreach_get("co", coords.ravel())
+            oral = BVHTree.FromPolygons(coords, tongue, all_triangles=True)
+            rim = BVHTree.FromPolygons(coords, lips, all_triangles=True)
+            if oral.overlap(rim):
+                raise ValueError(f"Tongue crosses lip region: tongueOut={amount}, jawOpen={opening * amount}")
+    keys.key_blocks["tongueOut"].value = keys.key_blocks["jawOpen"].value = 0
+    keys.update_tag()
+    dg.update()
 
 
 def check(actor):
@@ -145,6 +248,9 @@ def check(actor):
     if any(keys.key_blocks[n].value != 0 for n in names):
         raise ValueError("Saved neutral master opens with active expression controls")
     check_eyes(source, dg)
+    check_incisors(source, dg)
+    if actor == "heartwing":
+        check_tongue_clearance(source, dg)
     expected = {}
     for i in range(0, 288, 9):
         for name, val in zip(names, poses[i], strict=True):

@@ -52,7 +52,8 @@ def measure(args, actor, out):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("stage", choices=["reproduce", "build", "measure", "rescore", "review", "report", "verify", "replay", "all"])
+    cli.add_argument("stage", choices=["reproduce", "build", "measure", "rescore", "eye-fit", "eye-check", "brows", "review",
+                                       "report", "verify", "replay", "all"])
     cli.add_argument("--ue", type=Path, help="UE 5.6 installation for build or reproduce")
     cli.add_argument("--compiler", help="Optional MSVC version for the UE module")
     cli.add_argument("--actor", nargs="+", choices=ACTORS, default=ACTORS)
@@ -113,6 +114,16 @@ def main():
         blender(args, "build.py", "--actor", *args.actor)
     for actor in args.actor:
         out = root / actor / "metahuman"
+        if args.stage == "eye-check":
+            from eye_check import check
+
+            check(out)
+            continue
+        if args.stage == "eye-fit":
+            from alignment import diagnose
+
+            diagnose(out)
+            continue
         if args.stage == "replay":
             from report import replay_cameras
 
@@ -120,6 +131,8 @@ def main():
             continue
         if args.stage in ("measure", "rescore", "all"):
             measure(args, actor, out)
+        if args.stage in ("brows", "review", "all"):
+            blender(args, "worker.py", out, "brows")
         if args.stage == "build":
             blender(args, "animate.py", out, "--save-only")
         elif args.stage in ("review", "all"):

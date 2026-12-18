@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from . import contours
+from . import contours, eyebrows, eyelids
 from .camera import psnr
 from .protocol import MODEL_HASH, dump, read, sha
 from .references import detector, load_image
@@ -18,11 +18,12 @@ def response_rows(scores):
     return [r for r in scores if r["mode"] == "joint" and not r["cue"].startswith("10")]
 
 
-def landmark_cache(dest, scores, *, actors=()):
+def landmark_cache(dest, scores, *, actors=(), diagnostics=()):
     # The normalized references are detected again after cropping. Record
     # their coordinates and those from both winning and fixed-camera frames.
     # An identity may have its first eligible rig in an external report.
     paths = {f"Media/images/{a}/ref/{i:02}.png" for a in actors for i in range(1, 12)}
+    paths.update(diagnostics)
     for r in scores:
         paths.add(r["image"])
         paths.add(f"Media/images/{r['actor']}/ref/{r['cue'][:2]}.png")
@@ -40,29 +41,93 @@ def landmark_cache(dest, scores, *, actors=()):
             }
             if name in displayed:
                 detections[name]["jaw"] = points[contours.JAW].round(5).tolist() if points is not None else None
+                detections[name]["lids"] = eyelids.seeds(points)
+                detections[name]["iris"] = points[eyelids.IRIS_INDICES].round(5).tolist() if points is not None else None
+                detections[name]["brows"] = eyebrows.seeds(points)
     dump(dest / "results/landmarks.json",
-         dict(model=MODEL_HASH, indices=LANDMARKS, jaw_indices=contours.JAW, detections=detections))
+         dict(model=MODEL_HASH, indices=LANDMARKS, jaw_indices=contours.JAW,
+              lids_indices=eyelids.INDICES, iris_indices=eyelids.IRIS_INDICES,
+              brows_indices=eyebrows.INDICES, detections=detections))
 
 
 def outlines(dest, scores, *, verify=False):
-    """Replay shape measurements from the same archived pixels and independent jaw seeds."""
+    return _outlines(dest, scores, "jaw", contours, contours.JAW, "contour_px", verify)
+
+
+def eye_outlines(dest, scores, *, verify=False):
+    return _outlines(dest, scores, "lids", eyelids, eyelids.INDICES, "eye_contour_px", verify)
+
+
+def brow_outlines(dest, scores, uncovered=None):
+    # Hair-hidden renders can reveal an outline but not evidence for a hidden tip.
+    traces = _trace_images(dest, scores, "brows", eyebrows, eyebrows.INDICES)
+    for path, view in (uncovered or {}).items():
+        traces[path] = eyebrows.with_hair(load_image(dest / path), load_image(dest / view["image"]), view["trace"])
+    return traces
+
+
+def eye_details(scores, lids, brows, *, verify=False):
+    """Keep signed peak errors and independent drawing/render visibility per screen side."""
+    has_glints = any(t and "glints" in t for t in lids.values())
+    for row in scores:
+        ref = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
+        view = row["image"]
+        fields = {"brow_edge_px": eyebrows.visible_error(brows[ref], brows[view])}
+        for i, side in enumerate(("left", "right")):
+            p, q = [(lids[name] or {}).get("apices", [None, None])[i] for name in (ref, view)]
+            valid = p is not None and q is not None
+            fields[f"apex_{side}_dx"] = round((q[0] - p[0]) * (2 * i - 1), 2) if valid else ""
+            fields[f"apex_{side}_dy"] = round(q[1] - p[1], 2) if valid else ""
+            if has_glints:
+                fields[f"glint_{side}"] = "/".join(
+                    lids[name]["glints"][i] if lids[name] else "unclear" for name in (ref, view)
+                )
+        if verify:
+            if any(row.get(key) != value for key, value in fields.items()):
+                raise ValueError(f"Wrong eye detail for {view}")
+        else:
+            row.update(fields)
+
+
+def _trace_images(dest, scores, region, tracer, indices):
+    """Replay from archived pixels and each image's independent landmark seeds."""
     cache = read(dest / "results/landmarks.json")
-    if cache["jaw_indices"] != contours.JAW:
-        raise ValueError("Wrong jaw landmark protocol")
-    paths = {s["image"] for s in scores}
-    paths.update(f"Media/images/{s['actor']}/ref/{s['cue'][:2]}.png" for s in scores)
-    paths.update(p for p in cache["detections"] if "/ref/" in p)
-    lines = {p: contours.trace(load_image(dest / p), cache["detections"][p]["jaw"]) for p in sorted(paths)}
+    if cache.get(region + "_indices") != indices:
+        raise ValueError(f"Wrong {region} landmark protocol")
+    records = viewer_landmarks(cache["detections"], scores)
+    if region == "lids" and "iris_indices" in cache:
+        if cache["iris_indices"] != eyelids.IRIS_INDICES:
+            raise ValueError("Wrong iris landmark protocol")
+        for record in records.values():
+            if "iris" not in record or (record["iris"] is None) != (record["lids"] is None):
+                raise ValueError("Missing paired iris and eyelid seeds")
+        return {p: eyelids.trace(load_image(dest / p), record["lids"], record["iris"]) for p, record in records.items()}
+    return {p: tracer.trace(load_image(dest / p), record[region]) for p, record in records.items()}
+
+
+def _outlines(dest, scores, region, tracer, indices, field, verify):
+    lines = _trace_images(dest, scores, region, tracer, indices)
     for row in scores:
         source = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
-        value = contours.distance(lines[source], lines[row["image"]])
+        value = tracer.distance(lines[source], lines[row["image"]])
         if verify:
-            actual = row["contour_px"]
+            actual = row[field]
             if (actual == "") != (value == "") or (value != "" and not abs(actual - value) <= 1e-6):
-                raise ValueError(f"Wrong contour distance for {row['image']}")
+                raise ValueError(f"Wrong {field} for {row['image']}")
         else:
-            row["contour_px"] = value
+            row[field] = value
     return lines
+
+
+def verify_eye_outlines(dest, data):
+    if "brows" in data and data["brows"] != brow_outlines(dest, data["scores"], data.get("uncovered")):
+        raise ValueError("Report brow traces differ from the archived images")
+    # Older archives have neither eye loops nor an eye-contour column.
+    if "eyelids" in data or any("eye_contour_px" in row for row in data["scores"]):
+        if data.get("eyelids") != eye_outlines(dest, data["scores"], verify=True):
+            raise ValueError("Report eye outlines differ from the archived measurements")
+        if "brows" in data:
+            eye_details(data["scores"], data["eyelids"], data["brows"], verify=True)
 
 
 def motion(rest, posed):

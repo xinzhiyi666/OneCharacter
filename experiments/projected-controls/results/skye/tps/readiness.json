@@ -2,8 +2,8 @@
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "c47a8b8ea75c2d43f604286b6c5a4c0fe41bdc9162ee0fc7095e6fd21c580de5",
-    "benchmark/calibration.json": "4b5617a415db605498aeb073356e6a78571215a116213310b4ec4582da2c4388",
+    "benchmark/Media/images/calibration/metahuman.png": "ef8247756c73800ebc14edfe304ac70bf73034b935e0796e284edcb087e01b9f",
+    "benchmark/calibration.json": "e0e8bc1bebd94e2b49eff871646242b3b1b1cde29c17c2ea18a045ee6ecd061d",
     "benchmark/Media/images/skye/ref/01.png": "44ae15362f2b854f1f3154cdaa42799db0f661594ddf7cedfa22a620a54483e6",
     "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
@@ -23,56 +23,56 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        216.30023193359375,
-        344.04840087890625
+        209.81265258789062,
+        339.517333984375
       ],
       "13": [
-        258.5850830078125,
-        343.50830078125
+        257.70587158203125,
+        338.93951416015625
       ],
       "14": [
-        258.4403076171875,
-        365.5247802734375
+        258.3746032714844,
+        370.9730529785156
       ],
       "308": [
-        294.5462646484375,
-        342.99505615234375
+        301.105712890625,
+        340.1076354980469
       ]
     },
     "box_m": [
-      0.0017176628112792968,
-      1.6801798820495606,
-      1.665129554271698
+      0.0013946935534477232,
+      1.683303076028824,
+      1.661405149102211
     ]
   },
-  "probe": "263e53f5047f7e12bde57009d830424ce85fff4dfe716b74b16c9d2b567d0be3",
+  "probe": "72608f8dea14f07a3e1dcdb56edf0c2d7325ce76208db5e48f1f3f0780bc9c04",
   "geometry": {
     "actor": "skye",
     "method": "tps",
-    "asset": "be1399320b57c47caf608244dcdebcc90886de5dda17cc81edf1ba51149066f0",
+    "asset": "34ac365643b7fd91484d1c7371cbeb4fd8577932c4703682668105a08bd3951d",
     "engine": "5.2.0 LTS",
     "optix": true,
-    "head_depth_mm": 196.21,
-    "back_frontface_pct": 91.85,
+    "head_depth_mm": 196.22,
+    "back_frontface_pct": 93.05,
     "profile_frontface_pct": 100.0,
-    "uv_anisotropy_med": 1.7684,
-    "uv_anisotropy_p95": 12.1019,
-    "uv_smear_pct": 17.82,
+    "uv_anisotropy_med": 1.7633,
+    "uv_anisotropy_p95": 11.1073,
+    "uv_smear_pct": 16.93,
     "uv_map": "Neutral projection",
-    "oral_cavity_pct": 83.33,
-    "oral_depth_mm": 18.73,
+    "oral_cavity_pct": 89.71,
+    "oral_depth_mm": 9.61,
     "oral_samples": 768,
-    "oral_registered_hits": 610,
+    "oral_registered_hits": 675,
     "oral_overlay_hits": 0,
-    "oral_jaw_delta_mm": 6.56,
-    "oral_tongue_delta_mm": 3.03,
-    "mouth_stretch_p99": 2.691,
+    "oral_jaw_delta_mm": 3.83,
+    "oral_tongue_delta_mm": 15.96,
+    "mouth_stretch_p99": 2.853,
     "teeth_move_mm": 21.87,
     "eye_left_mm": 8.56,
     "eye_right_mm": 9.62,
     "eye_move_mm": 8.56,
-    "tongue_move_mm": 36.69
+    "tongue_move_mm": 46.0
   },
-  "strip": "14f6a9a0ad9a18b7272c412add699e39daca5505c5bc78a3f7b7a6e8028d39dd",
-  "mask": "574611278ee53b2e275612b9bb8f4e20b6221165de41def181f5f0baf48c9897"
+  "strip": "1ae0b731ad5545b0ddd1389821bf9e7ad4e0c116099a7e8a2d851cec29c45df3",
+  "mask": "ad274895b1e68e90d2d13abf5185bdec2ff5c7b0b6c59dfd0ec37bb7108d7667"
 }

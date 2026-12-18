@@ -17,6 +17,34 @@ def pct(data, key, p=95):
     return float(np.percentile([float(r[key]) for r in data], p)) if data else None
 
 
+def _eye_details(rows):
+    if "apex_left_dx" not in rows[0]:
+        return {}
+    # Take absolute errors before averaging. Neither side cancels the other;
+    # a blink or an unresolved peak contributes no point, not a perfect score.
+    pairs = [
+        (r[f"apex_{side}_dx"], r[f"apex_{side}_dy"])
+        for r in rows for side in ("left", "right") if r[f"apex_{side}_dx"] not in (None, "")
+    ]
+    dx, dy = np.abs(np.asarray(pairs, dtype=float)).mean(axis=0).tolist() if pairs else (None, None)
+    result = dict(apex_x_px=dx, apex_y_px=dy, apex_count=len(pairs), brow_edge_px=avg(rows, "brow_edge_px"))
+    if "glint_left" in rows[0]:
+        # Score both sides independently of apex visibility. A rig that
+        # closes an eye in an open reference cannot escape the denominator.
+        matches = count = closed = 0
+        for r in rows:
+            for side in ("left", "right"):
+                ref, view = r[f"glint_{side}"].split("/")
+                if ref == "closed":
+                    closed += 1
+                elif "unclear" not in (ref, view):
+                    matches += ref == view
+                    count += 1
+        result.update(glint_matches=matches, glint_count=count, glint_closed=closed,
+                      glint_unresolved=2 * len(rows) - closed - count)
+    return result
+
+
 def image_table(data):
     all_ids = set(range(1, 12))
     sets = {
@@ -61,8 +89,11 @@ def image_table(data):
                         "eyes_ssim",
                         "eyes_lpips",
                         "contour_px",
+                        "eye_contour_px",
                     )
+                    if k != "eye_contour_px" or k in selected[0]
                 },
+                **_eye_details(selected),
             )
 
 
@@ -77,7 +108,7 @@ def main_comparison(actors, *, native_only=False):
     methods = ("manual", "rodin") if native_only else ("manual", "metahuman")
     fields = {
         "summary": ("psnr", "ssim", "lpips", "nme", "eyes_psnr", "eyes_ssim", "eyes_lpips", "contour_px",
-                    "raw_psnr"),
+                    "raw_psnr", "eye_contour_px"),
         "response": ("gain_db", "delta_nme"),
         "temporal": ("residual_p95_mm", "warp_max"),
         "readiness": ("gates_passed",),
@@ -94,6 +125,8 @@ def main_comparison(actors, *, native_only=False):
                 if row["method"] == "rodin":
                     record["count"] = int(row["count"])
             for key in columns:
+                if key == "eye_contour_px" and key not in row:
+                    continue
                 record[key] = float(row[key]) if row[key] else None
             table.append(record)
         tables[name] = table

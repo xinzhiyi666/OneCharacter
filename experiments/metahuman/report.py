@@ -10,7 +10,8 @@ import numpy as np
 from common import RECIPE, ROOT, RIGS, neutral, provenance
 from review import clip_hashes, sync_outputs, verify_clips
 from _internal.characters import BOUND_BODY
-from _internal.bench import audit, camera, contours, diagnostics, protocol as oc, publish, readiness, regions, response, summary
+from _internal.bench import audit, camera, contours, diagnostics, eyebrows, eyelids, protocol as oc, publish, readiness, regions, response, summary
+from _internal.bench.sheets import brow_sheet, eyelid_sheet
 from _internal.bench.photometry import lookup
 from _internal.bench.references import load_image, write_image
 from _internal.bench.video import TITLES
@@ -124,6 +125,39 @@ def eye_sheet_hashes(dest, actors):
     return {actor: oc.sha(dest / "Media/images" / f"{actor}-eyes.png") for actor in actors}
 
 
+def uncovered_path(row):
+    return f"Media/images/{row['actor']}/{NAME}/uncovered/{row['cue'][:2]}.png"
+
+
+def archive_uncovered(out, dest, chosen):
+    """Use the winner's exact camera and color transform. Never fit the bare brow."""
+    folder = out / "uncovered"
+    rendered = oc.read(folder / "index.json")
+    if rendered["render"] != oc.sha(out / "frames/index.json"):
+        raise ValueError(f"Stale hair-hidden renders: rerun review for {out.parent.name}")
+    calibration = oc.read(out / "calibration.json")
+    lut = lookup(calibration["color"])
+    for row in chosen:
+        raw = folder / Path(row["render"]).name
+        if rendered["files"].get(raw.name) != oc.sha(raw):
+            raise ValueError(f"Missing or stale hair-hidden camera: rerun review for {raw}")
+        matrix = camera.compose(np.asarray(calibration["matrix"]), [row[k] for k in audit.PARAMS])
+        write_image(dest / uncovered_path(row), camera.project(load_image(raw), matrix, lut))
+
+
+def uncovered_brows(dest, scores):
+    cache = oc.read(dest / "results/landmarks.json")["detections"]
+    views = {}
+    for row in scores:
+        path = uncovered_path(row)
+        record = cache[path]
+        views[row["image"]] = dict(
+            image=path, sha256=record["sha256"], points=record["xy"],
+            trace=eyebrows.trace(load_image(dest / path), record["brows"]),
+        )
+    return views
+
+
 def archive(root, dest, subjects, face_only):
     actors = {}
     source = provenance()
@@ -138,6 +172,7 @@ def archive(root, dest, subjects, face_only):
                 or oc.read(out / "origin.json") != dict(rig=rigs[actor], source=source)):
             raise ValueError("Wrong neutral rig or UE export for this run")
         chosen = list(publish.archive_scores(out, dest))
+        archive_uncovered(out, dest, chosen)
         # Record tongue coverage from the measured response. Never drop a pose.
         channels = oc.rows(out / "channels.csv")
         tongue = next(c for c in channels if c["channel"] == "tongueOut")
@@ -180,9 +215,13 @@ def archive(root, dest, subjects, face_only):
         source=source, rigs=rigs, clips=clip_hashes(dest, actors, not face_only),
         eye_sheets=eye_sheet_hashes(dest, actors),
     ))
-    response.landmark_cache(dest, scores)
+    response.landmark_cache(dest, scores, diagnostics=map(uncovered_path, scores))
     points = response.read_landmarks(dest)
     lines = response.outlines(dest, scores)
+    lids = response.eye_outlines(dest, scores)
+    uncovered = uncovered_brows(dest, scores)
+    brows = response.brow_outlines(dest, scores, uncovered)
+    response.eye_details(scores, lids, brows)
     samples = list(response.responses(dest, scores, points))
     oc.save_csv(dest / "results/response-poses.csv", samples)
     tables = dict(
@@ -207,6 +246,9 @@ def archive(root, dest, subjects, face_only):
         comparison=references(actors),
         landmarks=response.viewer_landmarks(points, scores),
         outlines=lines,
+        eyelids=lids,
+        brows=brows,
+        uncovered=uncovered,
         **tables,
     )
     text = json.dumps(data, separators=(",", ":"), allow_nan=False)
@@ -231,7 +273,7 @@ def replay_cameras(out, dest):
     calibration = oc.read(folder / "calibration.json")
     base = np.asarray(calibration["matrix"])
     lut = lookup(calibration["color"])
-    differences = []
+    differences = {"psnr": [], "eyes_psnr": [], "contour_px": [], "eye_contour_px": []}
     cached = oc.read(dest / "results/landmarks.json")["detections"]
     for row in oc.rows(dest / "results/scores.csv"):
         if row["actor"] != actor:
@@ -245,12 +287,24 @@ def replay_cameras(out, dest):
         fields["contour_px"] = contours.distance(
             contours.trace(ref, cached[ref_key]["jaw"]), contours.trace(view, cached[row["image"]]["jaw"])
         )
-        differences.append([abs(fields[k] - float(row[k])) for k in ("psnr", "eyes_psnr", "contour_px")])
-    if len(differences) != len(refs):
+        if "eye_contour_px" in row:
+            fields["eye_contour_px"] = eyelids.distance(
+                eyelids.trace(ref, cached[ref_key]["lids"]), eyelids.trace(view, cached[row["image"]]["lids"])
+            )
+        for key, errors in differences.items():
+            if key not in fields:
+                continue  # Legacy camera archives have no eye contour.
+            if (fields[key] == "") != (row[key] == ""):
+                raise ValueError(f"Detection changed for {actor} {row['cue']}: {key}")
+            if row[key] != "":
+                errors.append(abs(fields[key] - float(row[key])))
+    if len(differences["psnr"]) != len(refs):
         raise ValueError(f"Missing camera records for {actor}")
-    face, eyes, contour = np.max(differences, axis=0)
-    print(f"{actor}: {len(refs)} archived cameras, max absolute difference: "
-          f"face {face:.6f} dB, eyes + brows {eyes:.6f} dB, contour {contour:.6f} px")
+    values = [
+        f"{key} {max(errors):.6f} ({len(errors)}/{len(refs)})"
+        for key, errors in differences.items() if errors
+    ]
+    print(f"{actor}: {len(refs)} archived cameras, max absolute difference: " + ", ".join(values))
 
 
 def verify(dest):
@@ -274,6 +328,9 @@ def verify(dest):
         audit.check_table(dest, label, data[label])
     audit.check_table(dest, "summary", summary.image_table(scores))
     points = response.verify_landmarks(dest, scores)
+    if "uncovered" in data and data["uncovered"] != uncovered_brows(dest, scores):
+        raise ValueError("Hair-hidden brow contours differ from the archived renders")
+    response.verify_eye_outlines(dest, data)
     if data["outlines"] != response.outlines(dest, scores, verify=True):
         raise ValueError("MetaHuman jaw outlines differ from the archived measurements")
     samples = list(response.responses(dest, scores, points))
@@ -288,6 +345,12 @@ def verify(dest):
             if digest != oc.sha(ROOT / path):
                 raise ValueError(f"Character input changed: {path}")
         selected = [s for s in scores if s["actor"] == actor]
+        if "eyelids" in data:
+            columns = [(TITLES[NAME], dest, {r["cue"]: r for r in selected})]
+            eyelid_sheet(dest / "Media/images", actor, data["cues"], columns, data["eyelids"], verify=True)
+            if "brows" in data:
+                brow_sheet(dest / "Media/images", actor, data["cues"], columns, data["brows"],
+                           uncovered=data.get("uncovered"), verify=True)
         audit.check_method(dest, actor, NAME, selected, audit.references(dest, actor))
         verify_clips(dest, actor, bool(data["neck"]))
         motion.extend(summary.temporal(folder.parent, [NAME]))

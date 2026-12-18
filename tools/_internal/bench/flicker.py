@@ -9,22 +9,26 @@ from .protocol import SIZE, controls, expression_clip, read, save_csv, stem
 from .references import detector, framing, load_image, oval
 
 
-def residual(prev, cur, mask):
-    """Backward-check optical flow to limit newly occluded pixels."""
+def flow_pair(prev, cur):
     a, b = [cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) for im in (prev, cur)]
 
     def flow(src, dst):
         return cv2.calcOpticalFlowFarneback(src, dst, None, 0.5, 4, 19, 4, 7, 1.5, 0)
 
-    fwd, back = flow(a, b), flow(b, a)
-    grid = np.indices(a.shape, np.float32)[::-1].transpose(1, 2, 0) + fwd
+    return flow(a, b), flow(b, a)
+
+
+def residual(prev, cur, mask):
+    """Backward-check optical flow to limit newly occluded pixels."""
+    fwd, back = flow_pair(prev, cur)
+    grid = np.indices(prev.shape[:2], np.float32)[::-1].transpose(1, 2, 0) + fwd
     error = np.linalg.norm(fwd + cv2.remap(back, grid, None, cv2.INTER_LINEAR), axis=2)
     keep = (
         (mask > 0)
         & (error <= 1.0)
         & (grid.min(axis=2) >= 0)
-        & (grid[..., 0] < a.shape[1] - 1)
-        & (grid[..., 1] < a.shape[0] - 1)
+        & (grid[..., 0] < prev.shape[1] - 1)
+        & (grid[..., 1] < prev.shape[0] - 1)
     )
     diff = cv2.absdiff(prev, cv2.remap(cur, grid, None, cv2.INTER_LINEAR)).mean(axis=2)
     if not keep.any():

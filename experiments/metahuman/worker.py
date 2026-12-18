@@ -24,6 +24,40 @@ def subject(actor):
     return rig
 
 
+def render_brows(rig, out, actor, optix):
+    """Re-render only the selected views, with the separate crown and bangs hidden."""
+    index = protocol.read(out / "frames/index.json")
+    if (index["asset"] != protocol.sha(rig.path) or index["controls"] != protocol.sha(protocol.FACE_CSV)
+            or index["optix"] != optix or index["version"] != bpy.app.version_string
+            or any(index[k] != v for k, v in capture.light_settings(actor).items())):
+        raise ValueError(f"Use the same rig, controls and renderer for the {actor} brow review")
+    hair = rig.scene.objects[actor.title() + " | Hair"]
+    if hair.hide_render or not any("Fringe" in slot.name for slot in hair.material_slots):
+        raise ValueError(f"Expected visible crown with attached fringe: {hair.name}")
+    folder = out / "uncovered"
+    folder.mkdir(exist_ok=True)
+    capture.studio(rig.scene, optix, actor)
+    rendered = {}
+    hair.hide_render = True
+    try:
+        for row in protocol.rows(out / "scores.csv"):
+            first = index["first"][int(row["frame"])]
+            view = int(row["yaw"]), int(row["pitch"])
+            name = protocol.stem(first, view) + ".png"
+            if first != int(row["first"]) or not (out / "frames" / name).is_file():
+                raise ValueError(f"Missing scored view: {name}")
+            if name in rendered:
+                continue
+            rig.set(rig.values[first])
+            capture.orbit(rig.scene.camera, *view)
+            rig.scene.render.filepath = str(folder / name)
+            bpy.ops.render.render(write_still=True)
+            rendered[name] = protocol.sha(folder / name)
+    finally:
+        hair.hide_render = False
+    protocol.dump(folder / "index.json", dict(render=protocol.sha(out / "frames/index.json"), files=rendered))
+
+
 def readiness(rig, out, actor, optix):
     folder = out / "readiness"
     folder.mkdir(exist_ok=True)
@@ -51,7 +85,7 @@ def readiness(rig, out, actor, optix):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("out", type=Path)
-    cli.add_argument("tasks", choices=["frames", "geometry", "readiness", "neck"], nargs="+")
+    cli.add_argument("tasks", choices=["frames", "geometry", "readiness", "neck", "brows"], nargs="+")
     cli.add_argument("--optix", action="store_true")
     args = cli.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     out = args.out.resolve()
@@ -69,6 +103,8 @@ def main():
         readiness(rig, out, actor, args.optix)
     if "geometry" in args.tasks:
         measure.measure(rig, out)
+    if "brows" in args.tasks:
+        render_brows(rig, out, actor, args.optix)
     if "neck" in args.tasks:
         arm, timeline = attach(rig, actor)
         body = rig.scene.objects["Skye | Body" if actor == "skye" else "Body - Rodin v01 Shaded"]

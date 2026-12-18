@@ -5,7 +5,7 @@ from functools import cache
 import cv2
 import numpy as np
 
-from . import contours, regions
+from . import contours, eyelids, regions
 from .models import cached_model
 from .protocol import SIZE, read, rows, save_csv
 from .references import detector, load_image
@@ -108,4 +108,7 @@ def evaluate(out):
             jaws = [contours.trace(img, pts[contours.JAW].round(5) if pts is not None else None)
                     for img, pts in ((ref, a), (pred, b))]
             r["contour_px"] = contours.distance(*jaws)
+            r["eye_contour_px"] = eyelids.distance(
+                eyelids.trace(ref, eyelids.seeds(a)), eyelids.trace(pred, eyelids.seeds(b))
+            )
     save_csv(out / "scores.csv", data)

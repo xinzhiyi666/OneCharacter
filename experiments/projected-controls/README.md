@@ -13,7 +13,7 @@ The italic comparison rows come from the current [main benchmark](../../benchmar
 
 Both controls use the [benchmark color protocol](../../benchmark/README.md#face-protocol): one bounded linear RGB fit on the frontal 01 render per rig after lighting, frozen across all poses and views. Source renders and matched raw scores are retained.
 
-Both controls borrow motion from the Heartwing template. Their only identity-specific texture is the registered neutral image. No other expression panel drives the geometry. The fit and lighting limitations of these projections are intentional. Neither is included in the main benchmark, neutral character files or example outputs.
+Both projections use only the registered neutral illustration as their target image. They inherit motion from the [fitted Heartwing guide](../metahuman/README.md#authoring-and-evaluation), whose development used all 11 Heartwing drawings. They are not independent neutral-only training results. Neither projection is included in the main benchmark, neutral character files or example outputs.
 
 ## Reproduce
 

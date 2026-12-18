@@ -18,21 +18,35 @@ def lid_quads(triangles):
     return np.column_stack((triangles[::2], triangles[1::2, 2]))
 
 
-def margin(quads, seed):
-    """Walk opposite edges through the regular quad loops, inner to outer."""
-    def walk(i, j, n):
-        path = [i, j]
-        for _ in range(n - 2):
-            faces = quads[(quads == j).any(1)]
-            sides = np.roll(faces, 1, axis=1)[faces == j]
-            same = faces[(faces == i).any(1)]
-            other, = [k for k in sides if k not in same]
-            path.append(other)
-            i, j = j, other
-        return path
+def walk(quads, i, j, n):
+    """Walk opposite edges through a regular quad loop."""
+    path = [i, j]
+    for _ in range(n - 2):
+        faces = quads[(quads == j).any(1)]
+        sides = np.roll(faces, 1, axis=1)[faces == j]
+        same = faces[(faces == i).any(1)]
+        other, = [k for k in sides if k not in same]
+        path.append(other)
+        i, j = j, other
+    return path
 
+
+def margin(quads, seed):
+    """Lash roots, inner to outer."""
     i, j = seed
-    return np.array(walk(j, i, 11)[:1:-1] + walk(i, j, 12))
+    return np.array(walk(quads, j, i, 11)[:1:-1] + walk(quads, i, j, 12))
+
+
+def upper_sections(quads, vertices, seed):
+    """Cross-sections from the lash margin through the folded upper lid."""
+    path = margin(quads, seed)
+    rows = []
+    for a, b, c in zip(path, path[1:], path[2:]):
+        faces = quads[(quads == b).any(1)]
+        sides = np.roll(faces, 1, axis=1)[faces == b]
+        front = max((k for k in sides if k != a and k != c), key=lambda k: vertices[k, 1])
+        rows.append(walk(quads, b, front, 14))
+    return np.array(rows)
 
 
 def fibers(upper, heart, rng):
@@ -42,7 +56,7 @@ def fibers(upper, heart, rng):
         t = (j + 0.5 + rng.uniform(-0.21, 0.21)) / groups
         center = (0.035 if upper else 0.18) + (0.935 if upper else 0.78) * t
         spread = 0.58 + 0.42 * np.sin(np.pi * t)
-        size = ((0.79 if heart else 0.99) if upper else 0.23) * spread
+        size = ((0.74 if heart else 0.89) if upper else 0.212) * spread
         size *= (0.65 + 0.56 * t) * rng.uniform(0.91, 1.09)
         sweep = 1.64 * t - 0.39 + rng.uniform(-0.08, 0.08)
         for k in ((0, -1, 1) if upper else (0, 1)):
@@ -50,7 +64,10 @@ def fibers(upper, heart, rng):
             length = size * (rng.uniform(0.62, 0.91) if k else 1.0)
             yaw = sweep - 0.045 * k + rng.uniform(-0.06, 0.06)
             radius = (0.0135 if upper else 0.005) * rng.uniform(0.78, 1.14) * spread
-            yield root, length, yaw, radius
+            lead = k == 0
+            if upper and not heart:
+                radius *= 1.51 if lead else 0.78
+            yield root, length, yaw, radius, lead
 
 
 def strand(sign, length, yaw, radius, upper, angle):
@@ -98,18 +115,22 @@ def lashes(packet, actor):
         close, half = [], []
         for upper, seed in zip((True, False), edges, strict=True):
             path = margin(quads, seed)
-            for t, size, yaw, width in fibers(upper, actor == "heartwing", rng):
+            for t, size, yaw, width, lead in fibers(upper, actor == "heartwing", rng):
                 f = t * (len(path) - 1)
                 i, j = path[int(f) : int(f) + 2]
                 anchors.append((i, j, f - int(f)))
                 tilt = rng.uniform(-0.09, 0.10)
-                if upper and actor == "heartwing":
-                    tilt += 0.045
+                if upper:
+                    tilt += (0.133 if actor == "heartwing" else 0.075) + 0.059 * t
                 hair = strand(sign, size, yaw, width, upper, tilt)
                 if upper:
                     bend = rng.uniform(0.93, 1.08) - tilt * 0.58
-                    end = strand(sign, size, yaw, width, upper, tilt + bend)
-                    mid = strand(sign, size, yaw, width, upper, tilt + 0.5 * bend)
+                    # At closure the central lashes point down instead of
+                    # stacking sideways. Retain the sweep at the outer corner.
+                    fan = np.exp(-((t - 0.5) / 0.39) ** 4) if actor == "skye" else 0.0
+                    bend += fan * (0.27 if lead else 0.05)
+                    end = strand(sign, size, yaw * (1 - 0.44 * fan), width, upper, tilt + bend)
+                    mid = strand(sign, size, yaw * (1 - 0.22 * fan), width, upper, tilt + 0.5 * bend)
                     close.append(end - hair)
                     half.append(mid - 0.5 * (hair + end))
                 strands.append(hair)

@@ -97,7 +97,7 @@ class Conform:
         centers = poles.copy()
         side = np.array([1, -1])
         centers[:, 0] = poles[:, 0].mean() - (0.068 if heart else 0.035) + side * (3.041 if heart else 2.923)
-        centers[:, 1] = poles[:, 1].mean() + side * (0.056 if heart else 0.030) - (0.109 if heart else 0.218)
+        centers[:, 1] = poles[:, 1].mean() + side * (0.052 if heart else 0.020) - (0.111 if heart else 0.228)
         centers[:, 2] -= 1.35 * self.socket_scale + (0.052 if heart else 0.078)
         self.centers = centers
 
@@ -115,18 +115,38 @@ class Conform:
         for side, (pivot, center) in enumerate(zip(self.pivots, self.centers)):
             local = p - pivot
             radius = np.linalg.norm(local, axis=1)
-            ids = radius < 2.28
+            ids = radius < 2.94
             q = local[ids] * self.socket_scale
             # Roll the socket, without shearing it, toward the outer canthus.
-            roll = (0.025 if self.actor == "heartwing" else 0.037) * (1 if side == 0 else -1)
+            sign = 1 if side == 0 else -1
+            roll = (0.025 if self.actor == "heartwing" else 0.009) * sign
             c, s = np.cos(roll), np.sin(roll)
             q[:, :2] = q[:, :2] @ np.array([[c, s], [-s, c]])
-            # Taper only the medial lid toward the tear duct. The globe
-            # and its rotation centre are registered separately in prepare.
-            inward = (-1 if side == 0 else 1) * q[:, 0]
-            duct = smooth(0.25, 1.37, inward) * smooth(1.1, 0.29, abs(q[:, 1]))
-            q[:, 1] -= 0.106 * duct
+            # Shape the skin in an eye-local frame. Carry the tear duct and
+            # both margins together at each corner, even through a full blink.
+            heart = self.actor == "heartwing"
+            outward = sign * q[:, 0]
+            height = q[:, 1]
+            duct = smooth(0.42, 1.43, -outward) * smooth(1.18, 0.38, abs(height))
+            tail = smooth(0.36, 1.45, outward) * smooth(1.18, 0.37, abs(height))
+            height -= (0.107 if heart else 0.184) * duct
+            height -= (0.035 if heart else 0.066) * tail
+            # Narrow the aperture in the outer fifth without closing the
+            # centre. The same smooth map applies above and below the rim.
+            narrowing = np.exp(-((outward - 0.89) / 0.61) ** 2) * smooth(1.45, 0.66, abs(height))
+            height -= (0.061 if heart else 0.112) * (height + 0.263) * narrowing
+            # Extend the lateral sweep without tipping up the outer end.
+            q[:, 0] *= 1 + (0.025 if heart else 0.086) * tail
+            # Carry the inner rim towards the nose more than the tip itself:
+            # a longer aperture, without a longer strip of exposed caruncle.
+            inner = np.exp(-((outward + 1.00) / 0.41) ** 2) * smooth(1.04, 0.39, abs(height))
+            q[:, 0] += sign * ((0.018 if heart else 0.071) * duct - (0.044 if heart else 0.064) * inner)
+            # Near the tear duct, blend across the nasal bridge rather than
+            # along depth: the latter can fold one corner back onto itself.
             w = smooth(2.28, 1.51, radius[ids])
+            bridge = smooth(0.86, 1.39, -outward) * smooth(1.85, 0.78, abs(height))
+            bridge *= smooth(2.94, 2.27, radius[ids])
+            w += bridge * (smooth(2.86, 1.08, -outward) - w)
             mapped[ids] += w[:, None] * (center + q - mapped[ids])
         return mapped
 

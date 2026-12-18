@@ -61,11 +61,14 @@ def relax(points, faces, coords):
             float
         ) + 0.004 * params
 
-    result = minimize(
-        loss, np.zeros(len(free) * 2), method="L-BFGS-B", jac=True, options=dict(maxiter=46, maxcor=6)
-    )
-    uv = change(result.x)
-    i, j, k = uv[ids].T
-    if (((j - i).conj() * (k - i)).imag <= 0).any():
-        raise ValueError("UV orientation changed")
-    return np.column_stack((uv.real, uv.imag))[tid.reshape(-1, 3)]
+    # A change to the orbit can leave a small triangle elsewhere in the
+    # atlas inside the area barrier at the usual iteration limit.
+    for budget in (46, 100):
+        result = minimize(
+            loss, np.zeros(len(free) * 2), method="L-BFGS-B", jac=True, options=dict(maxiter=budget, maxcor=6)
+        )
+        uv = change(result.x)
+        i, j, k = uv[ids].T
+        if (((j - i).conj() * (k - i)).imag > 0).all():
+            return np.column_stack((uv.real, uv.imag))[tid.reshape(-1, 3)]
+    raise ValueError("UV orientation changed")

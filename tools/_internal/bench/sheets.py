@@ -81,6 +81,132 @@ def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
         _write(target, canvas, verify)
 
 
+def _eye_tile(image, trace, reference=False):
+    """Render margins and the visible fold ribbon on the same registered crop."""
+    crop = cv2.resize(image[130:186, 88:296], (624, 168), interpolation=cv2.INTER_CUBIC)
+    if trace is not None:
+        _draw_lids(crop, trace, reference)
+    return crop
+
+
+def _draw_lids(tile, trace, reference, *, dashed=False):
+    color = (35, 199, 255) if reference else (192, 251, 33)
+    # Pixel-centre mapping for the 3x preview, never for the metric.
+    def points(curve):
+        return np.rint((3 * (np.asarray(curve) - [88, 130]) + 1) * 16).astype(np.int32)
+
+    def stroke(line):
+        lines = [line[j:j + 3] for j in range(0, len(line) - 1, 4)] if dashed else [line]
+        cv2.polylines(tile, lines, False, color, 1, cv2.LINE_AA, 4)
+
+    for i, branch in enumerate(trace["folds"]):
+        top, bottom = [points(v) for v in trace["rims"][2 * i:2 * i + 2]]
+        fold = points(branch)
+        if not dashed and not np.array_equal(top, fold):
+            tint = tile.copy()
+            cv2.fillPoly(tint, [np.vstack((top, fold[::-1]))], color, cv2.LINE_AA, 4)
+            cv2.addWeighted(tint, 0.19, tile, 0.81, 0, dst=tile)
+        stroke(top)
+        if not np.array_equal(top, bottom):
+            stroke(bottom)
+        if not np.array_equal(top, fold):
+            stroke(fold)
+        if trace.get("apices") and trace["apices"][i] is not None:
+            center = tuple(points(trace["apices"][i]))
+            cv2.circle(tile, center, 5 * 16, color, 2, cv2.LINE_AA, 4)
+
+
+def eyelid_sheet(folder, actor, cues, columns, traces, *, verify=False):
+    """Keep older, unscored methods out of the eye contour comparison."""
+    columns = [(title, root, rows) for title, root, rows in columns
+               if any("eye_contour_px" in r for r in rows.values())]
+    if not columns:
+        return
+    step, pitch = 207, 632
+    count = 1 + len(columns) + int(len(columns) == 1)
+    canvas = np.full((74 + step * len(cues), 24 + pitch * count, 3), (29, 26, 24), np.uint8)
+    _text(canvas, f"{actor.title()}  /  Eye contour", 16, 39, 0.79, True)
+    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Rings: lid peaks   /   Tint: visible fold", 460, 39, 0.62)
+    for i, cue in enumerate(cues):
+        y = 96 + step * i
+        key = f"Media/images/{actor}/ref/{cue[:2]}.png"
+        ref = traces[key]
+        _text(canvas, f"2D input   /   {cue}", 16, y - 10, 0.56, True)
+        png = load_image(folder / actor / "ref" / (cue[:2] + ".png"))
+        canvas[y:y + 168, 16:640] = _eye_tile(png, ref, True)
+        for j, (title, root, rows) in enumerate(columns, 1):
+            if cue not in rows:
+                continue
+            row = rows[cue]
+            trace = traces[row["image"]]
+            error = row["eye_contour_px"]
+            label = "n/a" if error == "" else f"{error:.2f} px"
+            x = 16 + j * pitch
+            _text(canvas, f"{title}   /   {label}", x, y - 10, 0.56)
+            canvas[y:y + 168, x:x + 624] = _eye_tile(load_image(root / row["image"]), trace)
+            if len(columns) == 1 and ref is not None and trace is not None:
+                x += pitch
+                _text(canvas, "Registered overlay   /   2D dashed", x, y - 10, 0.56)
+                overlay = canvas[y:y + 168, x:x + 624]
+                _draw_lids(overlay, trace, False)
+                _draw_lids(overlay, ref, True, dashed=True)
+    _write(folder / f"{actor}-eye-contours-comparison.png", canvas, verify)
+
+
+def _draw_brows(tile, trace, reference=False):
+    color = (15, 218, 255) if reference else (192, 251, 33)
+    for brow in trace or ():
+        if not brow:
+            continue
+        hidden = np.asarray(brow["hidden"])
+        visible = ~hidden | ((np.arange(len(hidden)) // 2) % 2 == 0)
+        visible[-2:] = True  # Keep the tip where the two edges converge.
+        spans = np.flatnonzero(np.diff(np.r_[False, visible, False])).reshape(-1, 2)
+        for edge in ("top", "bottom"):
+            path = np.rint((3 * (np.asarray(brow[edge]) - [72, 96]) + 1) * 16).astype(np.int32)
+            cv2.polylines(tile, [path[i:j + 1] for i, j in spans], False, color, 1, cv2.LINE_AA, 4)
+
+
+def brow_sheet(folder, actor, cues, columns, traces, *, uncovered=None, verify=False):
+    """Review each winning frame, without treating inferred ends as measured error."""
+    visible = []
+    traces = dict(traces)
+    for name, root, rows in columns:
+        traced = {cue: r for cue, r in rows.items() if r["image"] in traces}
+        if not traced:
+            continue
+        visible.append((name, root, traced))
+        if uncovered:
+            bare = {cue: uncovered[r["image"]] for cue, r in traced.items() if r["image"] in uncovered}
+            if bare:
+                traces.update({r["image"]: r["trace"] for r in bare.values()})
+                visible.append((name + "   /   Hair hidden, not scored", root, bare))
+    columns = visible
+    if not columns:
+        return
+    pitch, step = 728, 255
+    canvas = np.full((74 + step * len(cues), 24 + pitch * (1 + len(columns)), 3), (29, 26, 24), np.uint8)
+    _text(canvas, f"{actor.title()}  /  Brow contour", 16, 39, 0.79, True)
+    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Dashed: obscured or uncertain   /   Review only", 460, 39, 0.62)
+    for i, cue in enumerate(cues):
+        y = 96 + step * i
+        ref = f"Media/images/{actor}/ref/{cue[:2]}.png"
+        tiles = [(f"2D input   /   {cue}", folder / actor / "ref" / (cue[:2] + ".png"), ref)]
+        for title, root, rows in columns:
+            row = rows.get(cue)
+            tiles.append((title, root / row["image"], row["image"]) if row else None)
+        for j, item in enumerate(tiles):
+            if item is None:
+                continue
+            label, path, key = item
+            x = 16 + j * pitch
+            _text(canvas, label, x, y - 10, 0.56, j == 0)
+            crop = cv2.resize(load_image(path)[96:168, 72:312], (720, 216), interpolation=cv2.INTER_CUBIC)
+            _draw_brows(crop, traces[key], j == 0)
+            canvas[y:y + 216, x:x + 720] = crop
+    _write(folder / f"{actor}-brow-contours-comparison.png", canvas, verify)
+
+
 def _write(target, canvas, verify):
     if verify:
         if not np.array_equal(load_image(target), canvas):

@@ -1,7 +1,7 @@
 {
   "version": "5.2.0 LTS",
   "optix": true,
-  "asset": "fc93507d0d9fd4bd2bb055ef0796dfea0b7ea9d8175c75628b9e9ce2559fda4a",
+  "asset": "6547c82aaf49a17370f264d6f14f6520cfded57d892595e8e2148a817e0f8512",
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00"

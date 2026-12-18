@@ -31,7 +31,9 @@ from .protocol import (
     targets,
 )
 from .references import load_image, write_image
-from .response import landmark_cache, outlines, read_landmarks, response_table, responses, viewer_landmarks
+from .response import (
+    brow_outlines, eye_details, eye_outlines, landmark_cache, outlines, read_landmarks, response_table, responses, viewer_landmarks,
+)
 from .scores import lpips_metric
 from .summary import avg, body_table, image_table, main_comparison, pct, temporal
 from .video import TITLES, comparison, fixed_image, synced_playback
@@ -310,6 +312,9 @@ def publish(run, dest, ffmpeg, *, projected=False):
             comparison(root, animated, dest / "Media", ffmpeg)
     landmark_cache(dest, scores, actors=actors)
     lines = outlines(dest, scores)
+    lids = eye_outlines(dest, scores)
+    brows = brow_outlines(dest, scores)
+    eye_details(scores, lids, brows)
     points = read_landmarks(dest)
     samples = list(responses(dest, scores, points))
     if samples:
@@ -346,6 +351,8 @@ def publish(run, dest, ffmpeg, *, projected=False):
         cues=targets()[2],
         landmarks=viewer_landmarks(points, scores),
         outlines=lines,
+        eyelids=lids,
+        brows=brows,
         **tables,
     )
     if projected:

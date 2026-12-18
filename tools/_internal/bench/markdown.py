@@ -99,10 +99,43 @@ def calibration_details(data, actor, *, sheet=False):
     return lines + ["", "</details>", ""]
 
 
+EYE_NOTE = (
+    "Eye contour: symmetric point-to-curve error on the same 384 px views, averaged over both eyes' "
+    "upper and lower margins and visible folds. Where a crease merges or is indistinct its curve "
+    "follows that image's upper margin. Tinted bands show the separation. No eye-only realignment."
+)
+
+
+def eye_details(data):
+    rows = [r for r in data["summary"] if r["split"] == "all11" and "apex_count" in r]
+    if not rows:
+        return []
+    lines = [
+        "", "<details><summary>Eyes + brows: catchlights, contours and upper-lid peaks</summary>", "",
+        EYE_NOTE, "",
+        "Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes "
+        "and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness "
+        "are not scored. Per-eye decisions in scores.csv are drawing/render.", "",
+        "Brow edges: absolute vertical error at mutually observed columns. Peak: mean absolute "
+        "horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. "
+        "Coverage counts measured peaks out of two per available view.", "",
+        "| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow edges ΔY (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        label = f"{r['actor'].title()} · {data['names'][r['method']]}"
+        values = [f"{r[k]:.2f}" if r[k] is not None else "" for k in
+                  ("eye_contour_px", "brow_edge_px", "apex_x_px", "apex_y_px")]
+        match = f"{r['glint_matches']}/{r['glint_count']}" if r.get("glint_count") else "n/a"
+        lines.append(f"| {label} | {match} | " + " | ".join(values) + f" | {r['apex_count']}/{2 * r['count']} |")
+    return [*lines, "", "</details>"]
+
+
 def tables_md(data):
     experiment = data.get("suite") == "projected"
     base = data.get("repo", "../../" if experiment else "../")
     data = roster.view(data)
+    eyes = "eyelids" in data
     names = data["names"]
     combined = data["suite"] == "benchmark" and "comparison" in data
     tables = "results/comparison" if combined else "results"
@@ -149,12 +182,15 @@ def tables_md(data):
                 if _find(comparison["summary"], actor=actor, method=method, split="all11"):
                     cells = _paper_row(comparison, actor, method, neck_column=False)
                     lines.append("| " + " | ".join(f"*{v}*" for v in cells) + " |")
+    lines.extend(eye_details(data))
     if combined:
         lines.extend(["", "All published animated rigs passing **5/5** head checks for that character are shown. "
                       "Linked rows open the originating experiment. Static scans are reference only."])
         links = [
             f"{a.title()} [faces](Media/images/{a}-comparison.png) / [eyes + brows](Media/images/{a}-eyes-comparison.png)"
             f" / [outlines](Media/images/{a}-contours-comparison.png)"
+            + (f" / [eye contours](Media/images/{a}-eye-contours-comparison.png)" if eyes else "")
+            + (f" / [brow contours](Media/images/{a}-brow-contours-comparison.png)" if "brows" in data else "")
             for a, info in data["actors"].items() if info["animated"]
         ]
         if links:

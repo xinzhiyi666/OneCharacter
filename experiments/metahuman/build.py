@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from itertools import chain
 import math
 from pathlib import Path
 import sys
@@ -12,9 +13,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ACTORS, METRES_PER_UNIT, RIGS, neutral
-from eyelashes import lashes
-from finish import art_keys
-from fringe import strands
+from eyelashes import RIMS, lashes, lid_quads, upper_sections
+from finish import art_keys, tongue_pose
+from fringe import bangs, fit_skye_hair, hairline_return, strands
+import heartwing_hair
+from heartwing_sculpt import HeartwingSculpt
+from skye_sculpt import SkyeSculpt
 from _internal.assembly import bind_head, load_bind, _remove_original_head
 from _internal.characters import BOUND_BODY
 from _internal.rodin_hair import _hair_mask, _ramp, extract_surface
@@ -61,15 +65,15 @@ def material(name, base, rough, directory):
             shader.inputs["Coat Roughness"].default_value = 0.22
     if name == "Eyes":
         shader.inputs["Coat Weight"].default_value = 0.58
-        shader.inputs["Coat Roughness"].default_value = 0.055
+        shader.inputs["Coat Roughness"].default_value = 0.126
         shader.inputs["Coat IOR"].default_value = 1.39
         shader.inputs["Specular IOR Level"].default_value = 0.09
     return mat
 
 
 SURFACES = [
-    ("Skin", "skin.png", 0.49),
-    ("Enamel", (0.79, 0.70, 0.59), 0.32),
+    ("Skin", "skin.png", 0.63),
+    ("Enamel", "enamel.png", 0.41),
     ("Tongue", (0.525, 0.117, 0.119), 0.31),
     ("Palate", (0.097, 0.013, 0.012), 0.52),
     ("Eyes", "iris.png", 0.18),
@@ -141,8 +145,8 @@ def fit_body(body, actor):
     body.data.update()
 
 
-def drive(target, keys, inputs, expression):
-    d = target.driver_add("value").driver
+def drive(target, keys, inputs, expression, prop="value"):
+    d = target.driver_add(prop).driver
     for n, label in inputs:
         var = d.variables.new()
         var.name = n
@@ -152,6 +156,117 @@ def drive(target, keys, inputs, expression):
         ref.id = keys
         ref.data_path = keys.key_blocks[label].path_from_id("value")
     d.expression = expression
+
+
+def fold_shading(mesh, pack, actor, sculpt):
+    """Modulate the actual lid return. The crease unfolds independently on each side."""
+    quads = lid_quads(pack["faces"][pack["material"] == 0])
+    tree = mesh.materials[0].node_tree
+    base = tree.nodes.get("Principled BSDF").inputs["Base Color"]
+    color = base.links[0].from_socket
+    for i, (side, (upper, _)) in enumerate(RIMS.items()):
+        rows = upper_sections(quads, pack["rest"], upper)
+        t = np.linspace(0, 1, len(rows))
+        fade = _ramp(0.07, 0.37, t) * _ramp(1.04, 0.88, t)
+        fade *= 0.67 + 0.33 * _ramp(0.41, 0.72, t)
+        # Soft contact in the depth of the groove; no line at the lash margin.
+        weight = np.zeros(len(mesh.vertices), np.float32)
+        weight[rows[:, 5:11]] = fade[:, None] * [0.10, 0.55, 1, 0.99, 0.42, 0.11]
+        field = mesh.attributes.new("LidFold" + side, "FLOAT", "POINT")
+        field.data.foreach_set("value", weight)
+        mask = tree.nodes.new("ShaderNodeAttribute")
+        mask.attribute_name = field.name
+        mask.location = (-980, 680 - i * 230)
+        gate = tree.nodes.new("ShaderNodeMath")
+        gate.operation = "MULTIPLY"
+        gate.location = (-735, 680 - i * 230)
+        tree.links.new(mask.outputs["Fac"], gate.inputs[0])
+        drive(gate.inputs[1], mesh.shape_keys, [("blink", "eyeBlink" + side), ("down", "browDown" + side)],
+              "(1-blink)**2*(.29+.71*(1-down)**4)", prop="default_value")
+        mix = tree.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.location = (-506 + i * 222, 680 - i * 230)
+        mix.inputs[2].default_value = (0.48, 0.33, 0.28, 1.0) if actor == "heartwing" else (0.39, 0.26, 0.22, 1.0)
+        tree.links.new(gate.outputs[0], mix.inputs[0])
+        tree.links.new(color, mix.inputs[1])
+        color = mix.outputs[0]
+    for i, (name, tint, channels, expression) in enumerate(sculpt.accents()):
+        values = np.ones((len(mesh.vertices), 4), np.float32)
+        values[:len(tint), :3] = np.clip(tint, 0.23, 2.7)
+        field = mesh.attributes.new("Skin" + name, "FLOAT_COLOR", "POINT")
+        field.data.foreach_set("color", values.ravel())
+        mask = tree.nodes.new("ShaderNodeAttribute")
+        mask.attribute_name = field.name
+        mask.location = (-970 + i * 255, -540)
+        mix = tree.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.label = name
+        mix.location = (-970 + i * 255, -270)
+        drive(mix.inputs[0], mesh.shape_keys, zip("abcd", channels), expression, prop="default_value")
+        tree.links.new(color, mix.inputs[1])
+        tree.links.new(mask.outputs["Color"], mix.inputs[2])
+        color = mix.outputs[0]
+    tree.links.new(color, base)
+
+
+def smile_lines(mesh, directory):
+    """Add shallow relief in the native UVs as the cheek rises into a smile."""
+    tree = mesh.materials[0].node_tree
+    shader = tree.nodes.get("Principled BSDF")
+    texture = tree.nodes.new("ShaderNodeTexImage")
+    texture.location = (-650, -830)
+    texture.image = bpy.data.images.load(str(directory / "relief.png"), check_existing=False)
+    texture.image.colorspace_settings.name = "Non-Color"
+    texture.image.pack()
+
+    depth = tree.nodes.new("ShaderNodeMath")
+    depth.location = (-340, -750)
+    depth.operation = "MULTIPLY"
+    depth.inputs[1].default_value = 255 / 128
+    tree.links.new(texture.outputs["Color"], depth.inputs[0])
+    shadow = tree.nodes.new("ShaderNodeMixRGB")
+    shadow.location = (840, -270)
+    shadow.blend_type = "MULTIPLY"
+    color = shader.inputs["Base Color"]
+    tree.links.new(color.links[0].from_socket, shadow.inputs[1])
+    tree.links.new(depth.outputs[0], shadow.inputs[2])
+    tree.links.new(shadow.outputs[0], color)
+
+    bump = tree.nodes.new("ShaderNodeBump")
+    bump.location = (840, -620)
+    bump.inputs["Distance"].default_value = 0.0018
+    normal = shader.inputs["Normal"]
+    tree.links.new(normal.links[0].from_socket, bump.inputs["Normal"])
+    tree.links.new(texture.outputs["Color"], bump.inputs["Height"])
+    tree.links.new(bump.outputs[0], normal)
+    channels = ("mouthSmileLeft", "mouthSmileRight", "cheekSquintLeft", "cheekSquintRight")
+    for socket, scale in ((shadow.inputs[0], 0.46), (bump.inputs["Strength"], 0.205)):
+        expression = f"{scale}*(1-(1-(a+b)*(c+d)*.25)**3)"
+        drive(socket, mesh.shape_keys, zip("abcd", channels), expression, prop="default_value")
+
+
+def tongue_shading(mesh, pack):
+    """Keep the rear of the blade darker than the exposed tip in the same material."""
+    controls = dict(zip(pack["names"], pack["delta"], strict=True))
+    ids, x, _, _, d = tongue_pose(pack, pack["rest"], controls)
+    shade = 1 - _ramp(0.14, 0.43, d) + 0.24 * _ramp(0.47, 1.12, abs(x)) * _ramp(1.06, 0.41, d)
+    values = np.ones(len(mesh.vertices), np.float32)
+    values[ids] = np.maximum(0.18, 1 - 0.82 * shade)
+    field = mesh.attributes.new("TongueDepth", "FLOAT", "POINT")
+    field.data.foreach_set("value", values)
+    tree = mesh.materials[2].node_tree
+    shader = tree.nodes["Principled BSDF"]
+    shader.inputs["Coat Weight"].default_value = 0.58
+    base = shader.inputs["Base Color"]
+    mask = tree.nodes.new("ShaderNodeAttribute")
+    mask.attribute_name = field.name
+    mask.location = (-445, 500)
+    scale = tree.nodes.new("ShaderNodeVectorMath")
+    scale.operation = "SCALE"
+    scale.location = (-190, 290)
+    tree.links.new(base.links[0].from_socket, scale.inputs[0])
+    tree.links.new(mask.outputs["Fac"], scale.inputs["Scale"])
+    tree.links.new(scale.outputs[0], base)
 
 
 def gaze(obj, rest, data, pack, actor):
@@ -169,8 +284,17 @@ def gaze(obj, rest, data, pack, actor):
         )]
         # MH.6 eye-joint endpoints in radians. A small paired lid response is
         # suppressed by explicit vertical gaze and doesn't change the input CSV.
-        yaw = ("-" if j else "") + "(.739*o-.656*i+.017*b)"
-        pitch = "(.696*d*(.34+.66*d)-.519*u-.035*b-(.072*s*f+.018*w)*(1-u)*(1-d))"
+        direction = "-" if j else ""
+        if actor == "heartwing":
+            yaw = direction + "(.739*o-.656*i+.017*b)"
+            follow = ".09*s*f+.018*w"
+        else:
+            # A shallow resting gaze. Ease the upward bias in a deep smile,
+            # so the upper lid doesn't swallow the small iris reflection.
+            inputs.extend([("r", "browInnerUp"), ("h", "cheekSquint" + side)])
+            yaw = direction + "(.739*o-.656*i+.017*b-.074*f-.039*w)-.047-.024*r"
+            follow = ".09*s*f-.292*w+.054-.047*r+.045*f-.067*h"
+        pitch = f"(.696*d*(.34+.66*d)-.519*u-.035*b-({follow})*(1-u)*(1-d))"
         cy, sy = f"cos({yaw})", f"sin({yaw})"
         cp, sp = f"cos({pitch})", f"sin({pitch})"
         for axis, component, expression in (
@@ -194,15 +318,18 @@ def head(actor, pack, directory):
     obj = bpy.data.objects.new("MetaHuman | " + actor.title(), mesh)
     bpy.context.scene.collection.objects.link(obj)
     strips, bind = lashes(pack, actor)
-    data = bind(pack["rest"])
+    sculpt = SkyeSculpt(pack) if actor == "skye" else HeartwingSculpt(pack)
+    data = bind(pack["rest"] + sculpt.identity())
     rest = world(data, actor)
     fit_neck(rest, actor)
     mesh.from_pydata(rest.tolist(), [], np.vstack((pack["faces"], strips)).tolist())
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
     uv = mesh.uv_layers.new(name="UVMap", do_init=False)
     uv.uv.foreach_set("vector", np.concatenate((pack["uv"].ravel(), np.zeros(strips.size * 2, np.float32))))
-    for params in SURFACES:
-        mesh.materials.append(material(*params, directory))
+    for name, base, roughness in SURFACES:
+        if actor == "skye" and name == "Skin":
+            roughness = 0.68
+        mesh.materials.append(material(name, base, roughness, directory))
     mesh.polygons.foreach_set(
         "material_index", np.concatenate((pack["material"], np.full(len(strips), len(SURFACES) - 1, np.int32)))
     )
@@ -226,12 +353,20 @@ def head(actor, pack, directory):
                     inputs.append((var, "eyeBlink" + side))
                     expression += f"*(1-{var})"
             drive(k, mesh.shape_keys, inputs, expression)
-    for name, operands, expression, diff in art_keys(pack, pack["rest"], pack["delta"], actor):
+    keys = chain(art_keys(pack, pack["rest"], pack["delta"], actor), sculpt.keys())
+    for name, operands, expression, diff in keys:
         k = obj.shape_key_add(name=name, from_mix=False)
+        if name.startswith(("Art.LidSweep", "Art.LidLevel", "Art.LidLower")):
+            k.slider_min = -1
         k.value = 0
         k.data.foreach_set("co", (rest + world(bind(diff, name), actor, delta=True)).astype(np.float32).ravel())
-        drive(k, mesh.shape_keys, zip("abcd", operands), expression)
+        drive(k, mesh.shape_keys, zip("abcdefg"[:len(operands)], operands, strict=True), expression)
     gaze(obj, rest, data, pack, actor)
+    fold_shading(mesh, pack, actor, sculpt)
+    if actor == "skye":
+        tongue_shading(mesh, pack)
+    else:
+        smile_lines(mesh, directory)
     obj["Rig"] = "UE 5.6 MH.6 joint rig / OpenRigLogic > sampled controls and combination shapes"
     return obj
 
@@ -254,6 +389,9 @@ def full_crown(p, triangles, uv, image):
     for _ in range(3):
         votes = np.bincount(triangles[keep].ravel(), minlength=len(p))
         keep = (2 * votes > deg)[triangles].sum(1) >= 2
+    # Keep highlights enclosed by the rear locks, not skin or collar connected to the base.
+    enclosed = ~_crown_component(triangles[~keep], len(p), p[:, 2].argmin())
+    keep[~keep] = enclosed & (y[~keep] > 0.10) & (z[~keep] > 0.34)
     keep[keep] = _crown_component(triangles[keep], len(p), p[:, 2].argmax())
     return keep
 
@@ -264,31 +402,9 @@ def crown(actor, pack):
         offset = [(cx - 400) * 0.001375, -float(pack["depth"]) * 0.055, 1.56 - cy * 0.001375]
         q = (p - offset) / 0.055
         if actor == "skye":
-            back = _ramp(-0.8, 7, q[:, 1])
-            level = _ramp(2, -10, q[:, 2])
-            q[:, 0] *= 1 + 0.065 * level
-            q[:, 1] *= 1 + 0.28 * level * back
-            q[:, 2] -= 0.48 * _ramp(-6, 0, q[:, 1])
-            fringe = _ramp(-1, -7, q[:, 1]) * _ramp(1, 6, q[:, 2])
-            q[:, 1] += 0.30 * fringe
-            q[:, 2] -= 0.19 * fringe
-            # Let the real side locks frame the temples instead of revealing
-            # the full width of the neutral scan behind both brows.
-            temple = _ramp(-6.5, -9.5, q[:, 1]) * _ramp(5, 2, q[:, 2]) * _ramp(-6, -1, q[:, 2])
-            q[:, 0] -= np.sign(q[:, 0]) * 0.14 * temple
-            q[:, 2] -= 0.33 * temple
-            # Hide the cut ends inside the shoulder hair. Stagger the overlap
-            # along strand bundles, rather than leaving a horizontal rim.
-            tips = _ramp(-8, -14.7, q[:, 2])
-            q[:, 0] *= 1 - 0.21 * tips
-            q[:, 1] -= (q[:, 1] - 3.6) * 0.32 * tips
-            q[:, 2] -= (1.1 + 0.43 * np.cos(q[:, 0] * 1.65)) * tips
+            fit_skye_hair(q)
         else:
-            q[:, 1] += 0.32 * _ramp(-8, -4, q[:, 1]) * _ramp(6.5, 8.2, abs(q[:, 0]))
-            fringe = _ramp(-6.7, -9.9, q[:, 1]) * _ramp(5.7, 2.3, q[:, 2])
-            temple = _ramp(2.15, 4.7, abs(q[:, 0]))
-            q[:, 2] -= (0.083 + 0.4 * temple) * fringe
-            q[:, 0] -= np.sign(q[:, 0]) * 0.14 * temple * fringe
+            heartwing_hair.fit(q)
         q[:, 2] += 149
         q[:, 1] *= -1
         return world(q[:, [0, 2, 1]], actor)
@@ -296,16 +412,33 @@ def crown(actor, pack):
     hair = extract_surface(
         neutral(actor), actor.title() + " | Hair", _hair_mask if actor == "heartwing" else full_crown, place
     )
-    vertices, faces = strands(actor)
-    mesh = bpy.data.meshes.new("Fringe")
-    mesh.from_pydata(world(vertices, actor).tolist(), [], faces.tolist())
-    mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
-    color = (0.029, 0.020, 0.017) if actor == "heartwing" else (0.055, 0.032, 0.026)
-    mesh.materials.append(material("Fringe", color, 0.54, None))
-    fine = bpy.data.objects.new("Fringe", mesh)
-    bpy.context.collection.objects.link(fine)
+    color = (0.0988929, 0.068202, 0.0579717) if actor == "heartwing" else (0.179114, 0.104248, 0.08466)
+    layers = [("Fringe", color, strands(actor))]
+    if actor == "heartwing":
+        layers.append(("Bangs", (0.1898148, 0.1308711, 0.1112232), bangs()))
+        layers.extend(heartwing_hair.finish(hair))
+    else:
+        points = np.empty((len(hair.data.vertices), 3), np.float32)
+        faces = np.empty((len(hair.data.polygons), 3), np.int32)
+        hair.data.vertices.foreach_get("co", points.ravel())
+        hair.data.loops.foreach_get("vertex_index", faces.ravel())
+        local = (points - world(np.zeros((1, 3)), actor)) / METRES_PER_UNIT[actor]
+        local = local[:, [0, 2, 1]] * [1, 1, -1]
+        roots = hairline_return(local, faces)
+        hair.data.vertices.foreach_set("co", world(local, actor).astype(np.float32).ravel())
+        hair.data.update()
+        layers.append(("Hair roots", (0.089, 0.053, 0.044), roots))
+    for name, tint, (vertices, faces) in layers:
+        if actor == "heartwing":
+            heartwing_hair.fit_layer(name, vertices)
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(world(vertices, actor).tolist(), [], faces.tolist())
+        mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
+        mesh.materials.append(material(name, tint, 0.54, None))
+        fine = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(fine)
+        fine.select_set(True)
     bpy.context.view_layer.objects.active = hair
-    fine.select_set(True)
     bpy.ops.object.join()
     return hair
 
@@ -354,16 +487,16 @@ def blend_neck_weights(body, face, skin):
             group.add([v.index], float(w), "REPLACE")
 
 
-def bind_locks(hair):
-    # Ease the shoulder-length locks onto the same chain as the neckline.
+def bind_locks(hair, start=1.70):
+    # Ease the lower locks onto the same chain as the neckline.
     head = hair.vertex_groups["CC_Base_Head"]
     neck = hair.vertex_groups.new(name="CC_Base_NeckTwist01")
     torso = hair.vertex_groups.new(name="CC_Base_Spine02")
     for v in hair.data.vertices:
         z = v.co.z
-        if z >= 1.70:
+        if z >= start:
             continue
-        t = max(0, min(1, (1.70 - z) / 0.129))
+        t = max(0, min(1, (start - z) / 0.129))
         t = t * t * (3 - 2 * t)
         head.add([v.index], (1 - t) ** 2, "REPLACE")
         neck.add([v.index], 2 * t * (1 - t), "REPLACE")
@@ -376,7 +509,7 @@ def build(actor, *, output=None, head_only=False):
     scene = bpy.context.scene
     scene.render.fps = 24
     with np.load(directory / "mesh.npz") as pack:
-        face = head(actor, pack, directory)
+        face = head(actor, dict(pack), directory)
         face["OC UE export"] = str(pack["export"])
         hair = crown(actor, pack)
         if not head_only:
@@ -387,6 +520,7 @@ def build(actor, *, output=None, head_only=False):
             bind_head(rig, body, face, hair, set(np.flatnonzero(~pack["skin"])))
             if actor == "heartwing":
                 _remove_original_head(body)
+                bind_locks(hair, start=1.685)
             else:
                 _trim_body(body, neutral(actor).parents[1])
                 bind_locks(hair)
