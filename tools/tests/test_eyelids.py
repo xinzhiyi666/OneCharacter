@@ -33,6 +33,9 @@ def drawing(*, blink=False, left=False, right=False):
     return pixels, np.array(loops)
 
 
+TEST_RIMS = [[[118, 160], [162, 160]], [], [[220, 160], [260, 160]], []]
+
+
 class EyeContours(unittest.TestCase):
     def test_catchlight_is_inside_iris_and_exposed_aperture(self):
         pixels = np.full((SIZE, SIZE, 3), (40, 44, 52), np.uint8)
@@ -105,19 +108,155 @@ class EyeContours(unittest.TestCase):
             self.assertIsNone(eyelids._upper_arch(np.column_stack([x, line])))
         self.assertEqual(eyelids.trace(*drawing(blink=True))["apices"], [None, None])
 
+    def test_lower_low_excludes_both_corners_without_moving_the_contour(self):
+        t = np.linspace(0, 1, 65)
+        rim = np.column_stack([108 + 52 * t, 164 - 18 * (t - .61)**2])
+        rim[(t < .15) | (t > .85), 1] += 9
+        before = rim.copy()
+        low = eyelids._lower_low(rim)
+        np.testing.assert_allclose(low, [108 + 52 * .61, 164], atol=.02)
+        np.testing.assert_array_equal(rim, before)
+        mirrored = rim[::-1].copy()
+        mirrored[:, 0] = 268 - mirrored[:, 0]
+        self.assertAlmostEqual(eyelids._lower_low(mirrored)[0], 268 - low[0], delta=.02)
+        for y in [t, -t, t * 0, -(t - .12)**2 * 10, (t - .5)**2 * 10]:
+            self.assertIsNone(eyelids._lower_low(np.column_stack([t, y])))
+        self.assertEqual(eyelids.trace(*drawing(blink=True))["lid_lows"], [None, None])
+        self.assertTrue(all(eyelids.trace(*drawing())["lid_lows"]))
+
+    def test_curved_shoulders_do_not_create_a_point_on_a_flat_middle(self):
+        x = np.linspace(106, 162, 65)
+        shoulders = .012 * np.maximum(abs(x - 134) - 10, 0)**2
+        upper = np.column_stack((x, 150 + shoulders))
+        before = upper.copy()
+        self.assertIsNone(eyelids._upper_arch(upper))
+        np.testing.assert_array_equal(upper, before)
+        self.assertIsNone(eyelids._lower_low(np.column_stack((x, 162 - shoulders))))
+        yy, xx = np.mgrid[:SIZE, :SIZE]
+        groove = 176 - .012 * np.maximum(abs(xx - 134) - 10, 0)**2
+        gray = (168 - 22 * np.exp(-((yy - groove) / 1.55)**2)).astype(np.float32)
+        arc, low = eyelids._roll(gray, np.column_stack((x, np.full_like(x, 164))), False)
+        self.assertIsNotNone(arc)
+        self.assertIsNone(low)
+
+    def test_lower_low_does_not_use_the_roll_or_require_an_upper_peak(self):
+        ref = "Media/images/skye/ref/01.png"
+        rows = [dict(actor="skye", cue="01 Neutral", image=k) for k in ("both", "one", "none")]
+        lids = {ref: dict(rims=TEST_RIMS, lid_lows=[[140, 165], [240, 164]]),
+                "both": dict(lid_lows=[[143, 166], [243, 162]]),
+                "one": dict(lid_lows=[[140, 165], None]), "none": None}
+        brows = dict.fromkeys(lids)
+        response.eye_details(rows, lids, brows)
+        self.assertEqual((rows[0]["lid_low_left_dx"], rows[0]["lid_low_right_dx"]), (-3, 3))
+        self.assertEqual((rows[0]["lid_low_left_dy"], rows[0]["lid_low_right_dy"]), (1, -2))
+        totals = summary._eye_details(rows)
+        self.assertEqual((totals["lid_low_count"], totals["lid_low_x_px"], totals["lid_low_y_px"]), (3, 2, 1))
+        self.assertEqual((totals["apex_count"], totals["roll_low_count"]), (0, 0))
+        self.assertEqual((totals["lid_low_ref_count"], totals["lid_low_misses"]), (6, 3))
+        self.assertEqual(totals["lid_low_capped_x_px"], (3 + 3 + 0 + 20 + 22 + 20) / 6)
+        self.assertEqual(totals["lid_low_capped_y_px"], (1 + 2 + 0 + 20 + 22 + 20) / 6)
+        self.assertEqual(rows[1]["lid_low_right_dx"], "")
+        self.assertEqual(rows[1]["lid_low_right_limit_px"], 20)
+        self.assertIsNone(summary._eye_details(rows[2:])["lid_low_x_px"])
+        response.eye_details(rows, lids, brows, verify=True)
+        rows[1]["lid_low_right_dx"] = 0
+        with self.assertRaisesRegex(ValueError, "eye detail"):
+            response.eye_details(rows, lids, brows, verify=True)
+
     def test_peak_offsets_use_screen_sides_and_only_count_measured_eyes(self):
         ref = "Media/images/skye/ref/01.png"
         rows = [dict(actor="skye", cue="01 Neutral", image=k) for k in ("both", "one", "none")]
-        lids = {ref: dict(apices=[[139, 156], [242, 152]]),
+        lids = {ref: dict(rims=TEST_RIMS, apices=[[139, 156], [242, 152]]),
                 "both": dict(apices=[[136, 155], [239, 153]]),
                 "one": dict(apices=[[139, 156], None]), "none": None}
         brows = dict.fromkeys(lids)
         response.eye_details(rows, lids, brows)
         self.assertEqual((rows[0]["apex_left_dx"], rows[0]["apex_right_dx"]), (3, -3))
-        self.assertEqual(summary._eye_details(rows), dict(apex_count=3, apex_x_px=2, apex_y_px=2/3, brow_contour_px=None))
+        totals = summary._eye_details(rows)
+        self.assertEqual((totals["apex_count"], totals["apex_x_px"], totals["apex_y_px"]), (3, 2, 2/3))
+        self.assertIsNone(totals["brow_contour_px"])
         self.assertIsNone(summary._eye_details(rows[2:])["apex_x_px"])
         response.eye_details(rows, lids, brows, verify=True)
         rows[0]["apex_left_dx"] = 0
+        with self.assertRaisesRegex(ValueError, "eye detail"):
+            response.eye_details(rows, lids, brows, verify=True)
+
+    def test_foregoing_a_poor_match_cannot_improve_the_point_score(self):
+        ref = "Media/images/skye/ref/01.png"
+        rows = [dict(actor="skye", cue="01 Neutral", image=k) for k in ("poor", "missed")]
+        lids = {ref: dict(rims=TEST_RIMS, apices=[[137, 153], None]),
+                "poor": dict(apices=[[162, 130], [245, 150]]), "missed": None}
+        response.eye_details(rows, lids, dict.fromkeys(lids))
+        poor, missed = [summary._eye_details([row]) for row in rows]
+        self.assertEqual((poor["apex_x_px"], poor["apex_y_px"]), (25, 23))
+        self.assertEqual((poor["apex_ref_count"], poor["apex_misses"]), (1, 0))
+        self.assertEqual((missed["apex_ref_count"], missed["apex_misses"]), (1, 1))
+        self.assertIsNone(missed["apex_x_px"])
+        for total in (poor, missed):
+            self.assertEqual((total["apex_capped_x_px"], total["apex_capped_y_px"]), (22, 22))
+            self.assertIsNone(total["lid_low_capped_x_px"])
+
+    def test_all_four_extrema_charge_flat_rendered_features_at_reference_scale(self):
+        ref = "Media/images/skye/ref/01.png"
+        rows = [dict(actor="skye", cue="01 Neutral", image="flat")]
+        lids = {ref: dict(rims=TEST_RIMS, apices=[[140, 152], None],
+                          lid_lows=[[139, 166], [235, 167]], lows=[None, [235, 176]]),
+                "flat": dict(apices=[None, [239, 155]], lid_lows=[None, None], lows=[None, None])}
+        brows = {ref: [dict(peak=[146, 129]), None], "flat": None}
+        response.eye_details(rows, lids, brows)
+        result = summary._eye_details(rows)
+        # The two drawing eyes have different widths. A render-only peak is irrelevant.
+        for part, count, loss in (("apex", 1, 22), ("brow_peak", 1, 22),
+                                  ("lid_low", 2, 21), ("roll_low", 1, 20)):
+            with self.subTest(part=part):
+                self.assertEqual(result[part + "_count"], 0)
+                self.assertEqual(result[part + "_ref_count"], count)
+                self.assertEqual(result[part + "_misses"], count)
+                for axis in ("x", "y"):
+                    self.assertIsNone(result[f"{part}_{axis}_px"])
+                    self.assertEqual(result[f"{part}_capped_{axis}_px"], loss)
+
+    def test_roll_tracks_a_separate_groove_and_excludes_ambiguous_lows(self):
+        dx = np.linspace(0, 56, 65)
+        lower = np.column_stack((105 + dx, np.full_like(dx, 164)))
+        yy, xx = np.mgrid[:SIZE, :SIZE]
+        groove = 176 - 0.009 * (xx - 128.5) ** 2
+        gray = (168 - 22 * np.exp(-((yy - groove) / 1.55)**2)).astype(np.float32)
+        arc, low = eyelids._roll(gray, lower, False)
+        self.assertIsNotNone(arc)
+        np.testing.assert_allclose(low, (128.5, 176), atol=0.4)
+        self.assertEqual(eyelids._roll(gray, lower, True), (None, None))
+        self.assertEqual(eyelids._roll(yy.astype(np.float32), lower, False), (None, None))
+        straight = (168 - 22 * np.exp(-((yy - 175) / 1.55)**2)).astype(np.float32)
+        self.assertIsNone(eyelids._roll(straight, lower, False)[1])
+
+    def test_lower_roll_coverage_and_error_are_per_matching_eye(self):
+        line = [[120, 172], [158, 172]]
+        shifted = [[120, 176], [158, 176]]
+        p = [138, 172]
+        ref = "Media/images/skye/ref/01.png"
+        lids = {ref: dict(rims=TEST_RIMS, rolls=[line, line], lows=[p, p]),
+                "one": dict(rolls=[shifted, None], lows=[[140, 176], None]),
+                "both": dict(rolls=[line, line], lows=[None, [140, 172]])}
+        rows = [dict(actor="skye", cue="01 Neutral", image=k) for k in ("one", "both")]
+        def brow(x, y):
+            return [dict(peak=[x, y], top=[[x - 6, y], [x + 6, y]], bottom=[[x - 6, y + 2], [x + 6, y + 2]],
+                         hidden=[False, False], tip_clear=True), None]
+
+        brows = {ref: brow(134, 112), "one": brow(135, 110), "both": None}
+        response.eye_details(rows, lids, brows)
+        self.assertEqual((rows[0]["roll_low_left_dx"], rows[1]["roll_low_right_dx"]), (-2, 2))
+        self.assertEqual(rows[1]["roll_low_left_dy"], "")
+        means = summary._eye_details(rows)
+        self.assertEqual((means["roll_count"], means["roll_low_count"]), (3, 2))
+        self.assertAlmostEqual(means["roll_contour_px"], 4 / 3)
+        self.assertEqual((means["roll_low_x_px"], means["roll_low_y_px"]), (2, 2))
+        self.assertEqual((means["brow_peak_x_px"], means["brow_peak_y_px"]), (1, 2))
+        self.assertEqual((means["brow_peak_ref_count"], means["brow_peak_misses"]), (2, 1))
+        self.assertEqual((means["roll_low_ref_count"], means["roll_low_misses"]), (4, 2))
+        self.assertEqual(means["brow_peak_capped_x_px"], (1 + 22) / 2)
+        self.assertEqual(means["roll_low_capped_x_px"], (2 + 20 + 22 + 2) / 4)
+        rows[0]["roll_low_left_dy"] = 0
         with self.assertRaisesRegex(ValueError, "eye detail"):
             response.eye_details(rows, lids, brows, verify=True)
 

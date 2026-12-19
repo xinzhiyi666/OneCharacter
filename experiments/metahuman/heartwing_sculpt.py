@@ -162,11 +162,7 @@ class HeartwingSculpt(HeadRegions):
             clench,
         )
 
-        yield from self.tongue_keys(ids, tx, tz, d, low)
-
-    def tongue_keys(self, ids, tx, tz, d, low):
-        """Clear the lip before bending down. The same path works in reverse."""
-        lip, sign = self.lip, self.sign
+        # Additional free length and jaw volume for Heartwing.
         tongue = np.zeros_like(self.rest)
         blade = ramp(7.44, 10.41, tz)
         tongue[ids, 0] = (0.121 + 0.14 * d**2) * tx * blade
@@ -174,47 +170,7 @@ class HeartwingSculpt(HeadRegions):
         tongue[ids, 2] = 0.223 * blade * (1 - d) - 0.16 * d * d
         tongue[:, 1] += 0.171 * (0.5 - low) * lip - 0.35 * self.corner - 0.39 * self.chin
         tongue[:, 0] += 0.091 * self.width * sign
-        channel = ("tongueOut",)
-        yield "Art.Blade", channel, "a*a*(3-2*a)", tongue
-
-        # Compress the portion inside the mouth; keep the free tip broad.
-        x, y = self.x[ids], self.y[ids]
-        root = ramp(6.85, 8.76, tz) * ramp(11.45, 9.75, tz)
-        edge = ramp(0.28, 1.74, abs(x))
-        top = ramp(142.19, 142.99, y)
-        narrow = np.zeros_like(self.rest)
-        narrow[ids, 0] = -0.45 * root * edge * x
-        yield "Art.TongueSides", channel, "a", narrow
-
-        # As the jaw opens it already provides some of the clearance.
-        flatten = np.zeros_like(self.rest)
-        flatten[ids, 1] = -root * (0.495 - 0.047 * edge) * top
-        yield "Art.TongueCompression", ("tongueOut", "jawOpen"), "a*(1-b)**3", flatten
-
-        front = ramp(8.12, 10.45, tz)
-        underside = ramp(142.79, 142.12, y) * front
-        pad = np.zeros_like(self.rest)
-        pad[ids, 1] = 0.41 * underside * (1 - d) + 0.234 * root * ramp(142.46, 141.84, y)
-        yield "Art.TonguePad", channel, "a*a", pad
-
-        # An early, smooth lip opening peaks at 2/9 extension. The bridge and
-        # roll vanish at either endpoint, preserving the full reach.
-        center = self.span * ramp(2.74, 1.35, self.u)
-        opening = np.zeros_like(self.rest)
-        opening[ids, 1] = front * (
-            0.28 * (0.44 + 0.56 * d) + 0.126 * underside - 0.58 * (y - 142.4) * front
-        )
-        opening[:, 1] += 0.21 * center * (0.4 - low)
-        yield "Art.LipClearance", channel, "117.6*a*a*(1-a)**7", opening
-
-        bridge = np.zeros_like(self.rest)
-        bridge[ids, 2] = 1.29 * front * (0.57 + 0.43 * d)
-        yield "Art.TongueAdvance", channel, "4*a*(1-a)*(1-max(0,1-3*a)**2*(1+6*a))", bridge
-
-        roll = np.zeros_like(self.rest)
-        roll[ids, 1] = 0.35 * underside * (1 - d) - 0.21 * d**2
-        roll[:, 1] -= 0.19 * center * low
-        yield "Art.TongueRoll", channel, "16*a*a*(1-a)**2", roll
+        yield "Art.Blade", ("tongueOut",), "a*a*(3-2*a)", tongue
 
     def lids(self, side, sign):
         """Each row is an additive muscle response, not an expression or a keyframe.

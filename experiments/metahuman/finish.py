@@ -96,13 +96,16 @@ def _lid_keys(rest, eye_ids, actor, side, sign, center):
     if heart:
         # Cheek lift and squint otherwise add up to an unintended blink.
         # Ease in only on a deep grin, with a bounded lift over the globe.
+        # The left margin needs earlier clearance; both lifts reach
+        # about 3 mm at the authored laugh peak without changing gaze.
+        lift, knee = (0.41, 0.0033) if sign > 0 else (0.50, 0.01)
         clearance = np.zeros_like(rest)
-        clearance[:, 1] = 0.225 * upper * np.exp(-(lateral / 0.98) ** 2)
+        clearance[:, 1] = lift * upper * np.exp(-(lateral / 0.98) ** 2)
         clearance[:, 2] = 0.4 * (center[1] - y) * clearance[:, 1]
         yield (
             "Art.GrinClearance" + side,
             ("eyeBlink" + side, "cheekSquint" + side, "mouthSmile" + side, "eyeSquint" + side),
-            "(1-a)*(b*c*d)**3/(.01+(b*c*d)**3)",
+            f"(1-a)*(b*c*d)**3/({knee}+(b*c*d)**3)",
             clearance,
         )
     # Let the inner lid track an inner brow raise. Flatten the upper
@@ -238,6 +241,132 @@ def tongue_pose(pack, rest, controls):
     return tongue, x, y, z, np.clip((z - 9.70) / 1.95, 0, 1.1)
 
 
+def _tongue_travel(head, ids, x, z, reach, heart):
+    """Pass the incisors before the blade rolls down. The path also runs in reverse."""
+    channel = ("tongueOut",)
+    rest = head.rest
+    low = _ramp(-0.26, -1.55, head.jaw[:, 1])
+    inner = _ramp(6.85, 8.76, z) * _ramp(11.45, 9.75, z)
+    lateral = _ramp(0.28, 1.74, abs(head.x[ids]))
+    top = _ramp(142.19, 142.99, head.y[ids])
+    narrow = np.zeros_like(rest)
+    narrow[ids, 0] = -(0.45 if heart else 0.621) * inner * lateral * head.x[ids]
+    yield "Art.TongueSides", channel, "a", narrow
+
+    # At rest the transferred tip reaches into the lower teeth. Release
+    # the setback smoothly over the first part of the extension.
+    setback = np.zeros_like(rest)
+    setback[ids, 2] = -(0.46 if heart else 1.07) * _ramp(5.4, 9.5, head.z[ids])
+    seat_end, advance_end = (0.45, 0.38) if heart else (0.56, 0.48)
+    t = f"min(1,a/{seat_end})"
+    yield "Art.TongueSeat", channel, f"1-{t}**2*(3-2*{t})", setback
+
+    flatten = np.zeros_like(rest)
+    flatten[ids, 1] = -inner * (0.495 - 0.047 * lateral) * top
+    yield "Art.TongueCompression", ("tongueOut", "jawOpen"), "a*(1-b)**3", flatten
+
+    front = _ramp(8.12, 10.45, z)
+    underside = _ramp(142.79, 142.12, head.y[ids]) * front
+    center = head.span * _ramp(2.74, 1.35, head.u)
+    opening = np.zeros_like(rest)
+    opening[ids, 1] = front * (
+        0.28 * (0.44 + 0.56 * reach) + 0.126 * underside - 0.58 * (head.y[ids] - 142.4) * front
+    )
+    opening[:, 1] += 0.21 * center * (0.4 - low)
+    yield "Art.LipClearance", channel, "117.6*a*a*(1-a)**7", opening
+
+    bridge = np.zeros_like(rest)
+    bridge[ids, 2] = 1.29 * front * (0.57 + 0.43 * reach)
+    # Delay the forward push until the tip can pass the upper incisors.
+    t = f"min(1,a/{advance_end})"
+    yield "Art.TongueAdvance", channel, f"4*a*(1-a)*{t}**2*(3-2*{t})", bridge
+
+    roll = np.zeros_like(rest)
+    roll[ids, 1] = 0.35 * underside * (1 - reach) - 0.21 * reach**2
+    arch = _ramp(8.19, 10.32, z) * _ramp(11.62, 10.23, z) * _ramp(142.15, 142.65, head.y[ids])
+    roll[ids, 1] -= (0.103 if heart else 0.17) * arch
+    roll[:, 1] -= 0.19 * center * low
+    yield "Art.TongueRoll", channel, "16*a*a*(1-a)**2", roll
+
+    # Beyond the lip, flare the blade, give it a rounded transverse
+    # section and taper to the tip. Keep the central groove shallow.
+    pad = np.zeros_like(rest)
+    d = reach
+    blade = _ramp(10.43, 11.37, z)
+    crest = _ramp(0.015, 0.20, d) * _ramp(0.85, 0.30, d)
+    dome = np.exp(-((x / 1.29) ** 2))
+    outside = _ramp(0.36, 1.32, abs(x))
+    high = _ramp(141.86, 142.46, head.y[ids])
+    pad[ids, 0] = x * (
+        (0.227 if heart else 0.301) * _ramp(0.10, 0.36, d) * _ramp(0.93, 0.38, d)
+        - (0.11 if heart else 0.159) * d**2
+    )
+    pad[ids, 1] = (
+        0.41 * underside * (1 - d) + 0.234 * inner * _ramp(142.46, 141.84, head.y[ids])
+        + crest * ((0.33 if heart else 0.26) * dome - 0.15 * outside)
+        - (0.09 if heart else 0.15) * _ramp(0.53, 0.20, d) * _ramp(8.96, 9.38, z)
+    )
+    pad[ids, 2] = (
+        (0.35 if heart else 0.435) * dome * crest
+        + 0.21 * (0.46 + 0.54 * high) * dome * _ramp(0.34, 0.67, d)
+        - 0.046 * np.exp(-((x / 0.118) ** 2)) * blade * _ramp(1.04, 0.78, d)
+    )
+    upper = (1 - low) * head.lip
+    pad[:, 0] -= (0.02 if heart else 0.01) * head.width * np.sign(head.x)
+    pad[:, 1] -= (0.14 if heart else 0.065) * _ramp(10.1, 10.86, head.z) * upper
+    pad[:, 1] -= (0.04 if heart else 0.05) * head.corner
+    if heart:
+        pad[ids, 0] += 0.18 * x * blade * (1 - 0.62 * d**2)
+        pad[ids, 1] += blade * (0.2 * x**2 - 0.53 * d**1.35)
+        pad[ids, 1] += 0.18 * _ramp(9.6, 10.97, z) * _ramp(11.70, 10.03, z)
+        pad[ids, 1] += 0.06 * _ramp(9.66, 10.65, z) * _ramp(11.39, 10.46, z) * (1 - 0.6 * x**2)
+        pad[ids, 2] += 0.09 * _ramp(9.41, 11.04, z) * _ramp(11.93, 11.08, z)
+    else:
+        # Skye has a narrower inner cheek. Defer the flare until the
+        # sides have passed the corners of her mouth.
+        edge = _ramp(0.15, 1.18, abs(x))
+        zone = _ramp(0.032, 0.232, d) * _ramp(0.72, 0.29, d)
+        pad[ids, 0] += x * (0.217 * zone - 0.22 * _ramp(9.3, 10.11, z) * _ramp(11.19, 10.23, z))
+        pad[ids, 1] += zone * (0.057 + 0.33 * edge) - 0.32 * blade * d**1.35
+        pad[ids, 1] += 0.48 * _ramp(0.35, 1.35, abs(head.x[ids])) * _ramp(7.3, 8.38, z) * _ramp(10.14, 9.21, z)
+        pad[ids, 2] += zone * (0.19 + 0.29 * edge)
+        pad[:, 1] += 0.155 * head.lip * (0.5 - low) - 0.064 * upper * _ramp(10.50, 10.89, head.z)
+    yield "Art.TonguePad", channel, "a*a", pad
+
+
+def _open_smile(head, tongue, heart):
+    """Roll the lips over the incisors and support the tongue behind them."""
+    x, y, u, lip = head.x, head.y, head.u, head.lip
+    corner = head.front * np.exp(-((u - 2.04) / 0.74)**2 - ((y - 142.33) / 0.79)**2)
+    low = _ramp(142.40, 142.16, y)
+    arc = np.exp(-((u - 1.23) / 0.64)**2)
+    shape = np.zeros_like(head.rest)
+    if heart:
+        shape[:, 1] = lip * ((0.141 - 0.043 * arc) * low - (0.135 - 0.086 * arc) * (1 - low)) - 0.086 * corner
+        shape[:, 2] = lip * (0.09 * low - 0.18) + 0.072 * corner
+        shape[head.lower, 1:] = (0.054, 0.048)
+    else:
+        shape[:, 0] = -0.037 * np.sign(x) * corner + 0.020 * head.span
+        shape[:, 1] = lip * (0.041 + (0.034 + 0.074 * arc) * low) - 0.086 * corner + 0.031 * x * head.span
+        shape[:, 2] = -0.19 * lip - 0.129 * corner
+        shape[head.lower, 1:] = (0.071, 0.172)
+
+    # The two fitted arches leave different space behind the lower teeth.
+    # Lift the sides and base first, keeping the root fixed.
+    tx, _, tz = head.rest[tongue].T
+    blade = _ramp(3.54, 7.85, tz)
+    back = _ramp(8.44, 6.90, tz)
+    side = _ramp(0.32, 1.45, abs(tx))
+    if heart:
+        shape[tongue, 0] = tx * 0.081 * blade
+        shape[tongue, 1] = blade * (0.132 + 0.144 * side + 0.222 * back)
+        shape[tongue, 2] = -0.04 * blade
+    else:
+        shape[tongue, 1] = blade * (0.39 + 0.061 * side + 0.18 * back)
+        shape[tongue, 2] = 0.69 * blade
+    return shape
+
+
 def art_keys(pack, rest, delta, actor):
     """Optional common art direction, additive to the sampled UE poses.
 
@@ -256,31 +385,42 @@ def art_keys(pack, rest, delta, actor):
     def opened(amount):
         return controls["jawOpen"] * amount + controls["Mid.jawOpen"] * (4 * amount * (1 - amount))
 
-    # A little clearance when a tracker only sends tongueOut.
-    yield "Art.Clearance", ("tongueOut", "jawOpen"), ".38*a*(1-b)**5", opened(0.38) / 0.38
+    # A tracker may send tongueOut before jawOpen. Assist only the
+    # missing opening; a fixed pulse snaps the chin on a short release.
+    yield (
+        "Art.Clearance", ("tongueOut", "jawOpen"),
+        ".38*a*(1-b)**5+.77*max(0,a-1.95*b)**2/(a+.012)*(1-a)**3",
+        opened(0.38) / 0.38,
+    )
 
     tongue, x, y, z, d = tongue_pose(pack, rest, controls)
     front = _ramp(7.45, 10.4, z)
     # Bend along the centerline, rotating the transverse thickness too.
     center = y - (140.81 - 0.37 * d)
     angle = 1.44 * _ramp(0.14, 0.83, d)
-    ridge = 0.10 * np.exp(-(((x + 0.08) / 0.20) ** 2))
+    ridge = 0.10 * np.exp(-((x / 0.20) ** 2))
     change = np.zeros_like(rest)
-    change[tongue, 0] = (0.082 + 0.26 * x + 0.53 * x * d * d) * front
+    change[tongue, 0] = (0.26 * x + 0.53 * x * d * d) * front
     change[tongue, 1] = front * (0.68 + center * (np.cos(angle) - 1) - ridge) - 2.02 * d**1.74
     change[tongue, 2] = front * (0.94 - 0.50 * d * d + center * np.sin(angle) - ridge)
     if actor == "skye":
         # The fitted mouth is narrower at rest. Extend beyond the lip only
         # after the blade has cleared the lower teeth.
-        change[tongue, 0] += front * (-0.08 + 0.08 * x + 0.18 * x * d**2 - 0.101 * x * (1 - d))
+        change[tongue, 0] += front * (0.08 * x + 0.18 * x * d**2 - 0.101 * x * (1 - d))
         change[tongue, 1] += front * (0.33 * (1 - d) - (0.46 - 0.41 * d) * x**2) - 1.02 * d**1.74
         change[tongue, 2] += front * (0.20 - 0.16 * d**2 - 0.14 * (1 - d))
         # Round the oral opening around the blade, without increasing jawOpen.
-        u, y, z = np.abs(rest[skin, 0]), rest[skin, 1], rest[skin, 2]
-        corner = np.exp(-((u - 2.07) / 0.96) ** 2 - ((y - 142.38) / 0.66) ** 2)
-        lip = _ramp(8.1, 10, z) * _ramp(3.8, 2.55, u) * _ramp(144.9, 143.36, y) * _ramp(140.25, 141.87, y)
-        change[skin, 1] -= 0.19 * lip * _ramp(0.14, 2.17, u) + 0.147 * corner * _ramp(6.8, 9.26, z)
-    yield "Art.Reach", ("tongueOut", "jawOpen"), "a*a", change
+        u, lip_y, lip_z = np.abs(rest[skin, 0]), rest[skin, 1], rest[skin, 2]
+        corner = np.exp(-((u - 2.07) / 0.96) ** 2 - ((lip_y - 142.38) / 0.66) ** 2)
+        lip = _ramp(8.1, 10, lip_z) * _ramp(3.8, 2.55, u) * _ramp(144.9, 143.36, lip_y) * _ramp(140.25, 141.87, lip_y)
+        change[skin, 1] -= 0.19 * lip * _ramp(0.14, 2.17, u) + 0.147 * corner * _ramp(6.8, 9.26, lip_z)
+    yield "Art.Reach", ("tongueOut",), "a*a", change
+    head = HeadRegions(pack)
+    yield from _tongue_travel(head, tongue, x, z, d, actor == "heartwing")
+    yield (
+        "Art.OpenSmile", ("mouthSmileLeft", "mouthSmileRight", "jawOpen", "tongueOut"),
+        "0.5*(a+b)*(1-(1-c)**3)*(1-d)**3", _open_smile(head, tongue, actor == "heartwing"),
+    )
 
     # Smile activates the upper lip and the cheek, even at partial jaw opening.
     for side, sign in [("Left", 1), ("Right", -1)]:

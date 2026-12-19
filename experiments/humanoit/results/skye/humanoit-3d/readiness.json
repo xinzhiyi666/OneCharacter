@@ -12,7 +12,7 @@
     "tools/_internal/bench/blender_task.py": "816ef202ff55771c54a4fdabc4e314be7441b07331a306df4f4962a3f42c369d",
     "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
     "inputs/controls/lighting/studios.json": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572",
-    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
     "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
     "tools/_internal/bench/readiness_blender.py": "f03c62b31d77f2247fbc72a852e6f37fa633990cb59d03b0614e9399f0461365",
@@ -79,7 +79,7 @@
     "eye_move_mm": 10.14,
     "tongue_move_mm": 14.79
   },
-  "strip": "39f9e10e90b6abce64a9f916af8a249228c59a1a82e9ecec97252538f37d767c",
+  "strip": "39ce5d197314379d4af5a479faeda98b4a37927684876b70c0c73c64e0665463",
   "mask": "5e01936b3fc9c7baacbe75eab2a4ec2afdc2721ba984a9748953620e117fad12",
-  "probe": "68c5c2576e22a69056deff442e1b98abd416f16db33020f58ad37032e92e41dd"
+  "probe": "d3ad5bd3e38fdafa4cc505af1e8e5a6b52b5376f820719bdb9925dbffbf284f6"
 }

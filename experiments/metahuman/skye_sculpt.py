@@ -13,6 +13,12 @@ class SkyeSculpt(HeadRegions):
     def __init__(self, pack):
         super().__init__(pack)
         y, z, u = self.y, self.z, self.u
+        # The fitted surface under the screen-right lock bulges back out
+        # beyond the socket. Blend into the temple outside the mobile lid.
+        cx, cy, _ = pack["eye_centers"][0]
+        lateral, h = self.x - cx, y - cy
+        self.temple = self.skin * ramp(1.62, 2.63, lateral) * ramp(4.13, 2.73, lateral)
+        self.temple *= ramp(2.65, 6.66, z) * ramp(1.58, .27, h) * ramp(-1.11, -.11, h)
         # A slight offset of the cheek pad at rest disappears as it lifts.
         cheek = self.skin * ramp(148.8, 145.05, y) * ramp(136, 139, y) * ramp(-3, 1.47, z)
         cheek *= ramp(1.6, 4.95, u) * ramp(7.28, 5.93, u)
@@ -27,6 +33,7 @@ class SkyeSculpt(HeadRegions):
         skin, oval = self.skin, self.oval
         sign = np.sign(x)
         delta = np.zeros_like(self.rest)
+        delta[:, 2] -= .62 * self.temple
         back = ramp(4.96, -0.12, z) * ramp(-8, -4.3, z)
         neck = skin * ramp(144.63, 139.74, y) * ramp(135.24, 138.60, y)
         delta[:, 0] -= (x / 5.25) * back * neck + self.cheek_bias

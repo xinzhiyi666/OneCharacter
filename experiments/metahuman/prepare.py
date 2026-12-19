@@ -191,6 +191,32 @@ def sculpt_skye_orbits(rest, head, eyes, centers):
     rest[head, 1] -= 0.090 * inner + 0.030 * peak + 0.045 * tail - np.sign(x) * (0.025 * peak - 0.038 * tail)
 
 
+def center_tongue(geo, rest, delta, names):
+    """Pair the fitted tongue before converting its forward travel into a downward bend."""
+    from scipy.optimize import linear_sum_assignment
+
+    # The palate shares this material. Use only the blade's UV island.
+    ids = np.unique(geo["faces"][(geo["material"] == 2) & (geo["uv"].mean(1)[:, 0] < 0.45)])
+    points = rest[ids]
+    mirror = np.array([-1.0, 1.0, 1.0])
+    cost = np.sum((points[:, None] - points[None] * mirror) ** 2, axis=-1)
+    _, pair = linear_sum_assignment(cost)
+    if not len(ids) or not np.array_equal(ids[pair[pair]], ids):
+        raise ValueError("Check the tongue chart: expected reciprocal pairs across the sagittal plane")
+
+    # Preserve the root attachment and deliberate lateral jaw controls.
+    front = smooth(5.25, 7.94, points[:, 2])
+    amount = 0.25 * (front + front[pair])[:, None]
+
+    def center(field):
+        field[ids] += amount * (field[ids[pair]] * mirror - field[ids])
+
+    center(rest)
+    for name, field in zip(names, delta, strict=True):
+        if name in {"jawOpen", "tongueOut", "Mid.jawOpen", "Mid.tongueOut", "Mix.jawOpen.tongueOut"}:
+            center(field)
+
+
 def packet(actor, rig, warp, geo, values, directory, origin):
     used = geo["used"]
     head = used < rig.ranges["head"].stop
@@ -231,6 +257,7 @@ def packet(actor, rig, warp, geo, values, directory, origin):
     delta = np.stack(list(keys.values()))
     soften_folds(actor, geo["faces"][geo["material"] == 0], rest, delta)
     smooth_brow_motion(rest, delta, keys, head)
+    center_tongue(geo, rest, delta, keys)
     if np.any(delta[:, eyes]):
         raise ValueError("Skin correctives must not displace the rigid eyes")
     # The lower roll follows the skin rather than an additional painted line.

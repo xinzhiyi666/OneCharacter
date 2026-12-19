@@ -104,7 +104,7 @@ def evaluate(out):
             b, _ = predict(pred)
             errors = landmark_errors(*(xy[LANDMARKS] if xy is not None else None for xy in (a, b)))
             r.update(ssim=ssim(ref, pred, mask), lpips=metric(ref, pred, mask), **errors)
-            r.update(regions.measure(ref, pred, poses[int(cue) - 1]["points"], metric=metric))
+            r.update(regions.measure(ref, pred, poses[int(cue) - 1], metric=metric))
             jaws = [contours.trace(img, pts[contours.JAW].round(5) if pts is not None else None)
                     for img, pts in ((ref, a), (pred, b))]
             r["contour_px"] = contours.distance(*jaws)

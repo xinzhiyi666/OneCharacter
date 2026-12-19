@@ -6,32 +6,32 @@
 
 Humanoit 2D fits one neutral portrait. Humanoit 3D fits the face surface of one neutral Rodin bust. Hair Studio uses SAFE-Hair for 2D and Follow mesh on an automatically separated wig for 3D. Italics show [existing rigs](../../benchmark/RESULTS.md) for context, not matched supervision.
 
-| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Contour ↓ (px) | Face SSIM ↑ | Eyes + brows SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Head Checks |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| Heartwing · Humanoit 2D (numbers only) | 19.97 | 17.51 | 4.15 | 0.7335 | 0.4088 | 0.0954 | 0.1228 | 3.36 | +0.28 | 2.91 | 0.00149 | 1.84 | 5/5 |
-| Heartwing · Humanoit 3D | 21.75 | 18.64 | 8.85 | 0.7343 | 0.4691 | 0.0865 | 0.1202 | 3.07 | +0.34 | 2.99 | 0.00151 | 2.30 | 5/5 |
-| *Heartwing · Manual v02* | *24.15* | *20.85* | *3.05* | *0.7574* | *0.5627* | *0.0530* | *0.0824* | *2.01* | *+0.20* | *2.98* | *1.22089* | *8.39* | *5/5* |
-| *Heartwing · MetaHuman MH.6* | *25.86* | *24.04* | *2.97* | *0.7846* | *0.6916* | *0.0492* | *0.0703* | *1.33* | *+0.64* | *2.99* | *0.00218* | *2.48* | *5/5* |
-| Skye · Humanoit 2D (numbers only) | 22.17 | 17.99 | 4.48 | 0.7700 | 0.3594 | 0.0715 | 0.0939 | 2.56 | +0.18 | 2.64 | 0.00148 | 1.85 | 5/5 |
-| Skye · Humanoit 3D | 22.13 | 18.19 | 12.40 | 0.7718 | 0.4088 | 0.0857 | 0.1064 | 4.11 | +0.15 | 2.76 | 0.00144 | 2.30 | 5/5 |
-| *Skye · MetaHuman MH.6* | *26.33* | *24.76* | *3.88* | *0.8198* | *0.7041* | *0.0529* | *0.0438* | *1.31* | *+0.63* | *2.51* | *0.00206* | *2.49* | *5/5* |
+| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) | Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Head Checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| Heartwing · Humanoit 2D (numbers only) | 19.97 | 17.51 | 22.21 | 4.15 | 0.7335 | 0.4088 | 0.7044 | 0.0954 | 0.1228 | 0.0539 | 3.36 | +0.28 | 2.91 | 0.00149 | 1.84 | 5/5 |
+| Heartwing · Humanoit 3D | 21.75 | 18.64 | 23.37 | 8.85 | 0.7343 | 0.4691 | 0.7038 | 0.0865 | 0.1202 | 0.0471 | 3.07 | +0.34 | 2.99 | 0.00151 | 2.30 | 5/5 |
+| *Heartwing · Manual v02* | *24.15* | *20.85* | *23.02* | *3.05* | *0.7574* | *0.5627* | *0.6312* | *0.0530* | *0.0824* | *0.0394* | *2.01* | *+0.20* | *2.98* | *1.22089* | *8.39* | *5/5* |
+| *Heartwing · MetaHuman MH.6* | *26.54* | *25.94* | *26.18* | *2.90* | *0.7991* | *0.7416* | *0.7570* | *0.0464* | *0.0575* | *0.0273* | *1.20* | *+0.77* | *3.01* | *0.00221* | *2.65* | *5/5* |
+| Skye · Humanoit 2D (numbers only) | 22.17 | 17.99 | 22.23 | 4.48 | 0.7700 | 0.3594 | 0.7286 | 0.0715 | 0.0939 | 0.0542 | 2.56 | +0.18 | 2.64 | 0.00148 | 1.85 | 5/5 |
+| Skye · Humanoit 3D | 22.13 | 18.19 | 21.67 | 12.40 | 0.7718 | 0.4088 | 0.6907 | 0.0857 | 0.1064 | 0.0544 | 4.11 | +0.15 | 2.76 | 0.00144 | 2.30 | 5/5 |
+| *Skye · MetaHuman MH.6* | *27.23* | *26.85* | *26.56* | *4.24* | *0.8365* | *0.7581* | *0.7429* | *0.0465* | *0.0370* | *0.0237* | *1.37* | *+0.77* | *2.58* | *0.00212* | *2.84* | *5/5* |
 
 SAFE-Hair is a research-only comparison. Its media stay local. [Portrait scores](results/portrait/scores.csv) | [Checks](results/portrait/readiness.csv) | [Method and attribution](README.md#portrait-hair)
 
-<details><summary>Eyes + brows: catchlights, contours and upper-lid peaks</summary>
+<details><summary>Eyes + brows: catchlights, contours, peaks and lower-lid rolls</summary>
 
 Eye contour: symmetric point-to-curve error on the same 384 px views, averaged over both eyes' upper and lower margins and visible folds. Where a crease merges or is indistinct its curve follows that image's upper margin. Tinted bands show the separation. No eye-only realignment.
 
 Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness are not scored. Per-eye decisions in scores.csv are drawing/render.
 
-Brow contour: symmetric 2D distance on visible upper and lower edges, excluding hidden and inferred spans. Peak: mean absolute horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. Coverage counts measured peaks out of two per available view.
+Brow contour uses visible upper and lower edges. Roll contour follows the groove below the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the span at each corner before fitting. All distances are in pixels. Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. A missing render point costs that cap on both axes. Below: uncapped error on matched pairs only, matches / reference points and misses. A missing reference point is not scored.
 
-| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow contour (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Heartwing · Humanoit 3D | 4/20 | 1.96 | 3.14 | 2.16 | 2.23 | 17/22 |
-| Skye · Humanoit 3D | 1/20 | 2.41 | 1.90 | 4.05 | 2.60 | 20/22 |
-| Heartwing · Humanoit 2D | 2/20 | 2.61 | 2.84 | 1.81 | 1.89 | 18/22 |
-| Skye · Humanoit 2D | 0/20 | 2.21 | 2.01 | 1.97 | 2.17 | 20/22 |
+| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Heartwing · Humanoit 3D | 4/20 | 1.96 | 3.14 | n/a (0/22) | 18.99 / 14.48<br>Matched: 22.33 / 1.91<br>7/19 · Miss: 12 | 3.26 / 3.33<br>Matched: 2.16 / 2.23<br>17/18 · Miss: 1 | 5.13 / 3.79<br>Matched: 2.91 / 1.39<br>15/17 · Miss: 2 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
+| Skye · Humanoit 3D | 1/20 | 2.41 | 1.90 | 2.90 (5/22) | 9.11 / 1.47<br>Matched: 9.56 / 1.47<br>20/20 · Miss: 0 | 4.05 / 2.60<br>Matched: 4.05 / 2.60<br>20/20 · Miss: 0 | 1.62 / 2.10<br>Matched: 1.62 / 2.10<br>13/13 · Miss: 0 | 19.02 / 17.77<br>Matched: 7.68 / 2.68<br>5/20 · Miss: 15 |
+| Heartwing · Humanoit 2D | 2/20 | 2.61 | 2.84 | n/a (0/22) | 15.05 / 12.75<br>Matched: 8.41 / 4.04<br>10/19 · Miss: 9 | 1.81 / 1.89<br>Matched: 1.81 / 1.89<br>18/18 · Miss: 0 | 3.69 / 4.97<br>Matched: 3.69 / 4.97<br>17/17 · Miss: 0 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
+| Skye · Humanoit 2D | 0/20 | 2.21 | 2.01 | n/a (0/22) | 8.81 / 3.58<br>Matched: 8.08 / 2.57<br>19/20 · Miss: 1 | 1.97 / 2.17<br>Matched: 1.97 / 2.17<br>20/20 · Miss: 0 | 4.10 / 3.66<br>Matched: 4.10 / 3.66<br>13/13 · Miss: 0 | 22.55 / 22.55<br>Matched: n/a<br>0/20 · Miss: 20 |
 
 </details>
 
@@ -59,7 +59,7 @@ Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and 
 
 [![Heartwing reference, animated rigs and available static scans](Media/images/heartwing-comparison.png)](Media/images/heartwing-comparison.png)
 
-[Eye and brow crops from the same selections](Media/images/heartwing-eyes-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
+[Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
 
 **Humanoit 3D** · 5/5
 
@@ -136,7 +136,7 @@ Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and 
 
 [![Skye reference, animated rigs and available static scans](Media/images/skye-comparison.png)](Media/images/skye-comparison.png)
 
-[Eye and brow crops from the same selections](Media/images/skye-eyes-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
+[Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
 
 **Humanoit 3D** · 5/5
 

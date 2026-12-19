@@ -115,7 +115,7 @@ def archive_scores(out, dest):
         # Raw and calibrated comparisons must share the exact same frame and camera.
         reference = load_image(ref / f"{cue:02d}.png")
         mask = load_image(ref / f"{cue:02d}-mask.png", True)
-        points = poses[cue - 1]["points"]
+        pose = poses[cue - 1]
         matrix = calibration["matrices"][str(cue)] if method == "rodin" else calibration["matrix"]
         transform = compose(np.asarray(matrix), [record[k] for k in ("dx", "dy", "zoom", "roll")])
         raw = project(load_image(native), transform)
@@ -125,9 +125,9 @@ def archive_scores(out, dest):
         record.update(zip(photometry.CHANNELS, color["gain_rgb"], strict=True))
         record.update(raw_psnr=psnr(reference, raw, mask), raw_ssim=regions.ssim(reference, raw, mask),
                       raw_lpips=metric(reference, raw, mask))
-        raw_local = regions.measure(reference, raw, points, metric=metric)
+        raw_local = regions.measure(reference, raw, pose, metric=metric)
         record.update({"raw_" + k: v for k, v in raw_local.items()})
-        local = regions.measure(reference, scored, points, metric=metric)
+        local = regions.measure(reference, scored, pose, metric=metric)
         yield dict(**record, image=rel, sha256=digest, **local)
 
 

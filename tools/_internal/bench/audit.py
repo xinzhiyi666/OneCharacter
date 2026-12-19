@@ -227,12 +227,12 @@ def check_method(dest, actor, method, records, refs):
             raise ValueError(f"Cannot reproduce the scored PNG from this camera: {image}")
         pose, ref, mask = refs[cue]
         for prefix, view in (("", scored), ("raw_", raw)):
-            values = regions.measure(ref, view, pose["points"])
+            values = regions.measure(ref, view, pose)
             values.update(psnr=psnr(ref, view, mask), ssim=ssim(ref, view, mask))
             for field, value in values.items():
                 if not abs(value - r[prefix + field]) <= 1e-7:
                     raise ValueError(f"Wrong {prefix}{field} for {image}")
-            for field in ("lpips", "eyes_lpips"):
+            for field in ("lpips", "eyes_lpips", "mouth_lpips"):
                 if not np.isfinite(r[prefix + field]):
                     raise ValueError(f"Invalid {prefix}{field} for {image}")
     if set(selected) != expected or set(offers) != expected:

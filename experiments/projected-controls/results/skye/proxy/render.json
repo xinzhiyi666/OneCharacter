@@ -1,14 +1,14 @@
 {
   "version": "5.2.0 LTS",
   "optix": true,
-  "asset": "c3ba7cd20f5cc91cae4a34e3cb553bd6cef9bb0d273d5826b836770b50b16d85",
+  "asset": "94b9f2940426fba45856edf0e7e87a66ffd780b4756025b9c000edaf830aea3a",
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "ef8247756c73800ebc14edfe304ac70bf73034b935e0796e284edcb087e01b9f",
-    "benchmark/calibration.json": "e0e8bc1bebd94e2b49eff871646242b3b1b1cde29c17c2ea18a045ee6ecd061d",
+    "benchmark/Media/images/calibration/metahuman.png": "67b53c8e28c05efa892c4f5f58978542b3eae426ee1f9a39627df966ed693a7c",
+    "benchmark/calibration.json": "80142683f10fb5a23791bf607be2d19779634d0002d4cf6f24fa1f7ef0f1fd97",
     "benchmark/Media/images/skye/ref/01.png": "44ae15362f2b854f1f3154cdaa42799db0f661594ddf7cedfa22a620a54483e6",
-    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
     "experiments/projected-controls/surface.py": "0f85c1b1d8eedf9ff982f167b1cacdc9ed01e10ca7087f2098280e07f4b437b3",
     "tools/_internal/bench/guide.py": "ae6d8311ab604347f7a542425797d3476769cf6cfdd0337e391a31d59249857a",

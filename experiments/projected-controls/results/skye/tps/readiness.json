@@ -2,10 +2,10 @@
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "ef8247756c73800ebc14edfe304ac70bf73034b935e0796e284edcb087e01b9f",
-    "benchmark/calibration.json": "e0e8bc1bebd94e2b49eff871646242b3b1b1cde29c17c2ea18a045ee6ecd061d",
+    "benchmark/Media/images/calibration/metahuman.png": "67b53c8e28c05efa892c4f5f58978542b3eae426ee1f9a39627df966ed693a7c",
+    "benchmark/calibration.json": "80142683f10fb5a23791bf607be2d19779634d0002d4cf6f24fa1f7ef0f1fd97",
     "benchmark/Media/images/skye/ref/01.png": "44ae15362f2b854f1f3154cdaa42799db0f661594ddf7cedfa22a620a54483e6",
-    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
     "experiments/projected-controls/surface.py": "0f85c1b1d8eedf9ff982f167b1cacdc9ed01e10ca7087f2098280e07f4b437b3",
     "tools/_internal/bench/guide.py": "ae6d8311ab604347f7a542425797d3476769cf6cfdd0337e391a31d59249857a",
@@ -23,58 +23,58 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        209.81265258789062,
-        339.517333984375
+        208.80911254882812,
+        336.70855712890625
       ],
       "13": [
-        257.70587158203125,
-        338.93951416015625
+        257.466552734375,
+        338.91876220703125
       ],
       "14": [
-        258.3746032714844,
-        370.9730529785156
+        258.01812744140625,
+        368.31622314453125
       ],
       "308": [
-        301.105712890625,
-        340.1076354980469
+        300.97509765625,
+        337.9490966796875
       ]
     },
     "box_m": [
-      0.0013946935534477232,
-      1.683303076028824,
-      1.661405149102211
+      0.0011910527944564819,
+      1.6833172619342804,
+      1.6632213413715362
     ]
   },
-  "probe": "72608f8dea14f07a3e1dcdb56edf0c2d7325ce76208db5e48f1f3f0780bc9c04",
+  "probe": "6974eea806f99ecdb68a11a8557cea398300810767844c802b5901c8362d7d09",
   "geometry": {
     "actor": "skye",
     "method": "tps",
-    "asset": "34ac365643b7fd91484d1c7371cbeb4fd8577932c4703682668105a08bd3951d",
+    "asset": "329825c611ac30856cc69ca734b35b964e77d3b5563314f6ba7fb665b0993628",
     "engine": "5.2.0 LTS",
     "optix": true,
-    "head_depth_mm": 196.22,
-    "back_frontface_pct": 93.05,
+    "head_depth_mm": 195.83,
+    "back_frontface_pct": 93.04,
     "profile_frontface_pct": 100.0,
-    "uv_anisotropy_med": 1.7633,
-    "uv_anisotropy_p95": 11.1073,
-    "uv_smear_pct": 16.93,
-    "uv_area_p95": 27.2813,
-    "uv_area_smear_pct": 30.17,
+    "uv_anisotropy_med": 1.7967,
+    "uv_anisotropy_p95": 11.2757,
+    "uv_smear_pct": 17.26,
+    "uv_area_p95": 29.9973,
+    "uv_area_smear_pct": 30.39,
     "uv_map": "Neutral projection",
-    "oral_cavity_pct": 89.71,
-    "oral_depth_mm": 9.61,
+    "oral_cavity_pct": 92.45,
+    "oral_depth_mm": 12.3,
     "oral_samples": 768,
-    "oral_registered_hits": 675,
+    "oral_registered_hits": 707,
     "oral_overlay_hits": 0,
-    "oral_jaw_delta_mm": 3.83,
-    "oral_tongue_delta_mm": 15.96,
-    "mouth_stretch_p99": 2.853,
+    "oral_jaw_delta_mm": 4.37,
+    "oral_tongue_delta_mm": 9.59,
+    "mouth_stretch_p99": 2.876,
     "teeth_move_mm": 21.87,
     "eye_left_mm": 8.56,
     "eye_right_mm": 9.62,
     "eye_move_mm": 8.56,
-    "tongue_move_mm": 46.0
+    "tongue_move_mm": 63.75
   },
-  "strip": "1ae0b731ad5545b0ddd1389821bf9e7ad4e0c116099a7e8a2d851cec29c45df3",
-  "mask": "ad274895b1e68e90d2d13abf5185bdec2ff5c7b0b6c59dfd0ec37bb7108d7667"
+  "strip": "c411e3af0413306ca742d9199f43382a3e356cb936442d35562eacdd9c59c3b8",
+  "mask": "c543e84b7e47ee695604eaedfbc50a6283f4235144e18e6947d9c3f3dfd46347"
 }

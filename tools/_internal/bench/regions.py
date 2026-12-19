@@ -1,11 +1,13 @@
-"""Reference-only face and brow/eye regions. Never refit a camera or frame here."""
+"""Reference-only face, brow/eye and mouth regions. Never refit a camera or frame here."""
+
+from functools import cache
 
 import cv2
 import numpy as np
 from skimage.metrics import structural_similarity
 
 from .camera import psnr
-from .protocol import SIZE
+from .protocol import SIZE, targets
 
 
 # Closed upper/lower lid loops in the archived Face Landmarker topology.
@@ -29,12 +31,44 @@ def _dilate(mask, radius):
     return cv2.dilate(mask, np.uint8(x * x + y * y <= radius * radius))
 
 
-def eye_mask(points):
-    """Rasterize in the normalized 384 px reference, even for closed eyes."""
+def _landmarks(points):
     xy = np.asarray(points)
     if xy.shape != (478, 2) or not np.isfinite(xy).all():
         raise ValueError("Expected 478 finite reference landmarks")
-    xy = np.rint(xy).astype(np.int32)
+    return np.rint(xy).astype(np.int32)
+
+
+# Outer lip loop in the same Face Landmarker topology. Include the
+# contents of the aperture, not just the vermilion or an inner ring.
+LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
+MOUTH_PAD = 10
+MOUTH_CROP = np.s_[218:382, 100:292]
+
+
+@cache
+def _tongue_cues():
+    names, _, cues, peaks = targets()
+    return {cue for cue, row in zip(cues, peaks, strict=True) if row[names.index("tongueOut")] > 0}
+
+
+def mouth_mask(pose):
+    xy = _landmarks(pose["points"])
+    width = int(np.ptp(xy[LIPS, 0]))
+    if not width:
+        raise ValueError("Invalid mouth mask")
+    mask = cv2.fillPoly(np.zeros((SIZE, SIZE), np.uint8), [xy[LIPS]], 255)
+    if pose["cue"] in _tongue_cues():
+        # The lower-lip landmark falls partway down the protruding tongue.
+        # Use the drawing's chin as a distal bound for every compared rig.
+        depth = int(xy[152, 1] - xy[17, 1])
+        if depth > 0:
+            cv2.ellipse(mask, tuple(xy[17]), (round(width * 0.30), depth), 0, 0, 180, 255, -1)
+    return _dilate(mask, MOUTH_PAD)
+
+
+def eye_mask(points):
+    """Rasterize in the normalized 384 px reference, even for closed eyes."""
+    xy = _landmarks(points)
     blank = np.zeros((SIZE, SIZE), np.uint8)
     eyes = cv2.fillPoly(blank.copy(), [xy[ids] for ids in EYES], 255)
     brows = cv2.fillPoly(blank.copy(), [xy[ids] for ids in BROWS], 255)
@@ -64,17 +98,23 @@ def ssim(ref, pred, mask):
     return float(field[valid].mean())
 
 
-def measure(ref, image, points, *, metric=None):
+def measure(ref, image, pose, *, metric=None):
+    """Local scores share a reference, winning view and calibration."""
     if ref.shape != (SIZE, SIZE, 3) or image.shape != ref.shape:
         raise ValueError("Region scores require the original registered RGB images")
-    mask = eye_mask(points)
-    area = mask[EYE_CROP]
-    if cv2.countNonZero(area) != cv2.countNonZero(mask):
-        raise ValueError("Eye or brow mask extends outside the benchmark crop")
-    a, b = ref[EYE_CROP], image[EYE_CROP]
-    result = dict(eyes_psnr=psnr(ref, image, mask), eyes_ssim=ssim(a, b, area))
-    if metric is not None:
-        result["eyes_lpips"] = metric(a, b, area)
+    result = {}
+    for name, mask, crop in (
+        ("eyes", eye_mask(pose["points"]), EYE_CROP),
+        ("mouth", mouth_mask(pose), MOUTH_CROP),
+    ):
+        area = mask[crop]
+        if cv2.countNonZero(area) != cv2.countNonZero(mask):
+            raise ValueError(f"{name} mask extends outside the benchmark crop")
+        a, b = ref[crop], image[crop]
+        result[name + "_psnr"] = psnr(ref, image, mask)
+        result[name + "_ssim"] = ssim(a, b, area)
+        if metric is not None:
+            result[name + "_lpips"] = metric(a, b, area)
     return result
 
 
@@ -84,5 +124,6 @@ def atlas(poses):
     for pose in poses:
         tile = np.zeros((SIZE, SIZE, 4), np.uint8)
         tile[eye_mask(pose["points"]) != 0] = (232, 202, 0, 255)
+        tile[mouth_mask(pose) != 0] = (139, 114, 248, 255)
         tiles.append(tile)
     return np.hstack(tiles)

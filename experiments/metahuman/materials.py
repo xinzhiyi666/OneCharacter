@@ -423,8 +423,8 @@ def eye_atlas(path, actor):
     color = iris * (1 - ring) + sclera * ring
     # One soft accent in the exposed band of the iris, still occluded by a
     # blink. The charts share handedness. No emissive or camera-facing surface.
-    x, y, strength = (0.103, -0.023, 0.93) if heart else (-0.082, 0.008, 0.92)
-    width, height = (0.046, 0.053) if heart else (0.045, 0.058)
+    x, y, strength = (0.103, -0.017, 0.93) if heart else (-0.082, 0.008, 0.92)
+    width, height = (0.052, 0.063) if heart else (0.045, 0.058)
     fleck = np.exp(-(((t[:, 0] - x) / width) ** 2 + ((t[:, 1] - y) / height) ** 2))
     color += (np.array([1.0, 0.99, 0.975]) - color) * (strength * fleck[:, None])
     if not cv2.imwrite(

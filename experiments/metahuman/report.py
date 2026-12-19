@@ -69,6 +69,9 @@ def references(actors):
                     eyes_psnr=float(row["eyes_psnr"]),
                     eyes_ssim=float(row["eyes_ssim"]),
                     eyes_lpips=float(row["eyes_lpips"]),
+                    mouth_psnr=float(row["mouth_psnr"]),
+                    mouth_ssim=float(row["mouth_ssim"]),
+                    mouth_lpips=float(row["mouth_lpips"]),
                     ssim=float(row["ssim"]),
                     lpips=float(row["lpips"]),
                     contour_px=float(row["contour_px"]) if row["contour_px"] else "",
@@ -217,7 +220,7 @@ def replay_cameras(out, dest):
     calibration = oc.read(folder / "calibration.json")
     base = np.asarray(calibration["matrix"])
     lut = lookup(calibration["color"])
-    differences = {"psnr": [], "eyes_psnr": [], "contour_px": [], "eye_contour_px": []}
+    differences = {"psnr": [], "eyes_psnr": [], "mouth_psnr": [], "contour_px": [], "eye_contour_px": []}
     cached = oc.read(dest / "results/landmarks.json")["detections"]
     for row in oc.rows(dest / "results/scores.csv"):
         if row["actor"] != actor:
@@ -226,7 +229,7 @@ def replay_cameras(out, dest):
         matrix = camera.compose(base, [float(row[k]) for k in audit.PARAMS])
         native = load_image(out / "frames" / Path(row["render"]).name)
         view = camera.project(native, matrix, lut)
-        fields = dict(psnr=camera.psnr(ref, view, mask), **regions.measure(ref, view, pose["points"]))
+        fields = dict(psnr=camera.psnr(ref, view, mask), **regions.measure(ref, view, pose))
         ref_key = f"Media/images/{actor}/ref/{row['cue'][:2]}.png"
         fields["contour_px"] = contours.distance(
             contours.trace(ref, cached[ref_key]["jaw"]), contours.trace(view, cached[row["image"]]["jaw"])

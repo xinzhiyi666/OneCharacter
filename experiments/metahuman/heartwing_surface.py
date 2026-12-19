@@ -59,16 +59,16 @@ def relief(points):
     fan = smooth(-0.19, 0.39, t) * smooth(1.62, 0.58, t)
     shift = 0.027 * np.sin(7 * t + x) + 0.039 * np.sin(x * 3.71)
     b = y - 148.78 - shift
-    ridge(b - 0.21 * t - 0.11 * t * t, fan, 0.074, 0.36)
-    ridge(b + 0.17 + 0.17 * t + 0.19 * t * t, fan, 0.086, 0.46)
-    ridge(b + 0.395 + 0.48 * t + 0.12 * t * t, fan, 0.075, 0.42)
+    ridge(b - 0.21 * t - 0.11 * t * t, fan, 0.079, 0.51)
+    ridge(b + 0.17 + 0.17 * t + 0.19 * t * t, fan, 0.098, 0.69)
+    ridge(b + 0.395 + 0.48 * t + 0.12 * t * t, fan, 0.082, 0.57)
     # Contact at the bottom of the roll, then two thinner branches.
     arc = u - 3.09
     r = y - 147.47 - 0.21 * arc**2
-    ridge(r, smooth(1.45, 2.5, u) * smooth(4.87, 3.84, u), 0.092, 0.4)
+    ridge(r, smooth(1.45, 2.5, u) * smooth(4.87, 3.84, u), 0.104, 0.52)
     t = u - 3.65
     fan = smooth(-0.56, 0.32, t) * smooth(2.42, 1.04, t)
-    ridge(y - 147.20 + 0.13 * t + 0.215 * t * t + 0.053 * np.sin(3.31 * t + 0.71 * x), fan, 0.096, 0.47)
+    ridge(y - 147.20 + 0.13 * t + 0.215 * t * t + 0.053 * np.sin(3.31 * t + 0.71 * x), fan, 0.102, 0.69)
     ridge(
         y - 146.87 + 0.05 * t + 0.31 * t * t - 0.043 * np.sin(4 * t + 0.5 * x),
         fan * smooth(1.94, 1.07, t),

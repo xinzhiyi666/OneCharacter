@@ -46,15 +46,16 @@ def paired_regions(dest, actor, records, manual, lines):
     cols = [("2D input / regions", draw_contours(marked, jaw))]
     for title, base, row in (("Manual v02", BASE, manual[sample["cue"]]), (markdown.TITLES[NAME], dest, sample)):
         cols.append((title, draw_contours(load_image(base / row["image"]), jaw, lines[row["image"]])))
-    canvas = np.full((1032, 1008, 3), (29, 26, 24), np.uint8)
-    label(canvas, actor.title() + " / Eyes and jaw", (21, 36), 0.83, True)
-    label(canvas, "05 Surprised", (811, 35), 0.62)
+    canvas = np.full((1032, 1374, 3), (29, 26, 24), np.uint8)
+    label(canvas, actor.title() + " / Eyes, mouth and jaw", (21, 36), 0.83, True)
+    label(canvas, "05 Surprised", (1177, 35), 0.62)
     for j, (title, pic) in enumerate(cols):
-        x = 20 + 326 * j
+        x = 203 + 326 * j
         label(canvas, title, (x, 75), 0.60)
         canvas[88:404, x : x + 316] = cv2.resize(pic, (316, 316), interpolation=cv2.INTER_AREA)
     label(canvas, "Gold: 2D / Teal: rig", (20, 493), 0.50)
-    for title, x, color in [("Eyes + brows (dB)", 270, (232, 202, 0)), ("Contour (px)", 636, (190, 247, 0))]:
+    for title, x, color in [("Eyes + brows (dB)", 270, (232, 202, 0)), ("Mouth (dB)", 636, (139, 114, 248)),
+                            ("Contour (px)", 1002, (190, 247, 0))]:
         cv2.rectangle(canvas, (x, 436), (x + 13, 449), color, -1)
         label(canvas, title, (x + 23, 450), 0.68)
         for j, name in enumerate(["Manual", "MetaHuman", "Change"]):
@@ -64,7 +65,7 @@ def paired_regions(dest, actor, records, manual, lines):
         if r is None or i % 2 == 0:
             canvas[y - 26 : y + 10, 12:-12] = (44, 40, 37) if r else (67, 62, 54)
         label(canvas, r["cue"] if r else f"Mean / {len(records)} poses", (20, y), 0.56, r is None)
-        for x, field in ((270, "eyes_psnr"), (636, "contour_px")):
+        for x, field in ((270, "eyes_psnr"), (636, "mouth_psnr"), (1002, "contour_px")):
             pairs = [(manual[p["cue"]][field], p[field]) for p in ([r] if r else records)]
             if any("" in pair for pair in pairs):
                 label(canvas, "n/a", (x, y), 0.58)
@@ -114,6 +115,7 @@ def viewer(dest, doc):
     references = """
   $('face-sheet').href='Media/images/'+actor+'-comparison.png';
   $('eye-sheet').href='Media/images/'+actor+'-eyes-comparison.png';
+  $('mouth-sheet').href='Media/images/'+actor+'-mouth-comparison.png';
   $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.png';
   $('blink-detail').href='Media/images/'+actor+'-eyes.png';
   if(method==='all'){
@@ -125,7 +127,7 @@ def viewer(dest, doc):
       DATA.outlines[src]=row.outline;
       const support=row.supported?'':' · <span class="warn">No tongue</span>';
       const frame=row.frame==null?'Static scan':'F'+row.frame;
-      const tile=image(src,names[key],fmt(row.psnr)+' dB',frame+support+localScores(row),mask(pose)+'.png');
+      const tile=scored(src,names[key],row,frame+support);
       if(key==='manual')pictures.splice(1,0,tile);
       else pictures.push(tile);
     }
@@ -142,6 +144,7 @@ tabs($('playback'),clips,clip,playback);"""
         '<label>Detail <select': (
             '<a id="face-sheet" target="_blank" rel="noopener">Face comparison</a>\n'
             '<a id="eye-sheet" target="_blank" rel="noopener">Eyes + brows</a>\n'
+            '<a id="mouth-sheet" target="_blank" rel="noopener">Mouth</a>\n'
             '<a id="blink-detail" target="_blank" rel="noopener">Blink close-ups</a>\n'
             '<a id="jaw-sheet" target="_blank" rel="noopener">Outlines</a>\n'
             '<label>Detail <select'
@@ -254,6 +257,7 @@ def present(dest, data):
                 *markdown.calibration_details(data, actor),
                 f"[Face comparison](Media/images/{actor}-comparison.png) | "
                 f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
+                f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
                 f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)"
                 + (f" | [Eye contours](Media/images/{actor}-eye-contours-comparison.png)" if "eyelids" in data else "")
                 + (f" | [Brow contours](Media/images/{actor}-brow-contours-comparison.png)" if "brows" in data else ""),

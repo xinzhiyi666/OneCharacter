@@ -29,6 +29,37 @@ def drawings(*, fringe=False):
 
 
 class BrowContours(unittest.TestCase):
+    def test_peak_ignores_clipped_upper_edge(self):
+        x = np.linspace(10, 50, 81)
+        b = dict(top=np.column_stack((x, (x - 30)**2 / 30)), hidden=x < 14)
+        np.testing.assert_allclose(eyebrows._peak(b), (30, 0), atol=0.06)
+        self.assertIsNone(eyebrows._peak(dict(b, hidden=x > 29)))
+        nearly_flat = np.column_stack((x, 112 - 0.1 * np.exp(-((x - 30) / 2)**2)))
+        self.assertIsNone(eyebrows._peak(dict(b, top=nearly_flat)))
+        self.assertIsNone(eyebrows._peak(dict(b, hidden=x > 0)))
+
+    def test_crest_does_not_switch_visibility_with_first_rounded_minimum(self):
+        x = np.arange(-24, 25) * .75
+        y = np.round((x - .375)**2 * .02, 2)
+        hidden = x <= -2.25
+        samples = []
+        for error in (-.01, 0, .01):
+            top = np.column_stack((x, y + error * (x == 0)))
+            p = eyebrows._peak(dict(top=top, hidden=hidden))
+            self.assertIsNotNone(p)
+            samples.append(p[0])
+            reverse = eyebrows._peak(dict(top=top[::-1], hidden=hidden[::-1]))
+            np.testing.assert_allclose(p, reverse, atol=.01)
+        self.assertLess(np.ptp(samples), .2)
+
+    def test_wide_plateau_and_separate_high_points_are_not_unique_peaks(self):
+        x = np.linspace(-20, 20, 81)
+        flat = np.maximum(abs(x) - 8, 0)**2 / 20 + .02 * np.sin(x)
+        split = (abs(x) - 3)**2 / 10
+        for y in (flat, split):
+            brow = dict(top=np.column_stack((x, y)), hidden=x < -19)
+            self.assertIsNone(eyebrows._peak(brow))
+
     @staticmethod
     def line(start=60, stop=120, y=130):
         points = [[x, y] for x in range(start, stop)]

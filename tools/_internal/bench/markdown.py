@@ -23,10 +23,11 @@ def _paper_row(data, actor, method, *, neck_column, prefix=""):
         label + (f" (static, {image['count']}/11)" if static else ""),
         f"{image['psnr']:.2f}",
         f"{image['eyes_psnr']:.2f}",
+        f"{image['mouth_psnr']:.2f}",
         f"{image['contour_px']:.2f}" if image["contour_px"] is not None else "—",
         *(
             f"{image[k]:.4f}" if image[k] is not None else "—"
-            for k in ("ssim", "eyes_ssim", "lpips", "eyes_lpips")
+            for k in ("ssim", "eyes_ssim", "mouth_ssim", "lpips", "eyes_lpips", "mouth_lpips")
         ),
         f"{image['nme'] * 100:.2f}" if image["nme"] is not None else "—",
     ]
@@ -52,11 +53,14 @@ def paper_header(*, neck_column):
         "Actor / Method",
         "Face PSNR ↑ (dB)",
         "Eyes + brows ↑ (dB)",
+        "Mouth PSNR ↑ (dB)",
         "Contour ↓ (px)",
         "Face SSIM ↑",
         "Eyes + brows SSIM ↑",
+        "Mouth SSIM ↑",
         "Face LPIPS ↓",
         "Eyes + brows LPIPS ↓",
+        "Mouth LPIPS ↓",
         "NME ↓ (%)",
         "Resp. Gain ↑ (dB)",
         "ΔNME ↓ (%)",
@@ -112,23 +116,37 @@ def eye_details(data):
     if not rows:
         return []
     lines = [
-        "", "<details><summary>Eyes + brows: catchlights, contours and upper-lid peaks</summary>", "",
+        "", "<details><summary>Eyes + brows: catchlights, contours, peaks and lower-lid rolls</summary>", "",
         EYE_NOTE, "",
         "Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes "
         "and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness "
         "are not scored. Per-eye decisions in scores.csv are drawing/render.", "",
-        "Brow contour: symmetric 2D distance on visible upper and lower edges, excluding hidden and inferred spans. Peak: mean absolute "
-        "horizontal and vertical errors per measured eye. Closed or unresolved peaks are not zeroes. "
-        "Coverage counts measured peaks out of two per available view.", "",
-        "| Actor / Method | Catchlight match ↑ | Eye contour (px) ↓ | Brow contour (px) ↓ | Peak ΔX (px) ↓ | Peak ΔY (px) ↓ | Peaks |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "Brow contour uses visible upper and lower edges. Roll contour follows the groove below "
+        "the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the "
+        "span at each corner before fitting. All distances are in pixels. "
+        "Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. "
+        "A missing render point costs that cap on both axes. Below: uncapped error on matched pairs "
+        "only, matches / reference points and misses. A missing reference point is not scored.", "",
+        "| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         label = f"{r['actor'].title()} · {data['names'][r['method']]}"
-        values = [f"{r[k]:.2f}" if r[k] is not None else "" for k in
-                  ("eye_contour_px", "brow_contour_px", "apex_x_px", "apex_y_px")]
         match = f"{r['glint_matches']}/{r['glint_count']}" if r.get("glint_count") else "n/a"
-        lines.append(f"| {label} | {match} | " + " | ".join(values) + f" | {r['apex_count']}/{2 * r['count']} |")
+        values = [f"{r[k]:.2f}" if r.get(k) is not None else "n/a" for k in ("eye_contour_px", "brow_contour_px")]
+        count = r.get("roll_count", 0)
+        roll = f"{r['roll_contour_px']:.2f}" if count else "n/a"
+        values.append(f"{roll} ({count}/{2 * r['count']})")
+        for field in ("brow_peak", "apex", "lid_low", "roll_low"):
+            total = r.get(field + "_ref_count", 0)
+            if not total:
+                values.append("n/a")
+                continue
+            count = r[field + "_count"]
+            capped = f"{r[field + '_capped_x_px']:.2f} / {r[field + '_capped_y_px']:.2f}"
+            raw = f"{r[field + '_x_px']:.2f} / {r[field + '_y_px']:.2f}" if count else "n/a"
+            values.append(f"{capped}<br>Matched: {raw}<br>{count}/{total} · Miss: {total - count}")
+        lines.append(f"| {label} | {match} | " + " | ".join(values) + " |")
     return [*lines, "", "</details>"]
 
 
@@ -209,6 +227,7 @@ def tables_md(data):
                       "Linked rows open the originating experiment. Static scans are reference only."])
         links = [
             f"{a.title()} [faces](Media/images/{a}-comparison.png) / [eyes + brows](Media/images/{a}-eyes-comparison.png)"
+            f" / [mouth](Media/images/{a}-mouth-comparison.png)"
             f" / [outlines](Media/images/{a}-contours-comparison.png)"
             + (f" / [eye contours](Media/images/{a}-eye-contours-comparison.png)" if eyes else "")
             + (f" / [brow contours](Media/images/{a}-brow-contours-comparison.png)" if "brows" in data else "")
@@ -267,7 +286,8 @@ def tables_md(data):
             lines.extend([
                 f"[![{actor.title()} reference, animated rigs and available static scans]({face})]({face})",
                 "",
-                f"[Eye and brow crops from the same selections](Media/images/{actor}-eyes-comparison.png) | "
+                f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
+                f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
                 f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)",
                 "",
             ])

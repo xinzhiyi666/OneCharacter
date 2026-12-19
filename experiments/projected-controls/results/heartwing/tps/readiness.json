@@ -2,10 +2,10 @@
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "ef8247756c73800ebc14edfe304ac70bf73034b935e0796e284edcb087e01b9f",
-    "benchmark/calibration.json": "e0e8bc1bebd94e2b49eff871646242b3b1b1cde29c17c2ea18a045ee6ecd061d",
+    "benchmark/Media/images/calibration/metahuman.png": "67b53c8e28c05efa892c4f5f58978542b3eae426ee1f9a39627df966ed693a7c",
+    "benchmark/calibration.json": "80142683f10fb5a23791bf607be2d19779634d0002d4cf6f24fa1f7ef0f1fd97",
     "benchmark/Media/images/heartwing/ref/01.png": "6b32f02806db025ed5da01d4bc3f743e70fffb59b28f2f0c1baf690d67ee1749",
-    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
     "experiments/projected-controls/surface.py": "0f85c1b1d8eedf9ff982f167b1cacdc9ed01e10ca7087f2098280e07f4b437b3",
     "tools/_internal/bench/guide.py": "ae6d8311ab604347f7a542425797d3476769cf6cfdd0337e391a31d59249857a",
@@ -23,58 +23,58 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        210.8751220703125,
-        339.6211242675781
+        210.1511688232422,
+        336.38433837890625
       ],
       "13": [
-        259.88336181640625,
-        338.410400390625
+        259.39520263671875,
+        337.55194091796875
       ],
       "14": [
-        260.4368591308594,
-        366.8631896972656
+        260.76373291015625,
+        365.43896484375
       ],
       "308": [
-        308.8270263671875,
-        336.365966796875
+        309.39105224609375,
+        334.27886962890625
       ]
     },
     "box_m": [
-      0.0028438255190849303,
-      1.6836647748947144,
-      1.664214625954628
+      0.0027886986732482905,
+      1.6842516124248506,
+      1.6651882171630858
     ]
   },
-  "probe": "b6f7695635f89684371ace200d6091dd2dbba5d9712b6923d9ced687ac0bff9e",
+  "probe": "279b6a3af8c9ea3f388a963af54424dfb4a7c77c27af65f31843a7e655b3e576",
   "geometry": {
     "actor": "heartwing",
     "method": "tps",
-    "asset": "5f2050e0c97a6850bef360776dfc29f2f5fb3d1d09a47864897ec9c3fb1abb4b",
+    "asset": "042a84cdd9d65c618eafb2ee613636fa07a6793d3f08bb0d534310bfe36fb3d5",
     "engine": "5.2.0 LTS",
     "optix": true,
-    "head_depth_mm": 196.18,
-    "back_frontface_pct": 92.86,
+    "head_depth_mm": 196.08,
+    "back_frontface_pct": 92.66,
     "profile_frontface_pct": 100.0,
-    "uv_anisotropy_med": 1.7446,
-    "uv_anisotropy_p95": 12.9753,
-    "uv_smear_pct": 16.77,
-    "uv_area_p95": 33.0835,
-    "uv_area_smear_pct": 30.59,
+    "uv_anisotropy_med": 1.778,
+    "uv_anisotropy_p95": 12.8851,
+    "uv_smear_pct": 16.95,
+    "uv_area_p95": 29.772,
+    "uv_area_smear_pct": 30.6,
     "uv_map": "Neutral projection",
     "oral_cavity_pct": 95.83,
-    "oral_depth_mm": 10.76,
+    "oral_depth_mm": 13.08,
     "oral_samples": 768,
-    "oral_registered_hits": 726,
+    "oral_registered_hits": 733,
     "oral_overlay_hits": 0,
-    "oral_jaw_delta_mm": 4.25,
-    "oral_tongue_delta_mm": 17.92,
-    "mouth_stretch_p99": 2.881,
+    "oral_jaw_delta_mm": 4.66,
+    "oral_tongue_delta_mm": 12.26,
+    "mouth_stretch_p99": 2.796,
     "teeth_move_mm": 21.87,
     "eye_left_mm": 8.56,
     "eye_right_mm": 9.62,
     "eye_move_mm": 8.56,
-    "tongue_move_mm": 46.0
+    "tongue_move_mm": 63.75
   },
-  "strip": "a69edc9b87d6e6669ccf1bff436201fb8ec3248577f8e0d9a2435d267d1cc76e",
-  "mask": "e844d7d22deb75f438a89384e23a3cf698da1ae24b4f75d3424c1b37f4249f5f"
+  "strip": "3e4e2ad2790440e186ca77f9ed99b51a1c9c42c2b046e0e5f30bb00fc439e952",
+  "mask": "5ea017e234c5683c500200514cf35f7d616c698ddf5b3c23b161105d279366d4"
 }

@@ -211,8 +211,33 @@ class ProtocolTests(unittest.TestCase):
                 pred[brows > 0] = 16
                 ratio = np.count_nonzero(brows) / np.count_nonzero(mask)
                 expected = 10 * np.log10(255**2 / (1 + (16**2 - 1) * ratio))
-                self.assertAlmostEqual(regions.measure(ref, pred, xy)["eyes_psnr"], expected)
+                self.assertAlmostEqual(regions.measure(ref, pred, pose)["eyes_psnr"], expected)
         self.assertTrue(disjoint and overlap)
+
+    def test_mouth_includes_aperture_and_tongue_without_background_leakage(self):
+        for actor in DEFAULTS:
+            path = ROOT / "benchmark/results" / actor / "ref/plan.json"
+            for pose in json.loads(path.read_text(encoding="utf-8"))["poses"]:
+                xy = np.rint(pose["points"]).astype(np.int32)
+                mask = regions.mouth_mask(pose)
+                self.assertEqual(mask[regions.MOUTH_CROP].sum(), mask.sum())
+                self.assertFalse((mask & regions.eye_mask(xy)).any())
+                for i in (61, 291, 0, 17, 13, 14):
+                    self.assertTrue(mask[tuple(xy[i, ::-1])])
+                if pose["cue"].startswith("10"):
+                    self.assertTrue(mask[xy[152, 1], xy[17, 0]])
+                ref = np.full((SIZE, SIZE, 3), 73, np.uint8)
+                pred = ref.copy()
+                pred[mask == 0] = 255
+                metric = lambda a, b, area: cv2.norm(a, b, cv2.NORM_L1, area)
+                values = regions.measure(ref, pred, pose, metric=metric)
+                self.assertAlmostEqual(values["mouth_ssim"], 1)
+                self.assertEqual(values["mouth_lpips"], 0)
+                pred[mask != 0, 1] += 15
+                values = regions.measure(ref, pred, pose, metric=metric)
+                self.assertAlmostEqual(values["mouth_psnr"], 10 * np.log10(255**2 / (15**2 / 3)))
+                self.assertGreater(values["mouth_lpips"], 0)
+                self.assertLess(values["mouth_ssim"], 1)
 
     def test_local_psnr_ignores_nonregion_pixels_and_counts_three_channels(self):
         plan = json.loads((ROOT / "benchmark/results/skye/ref/plan.json").read_text(encoding="utf-8"))
@@ -221,12 +246,12 @@ class ProtocolTests(unittest.TestCase):
         ref = np.zeros((SIZE, SIZE, 3), np.uint8)
         pred = np.full_like(ref, 255)
         pred[eyes != 0] = (12, 0, 0)
-        values = regions.measure(ref, pred, points)
+        values = regions.measure(ref, pred, plan["poses"][-1])
         self.assertAlmostEqual(values["eyes_psnr"], 10 * np.log10(255**2 / (12**2 / 3)))
         with self.assertRaises(ValueError):
             regions.eye_mask(np.zeros((478, 2)))
         with self.assertRaises(ValueError):
-            regions.measure(ref, pred[:80], points)
+            regions.measure(ref, pred[:80], plan["poses"][-1])
 
     def test_eye_quality_uses_only_registered_eyes_and_brows(self):
         plan = json.loads((ROOT / "benchmark/results/skye/ref/plan.json").read_text(encoding="utf-8"))
@@ -237,20 +262,22 @@ class ProtocolTests(unittest.TestCase):
         pred[mask == 0] = 255
 
         def check_crop(a, b, area):
-            self.assertEqual(a.shape, (92, 208, 3))
-            np.testing.assert_array_equal(area, mask[100:192, 88:296])
+            if a.shape == (92, 208, 3):
+                np.testing.assert_array_equal(area, mask[regions.EYE_CROP])
+            else:
+                np.testing.assert_array_equal(area, regions.mouth_mask(plan["poses"][0])[regions.MOUTH_CROP])
             return float(cv2.norm(a, b, cv2.NORM_L1, area))
 
-        quality = regions.measure(ref, pred, points, metric=check_crop)
+        quality = regions.measure(ref, pred, plan["poses"][0], metric=check_crop)
         self.assertAlmostEqual(quality["eyes_ssim"], 1)
         self.assertEqual(quality["eyes_lpips"], 0)
         xy = np.rint(points).astype(np.int32)
         cv2.fillPoly(pred, [xy[loop] for loop in regions.BROWS], (10, 10, 10))
-        changed = regions.measure(ref, pred, points, metric=check_crop)
+        changed = regions.measure(ref, pred, plan["poses"][0], metric=check_crop)
         self.assertLess(changed["eyes_ssim"], quality["eyes_ssim"])
         self.assertGreater(changed["eyes_lpips"], 0)
         with self.assertRaises(ValueError):
-            regions.measure(ref, pred, xy + (0, 50))
+            regions.measure(ref, pred, dict(plan["poses"][0], points=xy + (0, 50)))
         with self.assertRaises(ValueError):
             regions.ssim(ref, pred, np.zeros_like(mask))
 
@@ -684,8 +711,8 @@ class ProtocolTests(unittest.TestCase):
         md = tables_md(data)
         self.assertIn("## Paper summary", md)
         self.assertIn(
-            "Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Contour ↓ (px) | "
-            "Face SSIM ↑ | Eyes + brows SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | NME ↓ (%) | "
+            "Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) | "
+            "Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | NME ↓ (%) | "
             "Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | Head Checks",
             md,
         )
@@ -693,7 +720,7 @@ class ProtocolTests(unittest.TestCase):
         for actor, count in (("Heartwing", 5), ("Skye", 1)):
             entry = next(line for line in summary.splitlines() if line.startswith(f"| {actor} · Rodin"))
             self.assertIn(f"Rodin scans (static, {count}/11)", entry)
-            self.assertEqual([s.strip() for s in entry.strip("|").split("|")[9:]], [""] * 6)
+            self.assertEqual([s.strip() for s in entry.strip("|").split("|")[12:]], [""] * 6)
         self.assertNotIn("metahuman", {row["method"] for row in data["scores"]})
         self.assertEqual(data["comparison"], roster.collect(data))
         for source in (data, data.get("comparison", {})):
@@ -708,8 +735,9 @@ class ProtocolTests(unittest.TestCase):
                 if origin:
                     label = f"[{label}](../{origin}RESULTS.md#{actor})"
                 self.assertIn(
-                    f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['contour_px']:.2f} | "
-                    f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['lpips']:.4f} | {row['eyes_lpips']:.4f} |",
+                    f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['contour_px']:.2f} | "
+                    f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | "
+                    f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} |",
                     summary,
                 )
         self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
@@ -751,7 +779,8 @@ class ProtocolTests(unittest.TestCase):
             splits = {r["split"]: r for r in image_table(scans)}
             self.assertNotIn("other6", splits)
             self.assertEqual(splits["all11"]["count"], len(expected))
-            for key in ("psnr", "raw_psnr", "eyes_psnr", "contour_px", "ssim", "eyes_ssim", "lpips", "eyes_lpips", "nme"):
+            for key in ("psnr", "raw_psnr", "eyes_psnr", "contour_px", "ssim", "eyes_ssim", "lpips", "eyes_lpips",
+                        "mouth_psnr", "mouth_ssim", "mouth_lpips", "nme"):
                 self.assertAlmostEqual(splits["all11"][key], np.mean([r[key] for r in scans]))
             if actor == "skye":
                 self.assertNotIn("nonneutral10", splits)
@@ -771,7 +800,8 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(group["animated"].count("metahuman"), 1)
             self.assertEqual(group["animated"][0], "manual" if actor == "heartwing" else "metahuman")
             self.assertEqual("manual" in group["animated"], actor == "heartwing")
-            for suffix, width in (("comparison", 304), ("eyes-comparison", 416), ("contours-comparison", 316)):
+            for suffix, width in (("comparison", 304), ("eyes-comparison", 416),
+                                  ("mouth-comparison", 288), ("contours-comparison", 316)):
                 path = f"Media/images/{actor}-{suffix}.png"
                 self.assertIn(f"]({path})", md)
                 image = cv2.imdecode(np.fromfile(folder / path, np.uint8), cv2.IMREAD_COLOR)
@@ -942,7 +972,7 @@ class ProtocolTests(unittest.TestCase):
             data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
             report = (folder / "RESULTS.md").read_text(encoding="utf-8")
             table = report[report.index("| Actor / Method"):].split("\n\n", 1)[0].replace("*", "")
-            self.assertTrue(table.startswith("| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Contour ↓ (px) |"))
+            self.assertTrue(table.startswith("| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) |"))
             self.assertNotIn("<summary>Regional PSNR", report)
             for source in (data, data["comparison"]):
                 for row in source["summary"]:
@@ -952,8 +982,9 @@ class ProtocolTests(unittest.TestCase):
                     if row["method"] == "rodin":
                         label += f" (static, {row['count']}/11)"
                     self.assertIn(
-                        f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['contour_px']:.2f} | "
-                        f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['lpips']:.4f} | {row['eyes_lpips']:.4f} |",
+                        f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['contour_px']:.2f} | "
+                        f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | "
+                        f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} |",
                         table,
                     )
 

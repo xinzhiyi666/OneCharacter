@@ -7,7 +7,7 @@ from .camera import compose, project
 from .photometry import CHANNELS
 from .protocol import ROOT, SIZE, read
 from .references import load_image
-from .regions import EYE_CROP
+from .regions import EYE_CROP, MOUTH_CROP
 
 
 def _text(canvas, value, x, y, scale, accent=False):
@@ -34,9 +34,10 @@ def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
     for field, kind, suffix, width, height in (
         ("psnr", "Face PSNR", "comparison", 304, 304),
         ("eyes_psnr", "Eyes + brows PSNR", "eyes-comparison", 416, 184),
+        ("mouth_psnr", "Mouth PSNR", "mouth-comparison", 288, 246),
         ("contour_px", "Lower face", "contours-comparison", 316, 220),
     ):
-        eyes = field == "eyes_psnr"
+        crop = {"eyes_psnr": EYE_CROP, "mouth_psnr": MOUTH_CROP}.get(field)
         jaw = field == "contour_px"
         step = height + 38
         canvas = np.full((74 + step * len(cues), 24 + (width + 8) * n, 3), (29, 26, 24), np.uint8)
@@ -66,14 +67,14 @@ def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
                 x = 16 + (width + 8) * j
                 _text(canvas, caption, x, y - 10, 0.55, j == 0)
                 image = load_image(path)
-                if eyes:
+                if crop:
                     # Identical window in 384 px reference space; no second pose or camera fit.
-                    image = image[EYE_CROP]
+                    image = image[crop]
                 elif jaw:
                     draw_contours(image, outlines[ref], outlines.get(key))
                     image = image[160:380, 34:350]
                 canvas[y : y + height, x : x + width] = cv2.resize(
-                    image, (width, height), interpolation=cv2.INTER_LINEAR if eyes else cv2.INTER_AREA
+                    image, (width, height), interpolation=cv2.INTER_LINEAR if crop else cv2.INTER_AREA
                 )
         if unsupported:
             _text(canvas, "* No tongue control", canvas.shape[1] - 212, 38, 0.54)
@@ -111,9 +112,15 @@ def _draw_lids(tile, trace, reference, *, dashed=False):
             stroke(bottom)
         if not np.array_equal(top, fold):
             stroke(fold)
-        if trace.get("apices") and trace["apices"][i] is not None:
-            center = tuple(points(trace["apices"][i]))
-            cv2.circle(tile, center, 5 * 16, color, 2, cv2.LINE_AA, 4)
+        if trace.get("rolls") and trace["rolls"][i]:
+            stroke(points(trace["rolls"][i]))
+            if trace["lows"][i] is not None:
+                center = tuple(points(trace["lows"][i]))
+                cv2.circle(tile, center, 5 * 16, color, 2, cv2.LINE_AA, 4)
+        for key in ("apices", "lid_lows"):
+            if trace.get(key) and trace[key][i] is not None:
+                center = tuple(points(trace[key][i]))
+                cv2.circle(tile, center, 5 * 16, color, 2, cv2.LINE_AA, 4)
 
 
 def eyelid_sheet(folder, actor, cues, columns, traces, *, verify=False):
@@ -126,7 +133,7 @@ def eyelid_sheet(folder, actor, cues, columns, traces, *, verify=False):
     count = 1 + len(columns) + int(len(columns) == 1)
     canvas = np.full((74 + step * len(cues), 24 + pitch * count, 3), (29, 26, 24), np.uint8)
     _text(canvas, f"{actor.title()}  /  Eye contour", 16, 39, 0.79, True)
-    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Rings: lid peaks   /   Tint: visible fold", 460, 39, 0.62)
+    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Rings: upper peaks, lower lid and roll lows   /   Tint: visible fold", 460, 39, 0.62)
     for i, cue in enumerate(cues):
         y = 96 + step * i
         key = f"Media/images/{actor}/ref/{cue[:2]}.png"
@@ -142,7 +149,9 @@ def eyelid_sheet(folder, actor, cues, columns, traces, *, verify=False):
             error = row["eye_contour_px"]
             label = "n/a" if error == "" else f"{error:.2f} px"
             x = 16 + j * pitch
-            _text(canvas, f"{title}   /   {label}", x, y - 10, 0.56)
+            roll = row.get("roll_contour_px", "")
+            low = "n/a" if roll == "" else f"{roll:.2f} px"
+            _text(canvas, f"{title}   /   Lid {label}   /   Roll {low}", x, y - 10, 0.56)
             canvas[y:y + 168, x:x + 624] = _eye_tile(load_image(root / row["image"]), trace)
             if len(columns) == 1 and ref is not None and trace is not None:
                 x += pitch
@@ -158,6 +167,9 @@ def _draw_brows(tile, trace, reference=False):
     for brow in trace or ():
         if not brow:
             continue
+        if brow.get("peak") is not None:
+            peak = 3 * (np.asarray(brow["peak"]) - [72, 96]) + 1
+            cv2.circle(tile, tuple(np.rint(peak * 16).astype(np.int32)), 5 * 16, color, 2, cv2.LINE_AA, 4)
         hidden = np.asarray(brow["hidden"])
         visible = ~hidden | ((np.arange(len(hidden)) // 2) % 2 == 0)
         visible[-2:] = True  # Keep the tip where the two edges converge.
@@ -187,7 +199,7 @@ def brow_sheet(folder, actor, cues, columns, traces, *, uncovered=None, verify=F
     pitch, step = 728, 255
     canvas = np.full((74 + step * len(cues), 24 + pitch * (1 + len(columns)), 3), (29, 26, 24), np.uint8)
     _text(canvas, f"{actor.title()}  /  Brow contour", 16, 39, 0.79, True)
-    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Dashed: hidden or inferred, not scored", 460, 39, 0.62)
+    _text(canvas, "Gold: 2D   /   Teal: 3D   /   Ring: brow peak   /   Dashed: hidden or inferred, not scored", 460, 39, 0.62)
     for i, cue in enumerate(cues):
         y = 96 + step * i
         ref = f"Media/images/{actor}/ref/{cue[:2]}.png"

@@ -18,13 +18,16 @@ _GUIDES = {
         (9, (4.98, 5.1, 9.11), (5.57, 3.33, 10.45), (6.01, 2.76, 9.75), (5.43, 1.39, 9.23)),
     ),
     "skye": (
-        (9, (-2.45, 7.42, 9.48), (-4.45, 6.76, 12.09), (-3.73, 0.35, 11.05), (-6.26, -2.03, 8.11)),
-        (9, (-2.92, 7.52, 9.61), (-4.69, 6.28, 12.31), (-4.29, 0.74, 10.78), (-5.94, -2.73, 8.02)),
-        (14, (-3.03, 7.38, 9.61), (-4.76, 5.88, 12.18), (-5.59, -0.18, 9.37), (-6.32, -4.36, 7.72)),
-        (13, (-3.62, 6.98, 9.21), (-5.11, 5.02, 11.78), (-5.69, 0.18, 9.1), (-6.83, -3.46, 5.56)),
-        (12, (-4.67, 6.42, 8.1), (-5.61, 4.88, 10.59), (-6.38, 0.7, 8.19), (-6.7, -4.04, 4.76)),
-        (9, (-5.41, 5.9, 7.48), (-6.49, 3.34, 8.33), (-6.62, -0.61, 7.34), (-7.32, -3.11, 3.28)),
-        (4, (-5.82, 5.91, 6.51), (-7.15, 2.23, 8.63), (-7.57, 1.06, 5.45), (-7.72, -2.61, 3.76)),
+        # Two wisps follow the part past the brow, while the heavier
+        # locks turn back over the ear. Keep the eye corner uncovered.
+        (6, (-2.22, 7.66, 9.28), (-3.77, 6.57, 11.89), (-3.93, 1.45, 11.16), (-6.28, -2.62, 7.95)),
+        (8, (-2.4, 7.65, 9.14), (-4.25, 5.86, 11.92), (-4.65, 0.57, 10.92), (-6.58, -2.69, 7.13)),
+        (13, (-2.82, 7.57, 9.21), (-4.33, 3.18, 11.61), (-5.94, 0.09, 9.24), (-7.82, 0.69, 2.68)),
+        (11, (-3.08, 7.45, 9.37), (-4.85, 3.67, 11.39), (-6.03, 1.07, 9.71), (-8.23, 0.65, 1.16)),
+        (11, (-3.29, 7.28, 9.14), (-5.11, 3.88, 10.96), (-7.24, 1.02, 7.04), (-8.43, 0.94, 0.14)),
+        (7, (-4.37, 6.58, 8.61), (-5.51, 2.04, 10.27), (-6.89, 1.16, 6.51), (-6.77, -2.35, 4.32)),
+        (8, (-4.43, 6.58, 8.53), (-6.33, 1.31, 9.51), (-6.72, 0.33, 5.22), (-6.66, -2.41, 4.27)),
+        (6, (-4.58, 6.73, 8.4), (-6.79, 1.84, 9.28), (-7.02, 0.66, 5.19), (-6.93, -2.68, 3.54)),
         # The longer side crosses the other temple.
         (9, (2.84, 7.36, 8.53), (4.79, 4.46, 12.02), (3.66, 1.62, 11.25), (6.18, -2.01, 8.44)),
         (17, (3.22, 7.09, 8.94), (4.89, 4.88, 11.94), (4.43, -1.61, 10.56), (6.42, -4.51, 7.0)),
@@ -44,6 +47,22 @@ _GUIDES = {
         (6, (0.37, 8.47, 9.21), (-1.16, 7.48, 10.14), (-3.65, 7.57, 11.13), (-4.52, 4.77, 10.76)),
     ),
 }
+
+
+# Fill the exposed temple behind the loose wisp, not the eye itself.
+# Separate seed so that neither the opposite fringe nor the part moves.
+_SKYE_TEMPLE = (
+    (12, (-3.39, 6.88, 9.61), (-5.777, 2.915, 10.87), (-8.98, -0.826, 4.873), (-8.295, 2.295, 0.347)),
+    (16, (-3.35, 6.75, 9.83), (-5.827, 1.935, 11.08), (-9.12, -1.416, 4.883), (-8.045, 2.565, 0.727)),
+    (21, (-3.59, 6.6, 10.07), (-6.232, 1.879, 9.823), (-9.164, -2.521, 4.516), (-8.06, 2.238, 0.793)),
+    (20, (-3.68, 6.54, 10.08), (-6.332, 1.509, 9.993), (-8.859, -2.569, 4.876), (-8.04, 2.049, 1.333)),
+    (17, (-3.78, 6.42, 9.98), (-6.372, 1.369, 9.813), (-8.744, -2.516, 5.036), (-7.85, 1.819, 1.723)),
+    (14, (-3.69, 6.32, 9.88), (-6.511, 0.932, 9.916), (-8.321, -2.548, 4.422), (-8.024, 1.749, 1.975)),
+    (11, (-3.68, 6.23, 9.88), (-6.571, 0.902, 9.946), (-7.866, -2.666, 4.462), (-7.634, 1.489, 3.795)),
+    (4, (-4.15, 6.37, 9.71), (-5.52, 2.13, 10.51), (-6.94, -1.48, 7.73), (-6.72, -2.73, 4.73)),
+    (4, (-4.02, 6.11, 9.87), (-5.14, 2.32, 10.61), (-6.44, -0.83, 8.76), (-6.26, -4.33, 7.19)),
+    (4, (-2.47, 7.56, 9.49), (-4.91, 4.84, 11.80), (-3.89, 1.68, 11.74), (-6.38, -4.38, 8.36)),
+)
 
 
 # Heartwing's finer front locks replace the wisps baked into the scan.
@@ -202,6 +221,18 @@ def fit_skye_hair(q):
     q[:, 1] += 0.52 * ridge * _ramp(9, 14, y)
 
 
+def _sweep_lock(x, y, depth):
+    # On screen left the scan has a thick lock ending at the outer canthus.
+    # Follow it by depth all the way to the tip, not by an X cutoff.
+    front = depth - np.maximum(4.72, 6.51 + y * 1.22)
+    w = _ramp(-3.1, -4.1, x) * _ramp(-7.55, -5.9, x) * _ramp(3.68, 2.1, y) * _ramp(0, 0.91, front)
+    axis = -4.72 + 0.079 * y + 0.056 * y**2 - 0.10 * np.minimum(y, 0)**2
+    turn = 0.46 * _ramp(2.21, -0.09, y) + 0.78 * _ramp(1.43, -3.43, y)
+    taper = 0.095 + 0.85 * _ramp(0.29, -3.53, y)
+    x -= w * (turn + taper * (x - axis))
+    depth += 0.51 * w * _ramp(0.78, -1.97, y)
+
+
 def hairline_return(points, triangles):
     """Smooth the cut surface in place, then close the visible brow rim."""
     edges = np.column_stack((triangles.ravel(), np.roll(triangles, -1, axis=1).ravel()))
@@ -254,13 +285,94 @@ def hairline_return(points, triangles):
     points[:, 0] -= 0.5 * tip + 0.45 * side
     points[:, 1] += 0.37 * side
     points[:, 2] -= tip
+    _sweep_lock(points[:, 0], z, points[:, 2])
 
     ids, ends = np.unique(rim, return_inverse=True)
     a, b = ends.reshape(-1, 2).T
     outer = points[ids]
     inner = outer * [0.84, 1, 0.66] - [0, 0.7, 0]
     faces = np.column_stack((b, a, a + len(ids), b + len(ids)))
-    return np.vstack((outer, inner)), faces
+    # The sweep belongs to the darker roots, not the face-framing fringe.
+    tucked, strands = _bundle(
+        _SKYE_TEMPLE, 2588, 0.178, 0.55, (0.032, 0.062), 0.965, 3.32, side_scale=(1, 1), loose_scale=0.23
+    )
+    rim = np.vstack((outer, inner))
+    roots = np.vstack((rim, tucked))
+    # Lift the opaque edge clear of the brow, including its inner return.
+    for part in (points, roots):
+        x, height, depth = part.T
+        z = height - 149
+        lift = _ramp(-1.48, -4.44, x) * _ramp(-7.5, -4.93, x) * _ramp(2.13, 6.53, depth)
+        lift *= _ramp(-2.02, 1.3, z) * _ramp(6.13, 2.48, z)
+        x -= .111 * lift
+        height += .069 * lift
+    return roots, np.vstack((faces, strands + len(rim)))
+
+
+def _comb_wisps(guides):
+    """Group subpixel fibers into two curved locks without moving their roots."""
+    sections = guides.reshape(len(guides), -1, 3, 3)
+    first, second = (guide[0] for guide in _GUIDES["skye"][:2])
+    for lock, width, bow, shift, drop in (
+        (sections[:first], 2.02, 0.11, 0.052, 0.37),
+        (sections[first:first + second], 1.72, 0.08, 0.06, 0.67),
+    ):
+        center = lock.mean(axis=2, keepdims=True)
+        shell = lock - center
+        x, height, depth = center.transpose(3, 0, 1, 2)
+        z = height - 149
+        gather = _ramp(2.49, 0.41, z)
+        cheek = _ramp(0.82, -3.5, z)
+        # Align fibers across the slope of the lock, not at equal sample
+        # indices: the varying tip lengths should not form a blunt edge.
+        offset = x.mean(0) - x + 0.37 * (z - z.mean(0))
+        phase = np.linspace(-0.5, 0.5, len(lock))[:, None, None]
+        x += gather * (offset + shift + 0.04 * phase) + 4 * bow * cheek * (1 - cheek)
+        height -= cheek * (drop + 0.2 * phase)
+        depth += cheek * 0.21
+        z = height - 149
+        scale = 1 + (width - 1) * _ramp(1.94, -0.94, z) + 0.68 * _ramp(-0.63, -2.68, z)
+        lock[:] = center + shell * scale[..., None]
+
+    # Ease the short strands in front of the ear into the swept-back mass.
+    x, height, depth = sections[:, -1].mean(axis=1).T
+    short = (x < 0) & (height < 148) & (depth < 5.5)
+    ear = sections[short]
+    center = ear.mean(axis=2, keepdims=True)
+    shell = ear - center
+    x, height, depth = center.transpose(3, 0, 1, 2)
+    z = height - 149
+    sweep = _ramp(4, -0.4, z)
+    tip = _ramp(0.51, -2.91, z)
+    phase = np.linspace(1, 0, len(ear))[:, None, None]
+    turn = sweep * (0.08 + 0.15 * phase + 0.18 * tip)
+    # Clear the raised cheek between sections as well as at the tips.
+    x += turn - 0.115 * tip * sweep
+    depth += 1.17 * turn + (0.32 + 0.12 * tip) * sweep
+    height -= tip * (0.36 + 0.32 * (phase - 0.52))
+    scale = 1 + 0.93 * _ramp(3, 0, height - 149) * (1 - 0.22 * tip)
+    sections[short] = center + shell * scale[..., None]
+
+
+def _frame_brows(guides):
+    """Separate the two wisps over the brow from the opaque temple locks."""
+    sections = guides.reshape(len(guides), -1, 3, 3)
+    first, second = (g[0] for g in _GUIDES["skye"][:2])
+    free = first + second
+    center = sections.mean(axis=2, keepdims=True)
+    x, height, _ = center.transpose(3, 0, 1, 2)
+    z = height - 149
+    arch = _ramp(-1.2, 1.45, z) * _ramp(5, 2.1, z)
+    # Widen only around the arch, not at the roots or pointed ends.
+    strands = sections[:free]
+    strands += .51 * arch[:free, ..., None] * (strands - center[:free])
+    bend = .062 * arch * (1 + .51 * arch)
+    bend += .102 * _ramp(1.3, 2.75, z) * _ramp(6.5, 3.6, z)
+    bend += .070 * _ramp(-1.2, .56, z) * _ramp(2.09, .70, z)
+    bend -= .099 * _ramp(1.02, 2.44, z) * _ramp(5.04, 3.52, z)
+    strands[..., 0] += bend[:free]
+    sweep = arch * _ramp(-6.5, -4.75, x) * (x < 0)
+    sections[free:, ..., 0] += .194 * sweep[free:]
 
 
 def strands(actor):
@@ -290,18 +402,49 @@ def strands(actor):
     x, height, depth = temple.T
     z = height - 149
     part = _ramp(5.69, 2.07, z) * _ramp(-5.7, -1.16, z) * _ramp(5.61, 8.77, depth)
-    x += part * _ramp(-4.5, -0.6, z) * np.where(x < 0, -0.22, -0.215)
+    x += part * _ramp(-4.5, -0.6, z) * np.where(x < 0, -0.04, -0.215)
     x += 0.26 * (x > 0) * _ramp(0.8, -3.6, z) * _ramp(6.1, 7.84, depth)
+    # Only the locks turning behind the ear follow the scalp. The two long
+    # wisps hanging in front of the eye retain their free curve.
+    guides = temple.reshape(sum(g[0] for g in _GUIDES[actor]), -1, 3)
+    tips = guides[:, -3:].mean(1)
+    behind = (tips[:, 0] < 0) & (tips[:, 2] < 5.5)
+    sweep = guides[behind].copy()
+    x, height, depth = sweep.transpose(2, 0, 1)
+    z = height - 149
+    tuck = 0.55 * _ramp(6.55, 2.31, z) * _ramp(-8.33, -5.96, x) * _ramp(3.1, 7.2, depth)
+    x -= tuck
+    depth -= tuck
+    clearance = _ramp(-5.31, -6.65, x) * _ramp(0.7, -1.7, z)
+    x -= 0.44 * clearance
+    depth += 0.64 * clearance
+    guides[behind] = sweep
+    _comb_wisps(guides)
+    # Leave a narrow window over the brow arch without moving the part,
+    # tips or shoulder locks. The guide cross-sections move together.
+    x, height, depth = temple.T
+    z = height - 149
+    clearance = _ramp(5.7, 8.7, depth) * _ramp(-.7, 1.24, z) * _ramp(4.95, 1.64, z) * _ramp(6., 4.55, abs(x))
+    x += clearance * np.where(x < 0, -.215, -.027)
+    _frame_brows(guides)
     layers = (temple, locks, wisps, ends)
-    offsets = np.cumsum([0, len(temple), len(locks), len(wisps)])
-    return np.vstack(layers), np.vstack([f + i for f, i in zip((faces, lower, side, short), offsets)])
+    offsets = np.cumsum([0, *(len(part) for part in layers[:-1])])
+    triangles = (faces, lower, side, short)
+    vertices = np.vstack(layers)
+    # The shorter locks sweep towards the ear, behind the two loose wisps.
+    free = sum(g[0] for g in _GUIDES[actor][:2])
+    x, height, depth = vertices[free * guides.shape[1]:].T
+    z = height - 149
+    sweep = _ramp(-6.48, -3.89, x) * (x < 0) * _ramp(2.13, 4.91, depth)
+    x -= .444 * sweep * _ramp(-2.22, -.32, z) * _ramp(4.72, 2.78, z)
+    return vertices, np.vstack([f + i for f, i in zip(triangles, offsets, strict=True)])
 
 
 def bangs():
     return _bundle(_BANGS, 1489, 0.203, 0.197, (0.03196, 0.06204), 0.64, 3.7, sharpen=True)
 
 
-def _bundle(guides, seed, scatter, tip_spread, thickness, taper, power, *, side_scale=None, sharpen=False):
+def _bundle(guides, seed, scatter, tip_spread, thickness, taper, power, *, side_scale=None, sharpen=False, loose_scale=1.0):
     rng = np.random.default_rng(seed)
     steps = 16
     t = np.linspace(0, 1, steps)
@@ -314,6 +457,8 @@ def _bundle(guides, seed, scatter, tip_spread, thickness, taper, power, *, side_
         jitter[:, -1] *= 1.45
         jitter[:, -1, 1] *= tip_spread
         jitter[:, :, 0] += rng.normal(0, scatter, (count, 1))
+        if side_scale is not None and guide[0][0] < 0:
+            jitter[:, :, 0] *= 0.58
         points.extend(weights @ (np.asarray(guide) + jitter))
     path = np.asarray(points)
     path[:, :, 1] += 149
@@ -330,6 +475,10 @@ def _bundle(guides, seed, scatter, tip_spread, thickness, taper, power, *, side_
         short = path[:, -1:, 1] > 150
         radius *= np.where(short, 0.63, np.where(path[:, :1, 0] < 0, *side_scale))
         radius *= 0.08 + 0.92 * _ramp(0, 0.29, t)
+        # A few loose strands continue below the eye line, finer than the mass above.
+        if loose_scale != 1:
+            loose = path[:, -1, 1] < 149
+            radius[loose] *= loose_scale * (1 - 0.46 * _ramp(150.6, 148.5, path[loose, :, 1]))
     if sharpen:
         radius *= 1 - 0.76 * t**4
     vertices = path[:, :, None] + radius[:, :, None, None] * shell

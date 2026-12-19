@@ -4,7 +4,7 @@
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
     "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
     "inputs/controls/lighting/studios.json": "652d5d09c52dfd24941f54ef675a15e39c8c21c9ec31fe0d7f008641e4838572",
-    "inputs/controls/face/anatomy.json": "69b923f98fb4f47bf50546371af7dcbc059f84ef1e16128e9028981feadcf20c",
+    "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "baselines/face/heartwing-animation-v02.blend": "d4ce338afa4168154cccfb35ea324c26216ec9f3eccd5f8bc27acc90ec8addd9",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
     "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
@@ -40,7 +40,7 @@
       1.6569720327854156
     ]
   },
-  "probe": "0fdd587158e067d6a6f54834c9378e92460f9ae74a58814284ae76984ff5a9e5",
+  "probe": "da03cdb1fe93cf84561b8037951cc92b72f061d07d1161f13db8622e3caede20",
   "geometry": {
     "actor": "heartwing",
     "method": "manual",
@@ -70,6 +70,6 @@
     "eye_move_mm": 5.97,
     "tongue_move_mm": 28.48
   },
-  "strip": "95747568a8d0be74594486ddf8adbf0ea935bf901ad115aaefcb1b2cea840bd9",
+  "strip": "929bc9da652515c9bb2cfa96cd3a781e87b98893dad5952fc22affd11275e7b5",
   "mask": "6685f46e003872f34a917912ad84091b7eddc26c6e51e99efb8259b4784ea42c"
 }

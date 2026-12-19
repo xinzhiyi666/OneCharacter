@@ -73,15 +73,36 @@ def eye_details(scores, lids, brows, *, verify=False):
         ref = f"Media/images/{row['actor']}/ref/{row['cue'][:2]}.png"
         view = row["image"]
         fields = {"brow_contour_px": eyebrows.distance(brows[ref], brows[view])}
+        tracks = [(lids[name] or {}) for name in (ref, view)]
+        peaks = [[b and b.get("peak") for b in (brows[name] or [None, None])] for name in (ref, view)]
+        distances = []
         for i, side in enumerate(("left", "right")):
-            p, q = [(lids[name] or {}).get("apices", [None, None])[i] for name in (ref, view)]
-            valid = p is not None and q is not None
-            fields[f"apex_{side}_dx"] = round((q[0] - p[0]) * (2 * i - 1), 2) if valid else ""
-            fields[f"apex_{side}_dy"] = round(q[1] - p[1], 2) if valid else ""
+            left, right = (t.get("rolls", [None, None])[i] for t in tracks)
+            if left and right:
+                distances.append(contours.distance(left, right))
+            for name, points in (
+                ("apex", [t.get("apices", [None, None]) for t in tracks]),
+                ("lid_low", [t.get("lid_lows", [None, None]) for t in tracks]),
+                ("brow_peak", peaks),
+                ("roll_low", [t.get("lows", [None, None]) for t in tracks]),
+            ):
+                p, q = (pair[i] for pair in points)
+                valid = p is not None and q is not None
+                # Only the drawing sets eligibility and scale. A flat or
+                # hidden rendered rim must not lower the average by vanishing.
+                limit = ""
+                if p is not None:
+                    rim = tracks[0]["rims"][2 * i]
+                    limit = round(abs(rim[-1][0] - rim[0][0]) / 2, 3)
+                fields[f"{name}_{side}_limit_px"] = limit
+                fields[f"{name}_{side}_dx"] = round((q[0] - p[0]) * (2 * i - 1), 2) if valid else ""
+                fields[f"{name}_{side}_dy"] = round(q[1] - p[1], 2) if valid else ""
             if has_glints:
                 fields[f"glint_{side}"] = "/".join(
                     lids[name]["glints"][i] if lids[name] else "unclear" for name in (ref, view)
                 )
+        fields["roll_contour_px"] = float(np.mean(distances)) if distances else ""
+        fields["roll_count"] = len(distances)
         if verify:
             if any(row.get(key) != value for key, value in fields.items()):
                 raise ValueError(f"Wrong eye detail for {view}")

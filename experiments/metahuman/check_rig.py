@@ -9,7 +9,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import LOCAL
-from eyelashes import RIMS, STRAND_VERTICES, lid_quads, margin
+from eyelashes import RIMS, STRAND_VERTICES, lid_quads, margin, upper_sections
 from _internal.bench import protocol as oc
 from _internal.bench.rig import xyz
 from _internal.characters import FULL_BODY
@@ -88,7 +88,50 @@ def check_fold(head, dg, blink_side, amount):
             raise ValueError(f"{name} at {blink_side} blink {amount}: {value} instead of {expected}")
 
 
-def check_eyes(head, dg):
+def check_wide_lids(head, dg, quads, rest):
+    """Check the mesh itself, before contour fitting can hide a kink."""
+    keys = head.data.shape_keys
+    names, poses, _ = oc.controls()
+    rows = []
+    # upper_sections expects a Y-up head; evaluated Blender points are Z-up.
+    for upper, lower in RIMS.values():
+        lid = upper_sections(quads, rest[:, [0, 2, 1]], upper)
+        rows.append([lid[:, 0], lid[:, 7], margin(quads, lower)[1:-1]])
+
+    def sample(pose):
+        for name, value in zip(names, pose, strict=True):
+            keys.key_blocks[name].value = float(value)
+        keys.update_tag()
+        dg.update()
+        return xyz(head.evaluated_get(dg).data.vertices, head.matrix_world)[rows]
+
+    channels = [names.index("eyeWide" + side) for side in RIMS]
+    frames = np.flatnonzero(poses[:, channels].max(axis=1) > 0)
+    isolated = np.zeros((21, len(names)))
+    isolated[:, channels] = np.linspace(0, 1, len(isolated))[:, None]
+    # The clip doesn't reach unit weight. Also sweep without raising the brows.
+    for label, seq, indices in (
+        ("clip", poses[frames], frames),
+        ("isolated", isolated, np.arange(len(isolated))),
+    ):
+        wide = seq[:, channels]
+        points = np.stack([sample(pose) for pose in seq])
+        # Ignore the duct and tapered outer tail. Compare adjacent tangents
+        # on the central lash line and on the crease above it.
+        edges = np.diff(points[:, :, :2, 2:15], axis=3)
+        angle = np.arctan2(edges[..., 2], np.abs(edges[..., 0]))
+        turn = np.abs(np.degrees(np.diff(angle, axis=-1)))
+        worst = turn[wide >= 0.35].max(axis=(0, 2))
+        if not np.isfinite(worst).all() or np.any(worst > 12):
+            raise ValueError(f"Skye {label} upper lid kink (margin, crease; degrees): {worst}")
+        gap = points[:, :, 0, 8, 2] - points[:, :, 2, 8, 2]
+        progress = np.sign(np.diff(wide, axis=0)) * np.diff(gap, axis=0)
+        if np.any(progress[np.diff(indices) == 1] < -0.003):
+            raise ValueError(f"Skye {label} lid aperture reversed during widening or release")
+        print(f"Maximum Skye {label} upper lid turn (margin, crease; degrees):", worst)
+
+
+def check_eyes(head, dg, actor):
     """Exercise the actual drivers after reopening, including half and diagonal turns."""
     keys = head.data.shape_keys
     # Centering millimetre coordinates at world head height loses precision
@@ -172,6 +215,8 @@ def check_eyes(head, dg):
             check_coverage(head, dg, ids)
         except ValueError as exc:
             raise ValueError(f"Blink during {cue}: {exc}") from exc
+    if actor == "skye":
+        check_wide_lids(head, dg, quads, rest)
     for name in names:
         keys.key_blocks[name].value = 0.0
     keys.update_tag()
@@ -202,7 +247,7 @@ def check_incisors(head, dg):
 
 
 def check_tongue_clearance(head, dg):
-    """Test lip clearance at partial extension, including a solitary tongueOut signal."""
+    """Check both sides of the moving tongue, the lip rim and the teeth."""
     mesh = head.data
     tri, slots = triangles(mesh)
     uv = np.empty((len(mesh.loops), 2), np.float32)
@@ -211,6 +256,9 @@ def check_tongue_clearance(head, dg):
     tongue = tri[(slots == 2) & (uv.reshape(-1, 3, 2)[:, :, 0].mean(axis=1) < 0.45)]
     if not len(tongue):
         raise ValueError("Missing tongue surface")
+    skull = head.vertex_groups["CC_Base_Head"]
+    if any(skull.weight(int(i)) != 1 for i in np.unique(tongue)):
+        raise ValueError("Tongue inherits non-rigid neck weights")
     keys = mesh.shape_keys
     coords = np.empty((len(mesh.vertices), 3), np.float32)
     keys.key_blocks["Basis"].data.foreach_get("co", coords.ravel())
@@ -220,20 +268,87 @@ def check_tongue_clearance(head, dg):
     lips = skin[coords[skin, 1].min(axis=1) <= coords[tongue, 1].min() + 0.04]
     if not len(lips):
         raise ValueError("Missing lip surface")
-    for opening in (0, 0.36, 0.5):
+
+    teeth = tri[slots == 1]
+
+    def check_mouth(sample):
+        oral = BVHTree.FromPolygons(coords, tongue, all_triangles=True)
+        for label, surface in (("lip region", lips), ("teeth", teeth)):
+            if oral.overlap(BVHTree.FromPolygons(coords, surface, all_triangles=True)):
+                raise ValueError(f"Tongue crosses {label}: {sample}")
+        # Neighbours sharing a mesh vertex are supposed to touch.
+        for i, j in oral.overlap(oral):
+            if i < j and not np.any(tongue[i, :, None] == tongue[j]):
+                raise ValueError(f"Tongue folds through itself: {sample}")
+
+    # Include the slopes of the lip-contact driver, not only its peak.
+    for opening in (0, 0.12, 0.2, 0.3, 0.36, 0.42, 0.5):
         for amount in np.linspace(0, 1, 33):
             keys.key_blocks["tongueOut"].value = amount
             keys.key_blocks["jawOpen"].value = opening * amount
             keys.update_tag()
             dg.update()
             head.evaluated_get(dg).data.vertices.foreach_get("co", coords.ravel())
-            oral = BVHTree.FromPolygons(coords, tongue, all_triangles=True)
-            rim = BVHTree.FromPolygons(coords, lips, all_triangles=True)
-            if oral.overlap(rim):
-                raise ValueError(f"Tongue crosses lip region: tongueOut={amount}, jawOpen={opening * amount}")
-    keys.key_blocks["tongueOut"].value = keys.key_blocks["jawOpen"].value = 0
+            if amount == 1:
+                # Sample the exposed blade, not the throat or the inner lip.
+                points = coords[np.unique(tongue)]
+                front = points[points[:, 1] < points[:, 1].min() + 0.010]
+                reflected = front * (-1, 1, 1)
+                distance = np.linalg.norm(reflected[:, None, :] - points, axis=2)
+                error = distance.min(axis=1).max()
+                if not np.isfinite(error) or error > 0.0005:
+                    raise ValueError(f"Extended tongue mirror mismatch: {error * 1000:.2f} mm")
+            check_mouth(f"tongueOut={amount}, jawOpen={opening * amount}")
+
+    names, values, cues, peaks = oc.targets()
+
+    def apply_pose(pose):
+        for name, value in zip(names, pose, strict=True):
+            keys.key_blocks[name].value = float(value)
+        keys.update_tag()
+        dg.update()
+        head.evaluated_get(dg).data.vertices.foreach_get("co", coords.ravel())
+
+    # During the actual entry the mouthPress controls have not fully
+    # released yet. The return to a blink has a different set of samples.
+    for i in np.unique(values, axis=0, return_index=True)[1]:
+        if values[i, names.index("tongueOut")] > 0:
+            apply_pose(values[i])
+            check_mouth(f"CSV frame {i}")
+
+    # The open-smile corrective also moves the lower arch. Test intermediate
+    # articulation, not just the maximum gap or the selected benchmark frame.
+    for pose in np.linspace(peaks[cues.index("02 Smile")], peaks[cues.index("03 Laugh")], 25):
+        apply_pose(pose)
+        oral = BVHTree.FromPolygons(coords, tongue, all_triangles=True)
+        dental = BVHTree.FromPolygons(coords, teeth, all_triangles=True)
+        if oral.overlap(dental):
+            raise ValueError(f"Tongue crosses teeth during smile: jawOpen={keys.key_blocks['jawOpen'].value}")
+    for name in names:
+        keys.key_blocks[name].value = 0
     keys.update_tag()
     dg.update()
+
+
+def skye_temple(scene, dg):
+    """Build a collision surface for the loose hair below the screen-left brow."""
+    hair = scene.objects["Skye | Hair"]
+    mesh = hair.evaluated_get(dg).data
+    points = xyz(mesh.vertices, hair.matrix_world)
+    mesh.calc_loop_triangles()
+    ix = np.empty((len(mesh.loop_triangles), 3), dtype=np.int32)
+    mesh.loop_triangles.foreach_get("vertices", ix.ravel())
+    materials = np.empty(len(ix), np.int32)
+    mesh.loop_triangles.foreach_get("material_index", materials)
+    strands = [i for i, m in enumerate(mesh.materials) if m.name in ("MH | Fringe", "MH | Hair roots")]
+    # World coordinates in mm. Below the brow, test the whole strand
+    # surface; a section can cross the cheek even when both ends clear it.
+    x, y, z = points[ix].transpose(2, 0, 1)
+    active = (x.max(1) < 0) & (y.max(1) < -15) & (z.max(1) < 1750) & (z.min(1) > 1675)
+    active &= np.isin(materials, strands)
+    if len(strands) != 2 or not active.any():
+        raise ValueError("Missing Skye temple locks")
+    return BVHTree.FromPolygons(points, ix[active], all_triangles=True)
 
 
 def check(actor):
@@ -247,10 +362,9 @@ def check(actor):
     names, poses, _ = oc.controls()
     if any(keys.key_blocks[n].value != 0 for n in names):
         raise ValueError("Saved neutral master opens with active expression controls")
-    check_eyes(source, dg)
+    check_eyes(source, dg, actor)
     check_incisors(source, dg)
-    if actor == "heartwing":
-        check_tongue_clearance(source, dg)
+    check_tongue_clearance(source, dg)
     expected = {}
     for i in range(0, 288, 9):
         for name, val in zip(names, poses[i], strict=True):
@@ -265,6 +379,13 @@ def check(actor):
     dg = bpy.context.evaluated_depsgraph_get()
     if (scene.frame_start, scene.frame_end, scene.render.fps) != (1, len(poses), oc.FPS):
         raise ValueError("Unexpected frame range")
+    temple_frames = set()
+    if actor == "skye":
+        # The hair stays rigid in the expression clip. Only the skin moves.
+        temple = skye_temple(scene, dg)
+        tri, slots = triangles(head.data)
+        skin = tri[slots == 0]
+        temple_frames.update(np.unique(poses, axis=0, return_index=True)[1])
     changes = []
     for i, values in enumerate(poses):
         scene.frame_set(i + 1)
@@ -273,8 +394,11 @@ def check(actor):
             raise ValueError(f"Control values changed at {actor} frame {i}")
         if any(not driver.driver.is_valid for driver in keys.animation_data.drivers):
             raise ValueError(f"Invalid corrective at {actor} frame {i}")
-        if i in expected:
+        if i in expected or i in temple_frames:
             coords = xyz(head.evaluated_get(dg).data.vertices, head.matrix_world)
+        if i in temple_frames and temple.overlap(BVHTree.FromPolygons(coords, skin, all_triangles=True)):
+            raise ValueError(f"Skye temple hair crosses skin at frame {i + 1}")
+        if i in expected:
             changes.append(np.linalg.norm(coords - expected[i], axis=1).max())
     if max(changes) > 0.003:
         raise ValueError(f"Master/playback discrepancy in mm: {max(changes)}")

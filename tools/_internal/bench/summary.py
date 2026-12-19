@@ -20,14 +20,35 @@ def pct(data, key, p=95):
 def _eye_details(rows):
     if "apex_left_dx" not in rows[0]:
         return {}
-    # Take absolute errors before averaging. Neither side cancels the other;
-    # a blink or an unresolved peak contributes no point, not a perfect score.
-    pairs = [
-        (r[f"apex_{side}_dx"], r[f"apex_{side}_dy"])
-        for r in rows for side in ("left", "right") if r[f"apex_{side}_dx"] not in (None, "")
-    ]
-    dx, dy = np.abs(np.asarray(pairs, dtype=float)).mean(axis=0).tolist() if pairs else (None, None)
-    result = dict(apex_x_px=dx, apex_y_px=dy, apex_count=len(pairs), brow_contour_px=avg(rows, "brow_contour_px"))
+    # Keep true displacements separate from the capped error on all reference points.
+    result = dict(brow_contour_px=avg(rows, "brow_contour_px"))
+    for key in ("apex", "lid_low", "brow_peak", "roll_low"):
+        if f"{key}_left_dx" not in rows[0]:
+            continue
+        matched, eligible = [], []
+        for r in rows:
+            for side in ("left", "right"):
+                prefix = f"{key}_{side}_"
+                limit = r[prefix + "limit_px"]
+                if limit in (None, ""):
+                    continue
+                limit = float(limit)
+                if r[prefix + "dx"] in (None, ""):
+                    eligible.append((limit, limit))
+                else:
+                    error = np.abs([float(r[prefix + "dx"]), float(r[prefix + "dy"])])
+                    matched.append(error)
+                    eligible.append(np.minimum(error, limit))
+        result[key + "_count"] = len(matched)
+        result[key + "_ref_count"] = len(eligible)
+        result[key + "_misses"] = len(eligible) - len(matched)
+        for suffix, points in (("", matched), ("_capped", eligible)):
+            dx, dy = np.mean(points, axis=0).tolist() if points else (None, None)
+            result[key + suffix + "_x_px"], result[key + suffix + "_y_px"] = dx, dy
+    if "roll_count" in rows[0]:
+        count = sum(r["roll_count"] for r in rows)
+        total = sum(r["roll_count"] * r["roll_contour_px"] for r in rows if r["roll_count"])
+        result.update(roll_contour_px=total / count if count else None, roll_count=count)
     if "glint_left" in rows[0]:
         # Score both sides independently of apex visibility. A rig that
         # closes an eye in an open reference cannot escape the denominator.
@@ -88,6 +109,9 @@ def image_table(data):
                         "eyes_psnr",
                         "eyes_ssim",
                         "eyes_lpips",
+                        "mouth_psnr",
+                        "mouth_ssim",
+                        "mouth_lpips",
                         "contour_px",
                         "eye_contour_px",
                     )
@@ -108,7 +132,7 @@ def main_comparison(actors, *, native_only=False):
     methods = ("manual", "rodin") if native_only else ("manual", "metahuman")
     fields = {
         "summary": ("psnr", "ssim", "lpips", "nme", "eyes_psnr", "eyes_ssim", "eyes_lpips", "contour_px",
-                    "raw_psnr", "eye_contour_px"),
+                    "raw_psnr", "eye_contour_px", "mouth_psnr", "mouth_ssim", "mouth_lpips"),
         "response": ("gain_db", "delta_nme"),
         "temporal": ("residual_p95_mm", "warp_max"),
         "readiness": ("gates_passed",),

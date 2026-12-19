@@ -125,6 +125,38 @@ def _profile(gray, loop):
     )
 
 
+def _peak(brow):
+    """Locate the highest exposed upper edge; never score a hair-clipped tip."""
+    if brow is None:
+        return None
+    arc = np.asarray(brow["top"])
+    x, y = arc.T
+    hidden = np.asarray(brow["hidden"], dtype=bool)
+    visible = y[~hidden]
+    if not len(visible) or np.ptp(visible) < 0.5:
+        return None
+
+    # Adjacent samples can swap order after rounding to 0.01 px. Locate
+    # the crest before testing visibility, without picking the first tie.
+    height = y - y.min()
+    weights = np.maximum(0.1 - height, 0)
+    band = np.flatnonzero(weights > 1e-8)
+    if np.ptp(x[band]) > np.ptp(x) / 4 or height[band[0]:band[-1] + 1].max() > 0.4:
+        return None  # No unique peak on a wide plateau or two distinct arches.
+    point = np.average(arc, axis=0, weights=weights)
+    distance = np.abs(x - point[0])
+    if min(distance[0], distance[-1]) < 2 or np.any(hidden[distance <= 2]):
+        return None
+    return point.round(2).tolist()
+
+
+def _peaks(brows):
+    for brow in brows:
+        if brow is not None:
+            brow["peak"] = _peak(brow)
+    return brows
+
+
 def trace(image, loops):
     if loops is None:
         return None
@@ -132,7 +164,7 @@ def trace(image, loops):
     if image.shape != (SIZE, SIZE, 3) or points.shape != (2, 10, 2) or not np.isfinite(points).all():
         raise ValueError("Expected a registered BGR image and two brow loops")
     gray = cv2.cvtColor(cv2.GaussianBlur(image.astype(np.float32), (0, 0), 1.0), cv2.COLOR_BGR2GRAY)
-    return [_profile(gray, loop) for loop in points]
+    return _peaks([_profile(gray, loop) for loop in points])
 
 
 def with_hair(image, bare, trace):
@@ -155,7 +187,7 @@ def with_hair(image, bare, trace):
         tip = np.flatnonzero(~np.asarray(brow["hidden"]))[-1]
         marked.append(dict(brow, hidden=(shaded | brow["hidden"]).tolist(),
                            tip_clear=brow["tip_clear"] and not np.any(shaded[tip:])))
-    return marked
+    return _peaks(marked)
 
 
 def _runs(brow):

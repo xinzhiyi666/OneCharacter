@@ -1,6 +1,6 @@
 {
   "blender": "5.2.0 LTS",
-  "rig": "6547c82aaf49a17370f264d6f14f6520cfded57d892595e8e2148a817e0f8512",
+  "rig": "c4483c87f42656b27897de07c75a7a523ec69e0628d0dadd420ab5f8d48ce367",
   "controls": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
   "isolated": "dd26cb9198dfd865117f4fb37bd2d4937fc77bdd3cee823ce73510adf786e4cd",
   "fps": 24,
@@ -69,5 +69,5 @@
       "count": 7
     }
   ],
-  "trace_sha256": "3e5af25569cdf327d8c23a8cd05c569edd359dc4339a69d86c6b99a7b10e603b"
+  "trace_sha256": "568770c1f81bc8288954a19c3dc17693373714782154e58d7b297f4b3a2f22b3"
 }

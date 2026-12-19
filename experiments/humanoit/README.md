@@ -6,8 +6,8 @@ Can one neutral source produce a recognizable, animated character with the upstr
 
 | Actor | 3D route, all 11 poses before filtering | Synchronized playback |
 | --- | --- | --- |
-| Heartwing | [Face](Media/images/heartwing-comparison.png), [eyes and brows](Media/images/heartwing-eyes-comparison.png), [brow contours](Media/images/heartwing-brow-contours-comparison.png), [outline](Media/images/heartwing-contours-comparison.png) | [Expressions](Media/videos/heartwing-expressions.mp4), [laugh release](Media/videos/heartwing-release.mp4) |
-| Skye | [Face](Media/images/skye-comparison.png), [eyes and brows](Media/images/skye-eyes-comparison.png), [brow contours](Media/images/skye-brow-contours-comparison.png), [outline](Media/images/skye-contours-comparison.png) | [Expressions](Media/videos/skye-expressions.mp4), [laugh release](Media/videos/skye-release.mp4) |
+| Heartwing | [Face](Media/images/heartwing-comparison.png), [eyes and brows](Media/images/heartwing-eyes-comparison.png), [mouth](Media/images/heartwing-mouth-comparison.png), [brow contours](Media/images/heartwing-brow-contours-comparison.png), [outline](Media/images/heartwing-contours-comparison.png) | [Expressions](Media/videos/heartwing-expressions.mp4), [laugh release](Media/videos/heartwing-release.mp4) |
+| Skye | [Face](Media/images/skye-comparison.png), [eyes and brows](Media/images/skye-eyes-comparison.png), [mouth](Media/images/skye-mouth-comparison.png), [brow contours](Media/images/skye-brow-contours-comparison.png), [outline](Media/images/skye-contours-comparison.png) | [Expressions](Media/videos/skye-expressions.mp4), [laugh release](Media/videos/skye-release.mp4) |
 
 ## What was fitted
 

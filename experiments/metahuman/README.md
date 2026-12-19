@@ -50,9 +50,113 @@ not transfer to unseen identities or expressions.
 
 ### Brow and eyelid fit
 
+[OrbitFit](orbit.py) adds a continuous residual to the two existing face
+sculpts. [orbit_fit.csv](orbit_fit.csv) has nine common responses per side
+plus a wide-eye corrective for Skye, not eleven expression poses.
+Left/right are anatomical. The columns from
+`rim_inner` to `roll` weight local displacements, `corner` to `forehead`
+weight local contrast and the last two gains adjust the neutral undertone.
+The fields and their scales are defined in `_fields` relative to each eye
+center. The muscle drivers use only the live ARKit controls. Both the
+neutral and tongue poses share the same resting orbit.
+
+Fit the sides jointly with a soft penalty on left/right differences, not
+a forced mirror. We used central differences about the previous fit at
+fixed views, solved regularized least squares across the eleven drawings,
+then checked less accurate poses with extra weight before rounding gains
+to 0.05 (0.01 for Skye's refined `Wide` response). Strong emphasis on
+the tongue drawing displaced the neutral lid.
+Do not use `tongueOut` as a switch for an unrelated eye pose. Neither
+these authoring weights nor the local probes enter the published metric.
+
+For Skye's wide eyes, check the geometry as well as the image score. A
+smoothed image contour missed a kink above the iris. In [orbit.py](orbit.py)
+the two fitted profiles per eye give the margin lift and an additional
+crease adjustment in mm at each of the 19 lash roots. Carry them across
+the quad strips to the inner wall and the skin above the fold.
+
+Skye's signed `WideArc` response uses a cubic in `eyeWide` that is zero
+at rest and at the fitted intermediate aperture (0.49248). It adjusts
+the shape on either side of that opening without a switch. The earlier
+halfway threshold made the outer margin accelerate abruptly. A small
+additional return on the anatomical right fold prevents an angular
+bulge near full extension. Both responses fade to zero with `eyeBlink`.
+The globe and camera stay fixed during this geometric adjustment. These
+drawings were used for tuning, not as a held-out generalization test.
+
+[check_rig.py](check_rig.py) reopens the built mesh and samples the rise,
+hold and release of the surprise controls. The authored peak is only
+0.76, so also sweep isolated `eyeWide` from 0 to 1 in steps of 0.05.
+On the frontal projection of the actual vertices, inspect adjacent edge
+turns on the central lash line and on the fold seven edges above it.
+For `eyeWide >= 0.35`, keep both at or below 12 degrees. Reject reversals
+of the central lid gap larger than 0.003 mm during opening or release.
+These are rig-specific regression checks, not ranking metrics. Also
+inspect both sides at 32 degrees.
+
+**Lower rim and brow.** In [the orbit correction](orbit.py), use the eye
+centre and a signed temple axis in the neutral head. `_orbit_relief`
+tapers the displacement towards the corners. Centres and radii are in cm;
+the fitted offsets and slopes are in mm. Carry the skin in depth with the
+lid, leaving the globe rigid. On Heartwing, blend nasal and temporal
+slopes separately for the resting rim, brow contraction and squint. Clear
+the iris on a deep smile with the upper lid. On Skye, fit the brow arch
+and tail above the mobile crease separately. Check the neutral, frown
+and smile in motion before adjusting the roll. Its groove is a distinct
+feature **below** the lower margin.
+
+[Skin bands](skin_fit.py) evaluate the [Heartwing](heartwing_skin.csv)
+and [Skye](skye_skin.csv) coefficients on neutral skin vertices. There
+are 57 samples per orbit and 52 around the lips and nose. The orbits
+follow the existing left and right muscle drivers. For Heartwing, light
+the pad and groove together. Let them rise with cheek contraction and
+fade on closure. The lip response uses the bilateral means of smile
+and Duchenne, plus jaw opening for Skye. Closing one lid alone must not
+tint the lips, opposite socket or non-skin surfaces. The existing shader
+bounds the combined gain. Check that the fine temple fibres clear the
+moving cheek and do not shadow the glint.
+
+For authoring, keep the camera and registration fixed for both signs of
+a trial perturbation. Project visible triangles with a depth buffer and
+interpolate the skin fields barycentrically. Combine the local brightness
+sensitivities with the evaluated driver values across all eleven drawings.
+Solve damped least-squares updates jointly, with stronger regularization
+on the roll. Confirm on actual renders, including blink, laugh release
+and oblique views. Rebuilding uses the fitted coefficients directly, not
+trial images. These are **in-sample** adjustments. We rerendered the
+native frame sets (320 PNGs for Heartwing, 308 for Skye) and repeated
+calibration, camera search and scoring. These counts include the fixed
+front timeline. Each search has 325 candidate rows; repeated poses can
+share a rendering at the same view. Small differences outside an edited
+region can be due to registration alone.
+
+When comparing revisions, check the [four point diagnostics](../../benchmark/README.md#face-protocol)
+together with the full traced curves. A vanished extremum is a miss,
+not a new best fit. Compare matched-only errors only at equal coverage,
+or inspect the same eye and pose on both revisions. Do not move the
+camera again based on a local error.
+
+The upper and lower margins move along the globe, not through it. The
+deep smile raises a soft cushion against the lower lid, with a narrower
+contact below it. A full blink releases the open-eye responses. Contrast
+masks stay on the skin, driven by the same shape weights and bounded
+after summation; verify both unblinking squints **and** single-eye blinks.
+With the other controls fixed, sweep each blink from 0 to 1 in quarters.
+The opposite side's contrast weights should stay constant. Test again
+while smiling: closing both eyes at rest alone misses asymmetric errors.
+
+For an occlusion check, render the same controls at 0 and 32 degrees
+twice. In a disposable copy set only the iris fleck strength in
+[eye_atlas](materials.py) to zero. Compare absolute RGB differences in each
+eye separately at the rise, peak and release of the laugh. The accent should
+remain visible until a blink and disappear under a fully closed lid. Keep
+the original gaze, lighting, render seed and lashes in both passes. This
+isolates the accent from specular light on the lid; it is not the benchmark
+glint detector. Never score or publish the copy without the accent.
+
 The fitted lid cage moves both margins at the canthi; eye width is not a scale control on the globe. The extra lid shapes act on live channel combinations, including a cheek raise, brow tension and widening. Inspect the nasal and temporal corners in profile as well as straight on. Keep both existing tear-duct surfaces and grade the inner lining from the shadowed sclera to the skin, rather than baking the same pink colour across the opening.
 
-For Skye, [LidSweep and LidLevel](finish.py) separate the horizontal position of the crest from how far the lid opens. The first trades height between the two sides of the arch; the second clears the pupil during a deep smile and counteracts the lid compression of a partial brow knit. The latter correction peaks at half tension and fades as the eye widens. The pleat follows the upper-lid loops. These corrections release on a blink. The extra keys do not deform the globes or change gaze. Check both eyes in **Detail > Eye contour**: the hollow rings mark crest estimates, not glints. The [measurement notes](../../benchmark/README.md#face-protocol) explain the signed offsets and missing peaks.
+For Skye, [LidSweep and LidLevel](finish.py) separate the horizontal position of the crest from how far the lid opens. The first trades height between the two sides of the arch; the second clears the pupil during a deep smile and counteracts the lid compression of a partial brow knit. The latter correction peaks at half tension and fades as the eye widens. The pleat follows the upper-lid loops. These corrections release on a blink. The extra keys do not deform the globes or change gaze. Check both eyes in **Detail > Eye contour**: the hollow rings mark upper-lid peaks, lower-lid lows and roll lows, not glints. The [measurement notes](../../benchmark/README.md#face-protocol) explain the signed offsets and missing peaks.
 
 Heartwing's `Art.GrinClearance` prevents cheek lift and squint from closing the eye together. The product of the live smile, cheek and squint controls drives a saturating lift of the upper rim and its attached lashes. Each eye's blink independently turns it off. Do not open the lower lid to compensate or change gaze to reveal a highlight.
 
@@ -163,16 +267,83 @@ same fitted rest space. The published 52 input channels are unchanged.
   and release the lid corrections independently on each blink. Crease
   relief at the eye corners and beside the mouth follows the smile in
   skin UVs. Inspect a neutral frame, a single wink and an oblique grin
-  before rerunning the shared camera search.
-- Ease tongue compression as the jaw opens. On the reopened rig,
-  [check_rig](check_rig.py) sweeps 33 tongueOut values at each of three
-  jawOpen/tongueOut ratios (0, 0.36 and 0.5). Check the lips and inner
-  cheeks back to 4 cm behind the resting tip, excluding the throat
-  junction. Also inspect the withdrawal in the expression clip.
+  before rerunning the shared camera search. In [GrinClearance](finish.py)
+  each upper lid has its own onset because cheek lift plus squint can
+  close one eye first. Raising the lower margin further hid a highlight
+  in the three-quarter view even when the frontal view looked plausible.
+
+### Laugh and temple checks
+
+The [orbit correction](orbit.py) moves the cheek skin more at the nasal end of the lower-lid roll than at the temple, with the displacement tapering out before the mobile lid. Follow the **lower** ring in the eye-contour plate: a good lash match can hide a roll sloping in the wrong direction. Check 02 and 03, the transition and the quarter view, not just the minimum of a shallow curve. The roll is a separate diagnostic, not a new camera objective.
+
+[OpenSmile](finish.py) uses the mean of the two smile channels, multiplied by `1 - (1 - jawOpen)^3` and `(1 - tongueOut)^3`. The lower dental arch translates as a unit. The lip margins roll over the teeth and the tongue rises **behind** the lower incisors; the fitted arches have different available depths. The same key reduces the [tongue's baked depth attenuation](build.py), leaving the studio and color fit unchanged. [Rig verification](check_rig.py) tests tongue-tooth intersections at 25 points from the smile to the laugh. Also review the release in motion. Neither a closed smile nor full tongue extension activates this correction.
+
+On Skye's **screen left** in the front view, [fringe](fringe.py) follows the depth of the scan lock as it turns away from the outer canthus. Separate tapered fibres continue past the brow and tuck back over the ear. Inspect the gap to the cheek from both sides, especially at the full laugh. The tucked group has its own seed so that new guides cannot reshuffle the other side of the part. Cluster subpixel fibres across the slope of the lock below the brow, preserving root shadows and staggered tips at the normal four-sample setting. The rig check tests the screen-left fringe and tucked strands against moving skin from brow to cheek for each distinct expression pose. Check triangles, not just endpoints: a strand segment can graze the cheek during tongue extension.
+
+Inspect **both** outer brows with the hair hidden in 01, 02, 05 and 08.
+The [skin fit](skin_fit.py) fades the static and expression-dependent
+contrast under the locks into a soft socket and a narrower brow ridge.
+This prevents a patch of dark hair in the reference from becoming a
+moving mark on the skin. If an edge persists on an untextured head, check
+depth as well: on Skye's **screen right**, the [neutral sculpt](skye_sculpt.py)
+eases the extra convexity between the outer socket and the temple. This
+step is outside the opening and does not resize or move the eyeball.
+Restore the hair and compare both three-quarter views before scoring.
+
+These two rigs are development fits. The drawings informed the corrections, so the reported agreement is **not** a held-out generalization result.
+
+### Tongue travel (both characters)
+
+In [expressions-24fps.csv](../../inputs/controls/face/expressions-24fps.csv),
+both rigs reach `tongueOut=1`, `jawOpen=0.36`, all other channels zero,
+at frames 225–239 (zero-based, 9.375–10.000 s, end exclusive; Blender
+frames 226–240). In [isolated-52-24fps.csv](../../inputs/controls/face/isolated-52-24fps.csv),
+frame 1287 reaches the same extension with `jawOpen=0`. Do not reduce
+the control or change the camera to hide a kink at full reach.
+
+The comparison sheet can show an adjacent **transition** frame. Read the
+selected `frame` in [scores.csv](results/scores.csv) and look up that
+zero-based frame in the expressions CSV for its exact weights. Do not
+confuse this selection with the peak or the `first` cached render.
+
+[Prepare](prepare.py) pairs reflected vertices on the tongue UV island
+and centers the neutral blade and symmetric deltas. [Finish](finish.py)
+opens a path through the lips. The [rig builder](build.py) samples this
+motion at half and full reach, then adds two [swept guides](tongue.py).
+Measure distance along the **unbent** blade. Carry thickness perpendicular
+to each cubic guide so both surfaces round the lip together. The half-reach
+key fades at both endpoints. Two further keys support the underside and
+soften lip contact as the jaw moves away from the authored opening.
+
+One local subdivision pass rounds the tip. Use the same stencil for rest,
+motion and material fields, preserve each triangle's own UVs and leave the
+throat boundary intact. The exposed surface gradually loses its mouth
+shadow with extension. None of the extra keys require new input channels.
+
+[Dental guides](tongue.py) shape the underside and side edges as the
+tongue passes the incisors and molars. They depend on the same two controls,
+`tongueOut` and `jawOpen`, and do not move the dental arches to make room.
+
+On each reopened rig [check_rig](check_rig.py) sweeps 33 `tongueOut`
+values at each of seven `jawOpen/tongueOut` ratios (0, 0.12, 0.2, 0.3,
+0.36, 0.42 and 0.5) and checks the distinct CSV poses with tongue extension,
+including residual lip press on entry. It rejects intersections with either
+dental arch, the lips and inner cheeks back to 4 cm behind the resting tip
+(excluding the throat junction), or nonadjacent triangles of the tongue.
+At full reach, every reflected point from the front 10 mm of the blade
+must land within 0.5 mm of the surface vertices. Check centering head-on
+and the arc in profile, both on extension and withdrawal.
+
+To measure lateral bias, set `tongueOut=1`, `jawOpen=0.36` and all other
+channels to zero. Use the evaluated mesh in neutral head space, with
+negative Y facing forward. On tongue vertices within 10 mm of the most
+forward Y, take the midpoint of the minimum and maximum X. The goal is
+near zero, not a symmetric projection of the lips. Then test `jawLeft`
+and `jawRight` separately: a deliberate shift must still move the tongue.
 
 ## Interpretation
 
-The [summary](RESULTS.md) shows full-face and eye + brow PSNR (dB), SSIM (higher is better), LPIPS (lower is better) and symmetric contour distance (px, lower is better). Under **Regions**, cyan is the reference eye mask, gold dashes are the 2D jaw and teal is each render's independently traced lower face. See the [protocol and limitations](../../benchmark/README.md#face-protocol). Manual v02 is available for Heartwing only.
+The [summary](RESULTS.md) shows face, eye + brow and mouth PSNR (dB), SSIM (higher is better), LPIPS (lower is better) and symmetric contour distance (px, lower is better). Under **Regions**, cyan is the reference eye and brow mask, pink is the mouth mask, gold dashes are the 2D jaw and teal is each render's independently traced lower face. See the [protocol and limitations](../../benchmark/README.md#face-protocol). Manual v02 is available for Heartwing only.
 
 The material bake and the benchmark correction are separate. After the shared studio render, the benchmark fits one set of linear RGB gains to the full 01 face mask and freezes it for all frames and angles. Static Rodin scans each have their own frontal fit on their own reference. The score tables, comparison plates and fixed-camera images are balanced; the original review MP4s and blink close-ups preserve source appearance. The synchronized main benchmark applies the frozen gains to the front video panel.
 
@@ -222,7 +393,7 @@ python experiments/metahuman/run.py verify --dest scratch/metahuman/reports/face
 python experiments/metahuman/run.py replay --run face01
 ```
 
-`rescore --run face01` reuses existing renders and geometry for scoring-only changes. Follow with `report --run face01 --face-only --dest scratch/metahuman/reports/face01` to regenerate that scratch report. `verify` audits files inside the specified report. `replay` instead projects your **new** lossless frames using the published frames, views, calibrations and in-plane parameters. It prints the largest absolute changes in face and eye + brow PSNR (dB) and retraced contour distance (px, archived jaw seeds) over 11 poses, without changing any scores. Use the same `--actor` if you only built one character.
+`rescore --run face01` reuses existing renders and geometry for scoring-only changes. Follow with `report --run face01 --face-only --dest scratch/metahuman/reports/face01` to regenerate that scratch report. `verify` audits files inside the specified report. `replay` instead projects your **new** lossless frames using the published frames, views, calibrations and in-plane parameters. It prints the largest absolute changes in face, eye + brow and mouth PSNR (dB) and retraced contour distance (px, archived jaw seeds) over 11 poses, without changing any scores. Use the same `--actor` if you only built one character.
 
 If a rescore changes a selected frame or view, or the run predates the
 hair toggle, use `python experiments/metahuman/run.py brows --run face01`

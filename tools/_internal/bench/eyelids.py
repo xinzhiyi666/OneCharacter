@@ -25,6 +25,16 @@ def _arc_filter():
 ARC_FILTER = _arc_filter()
 
 
+def _flat_patch(y, position):
+    # Look for a level run containing the candidate before fitting rounds
+    # its shoulders. The trimmed traces retain the same sample spacing.
+    span = (SAMPLES - 1) // 4
+    window = np.lib.stride_tricks.sliding_window_view(y, span + 1)
+    start = np.arange(len(window))
+    near = (start <= position) & (position <= start + span)
+    return np.any(np.ptp(window[near], axis=1) < 0.05)
+
+
 def _upper_arch(upper):
     """Estimate a continuous upper margin from the lash ridge, not the fold."""
     # The eye can be only ~33 source pixels wide. Fitting a cubic Bezier in
@@ -52,9 +62,39 @@ def _upper_arch(upper):
         h = (1 - u)**3 * ctrl[0] + 3 * u * (1 - u)**2 * ctrl[1] + 3 * u**2 * (1 - u) * ctrl[2] + u**3 * ctrl[3]
         if min(fit[0], fit[-1]) - h < 0.5 or y.min() < h - 1.25:
             continue
+        if _flat_patch(y, u * (len(y) - 1)):
+            return None
         blend = np.clip(shoulder / 0.15, 0, 1)
         y += blend**2 * (3 - 2 * blend) * (fit - y)
         return [round(float(np.interp(u, t, upper[:, 0])), 2), round(float(h), 2)]
+    return None
+
+
+def _lower_low(lower):
+    """Locate the bottom of the visible lower rim, not the tear duct or the roll."""
+    # Exclude both canthi from the fit itself. Post-filtering the root alone
+    # still lets a low inner corner pull the entire cubic towards the nose.
+    x, y = lower.T
+    t = (x - x[0]) / (x[-1] - x[0])
+    keep = (t >= 0.15) & (t <= 0.85)
+    t, x, y = t[keep], x[keep], y[keep]
+    if np.ptp(y) < 0.5:
+        return None
+    arc = np.polynomial.Polynomial.fit(t, y, 3)
+    if np.max(np.abs(arc(t) - y)) > 1.25:
+        return None
+    for root in arc.deriv().roots():
+        u = float(root.real)
+        if not np.isreal(root) or not t[0] < u < t[-1] or arc.deriv(2)(u) >= 0:
+            continue
+        # The lower arc is much flatter than the upper lash line. Require
+        # a turn on both sides and reject a shallow ripple far above the low.
+        h = arc(u)
+        if h - max(arc(t[t < u]).min(), arc(t[t > u]).min()) < 0.1 or y.max() - h > 0.5:
+            continue
+        if _flat_patch(y, np.interp(u, t, np.arange(len(t)))):
+            return None
+        return [round(float(np.interp(u, t, x)), 2), round(float(np.interp(u, t, y)), 2)]
     return None
 
 
@@ -178,6 +218,55 @@ def _branch_path(signal, offsets, y):
     for i in range(len(y) - 1, 0, -1):
         path[i - 1] = back[i, path[i]]
     return path
+
+
+def _roll(gray, lower, closed):
+    """Trace the dark groove delimiting the lower-lid roll, below the lashes."""
+    if closed:
+        return None, None
+    # Avoid both canthi. At 384 px the open eye spans about 50 px and
+    # a laugh can raise the lid well above a still-visible roll.
+    arc = lower[7:-7].copy()
+    offsets = np.arange(1, 21.25, 0.25)
+    coords = arc[:, None, :] + offsets[:, None] * [0, 1]
+    samples = cv2.remap(gray, coords.astype(np.float32), None, cv2.INTER_LINEAR,
+                        borderMode=cv2.BORDER_REPLICATE)
+    top, mid, base = samples[:, :-24], samples[:, 12:-12], samples[:, 24:]
+    # Require recovery on both sides. A monotone cheek shadow or a
+    # single edge just below a dark lash must not create a second line.
+    valley = np.minimum(top, base) - mid
+    response = cv2.GaussianBlur(valley, (0, 0), sigmaX=1.4, sigmaY=1.7)
+    dz = offsets[12:-12]
+    path = _branch_path(response, dz, arc[:, 1])
+    strength = response[np.arange(len(arc)), path]
+    if np.median(strength[6:-6]) < 1.3:
+        return None, None
+    sample = np.arange(len(arc))
+    c = path + 12
+    p, q, r = (samples[sample, c + step] for step in (-6, 0, 6))
+    # Subpixel minimum of a quadratic through the intensity samples.
+    # The path otherwise snaps to 1/4 px plateaus on shallow crescents.
+    offset = 0.75 * (p - r) / np.maximum(p + r - 2 * q, 1.0)
+    y = arc[:, 1] + dz[path] + np.clip(offset, -0.9, 0.9)
+    measured = _smooth(y, 2.6)
+    arc[:, 1] = -measured
+    apex = _upper_arch(arc)
+    arc[:, 1] *= -1
+    if apex is not None and np.interp(apex[0], arc[:, 0], strength) >= 1.3:
+        return arc.round(2).tolist(), [apex[0], -apex[1]]
+    # Under strong compression the lowest visible patch can lie near
+    # one end. Use its subpixel centroid rather than assuming an arch.
+    support = strength >= 1.3
+    depth = np.where(support, arc[:, 1], -np.inf)
+    index = depth.argmax()
+    low = None
+    if depth[index] - np.min(depth[support]) >= 0.75:
+        w = np.maximum(depth - depth[index] + 0.4, 0)
+        w[np.abs(np.arange(len(w)) - index) > 11] = 0
+        x = np.average(arc[:, 0], weights=w)
+        if not _flat_patch(measured, np.interp(x, arc[:, 0], sample)):
+            low = [round(float(x), 2), round(float(np.interp(x, arc[:, 0], arc[:, 1])), 2)]
+    return arc.round(2).tolist(), low
 
 
 def _fold(gray, upper, outer_left, closed):
@@ -312,15 +401,20 @@ def trace(image, seeds, irises=None):
         if irises.shape != (2, 5, 2) or not np.isfinite(irises).all():
             raise ValueError("Expected two iris centres and their four boundary points")
     rims, folds, apices, glints = [], [], [], []
+    lid_lows, rolls, lows = [], [], []
     for i, eye in enumerate(loops):
         upper, lower, closed, apex = _arcs(pixels, gray, eye, i == 0)
         fold = _fold(gray, upper, i == 0, closed)
         rims.extend((upper.round(2).tolist(), lower.round(2).tolist()))
         folds.append(fold.round(2).tolist())
         apices.append(apex)
+        lid_lows.append(None if closed else _lower_low(lower))
+        roll, low = _roll(gray, lower, closed)
+        rolls.append(roll)
+        lows.append(low)
         if irises is not None:
             glints.append("closed" if closed else _catchlight(image, upper, lower, irises[i]))
-    result = dict(rims=rims, folds=folds, apices=apices)
+    result = dict(rims=rims, folds=folds, apices=apices, lid_lows=lid_lows, rolls=rolls, lows=lows)
     if glints:
         result["glints"] = glints
     return result

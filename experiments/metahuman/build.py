@@ -18,7 +18,9 @@ from finish import art_keys, tongue_pose
 from fringe import bangs, fit_skye_hair, hairline_return, strands
 import heartwing_hair
 from heartwing_sculpt import HeartwingSculpt
+from orbit import OrbitFit
 from skye_sculpt import SkyeSculpt
+from tongue import RoundedTip, contact_delta, dental_guides, exposed_gain, support_delta, sweep_delta
 from _internal.assembly import bind_head, load_bind, _remove_original_head
 from _internal.characters import BOUND_BODY
 from _internal.rodin_hair import _hair_mask, _ramp, extract_surface
@@ -46,7 +48,7 @@ def material(name, base, rough, directory):
         # Generated coordinates stay fixed to the rest mesh during deformation.
         noise = nodes.new("ShaderNodeTexNoise")
         noise.location = (-780, -90)
-        noise.inputs["Scale"].default_value = 183 if name == "Skin" else 254
+        noise.inputs["Scale"].default_value = 183 if name == "Skin" else 460
         noise.inputs["Detail"].default_value = 3
         bump = nodes.new("ShaderNodeBump")
         bump.location = (-300, -140)
@@ -61,8 +63,6 @@ def material(name, base, rough, directory):
             ramp.color_ramp.elements[1].color = (0.73, 0.23, 0.215, 1)
             mat.node_tree.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
             mat.node_tree.links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
-            shader.inputs["Coat Weight"].default_value = 0.33
-            shader.inputs["Coat Roughness"].default_value = 0.22
     if name == "Eyes":
         shader.inputs["Coat Weight"].default_value = 0.58
         shader.inputs["Coat Roughness"].default_value = 0.126
@@ -145,8 +145,8 @@ def fit_body(body, actor):
     body.data.update()
 
 
-def drive(target, keys, inputs, expression, prop="value"):
-    d = target.driver_add(prop).driver
+def drive(target, keys, inputs, expression, prop="value", index=-1):
+    d = target.driver_add(prop, index).driver
     for n, label in inputs:
         var = d.variables.new()
         var.name = n
@@ -158,7 +158,53 @@ def drive(target, keys, inputs, expression, prop="value"):
     d.expression = expression
 
 
-def fold_shading(mesh, pack, actor, sculpt):
+def orbit_shading(mesh, fit, tree, color):
+    """Pack three moving contrast masks per attribute and reuse the actual lid drivers."""
+    def attribute(name, data, x, y):
+        values = np.zeros((len(mesh.vertices), 3), np.float32)
+        values[:len(data)] = data
+        field = mesh.attributes.new(name, "FLOAT_VECTOR", "POINT")
+        field.data.foreach_set("vector", values.ravel())
+        node = tree.nodes.new("ShaderNodeAttribute")
+        node.attribute_name = field.name
+        node.location = (x, y)
+        return node.outputs["Vector"]
+
+    def vector_math(op, a, b, x, y):
+        node = tree.nodes.new("ShaderNodeVectorMath")
+        node.operation = op
+        node.location = (x, y)
+        tree.links.new(a, node.inputs[0])
+        if isinstance(b, float):
+            node.inputs[1].default_value = (b, b, b)
+        else:
+            tree.links.new(b, node.inputs[1])
+        return node.outputs[0]
+
+    value = attribute("OrbitTone", fit.neutral, -1080, -1460)
+    names = list(fit.contrast)
+    for i in range(0, len(names), 3):
+        group = names[i:i + 3]
+        data = np.zeros_like(fit.neutral)
+        x = -840 + i * 86
+        dot = tree.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        dot.location = (x, -1740)
+        dot.inputs[1].default_value = (0, 0, 0)
+        for axis, name in enumerate(group):
+            data[:, axis] = fit.contrast[name]
+            drive(dot.inputs[1], mesh.shape_keys, [("v", name)], "v", prop="default_value", index=axis)
+        link = attribute(f"OrbitContrast{i // 3}", data, x, -2050)
+        tree.links.new(link, dot.inputs[0])
+        value = vector_math("ADD", value, dot.outputs["Value"], x, -1460)
+    # Bound the combined contrast even for simultaneous full contractions.
+    x = -840 + 258 * ((len(names) + 2) // 3)
+    value = vector_math("MAXIMUM", value, 0.55, x, -1460)
+    value = vector_math("MINIMUM", value, 1.7, x + 210, -1460)
+    return vector_math("MULTIPLY", color, value, x + 420, -1460)
+
+
+def fold_shading(mesh, pack, actor, sculpt, fit):
     """Modulate the actual lid return. The crease unfolds independently on each side."""
     quads = lid_quads(pack["faces"][pack["material"] == 0])
     tree = mesh.materials[0].node_tree
@@ -206,7 +252,7 @@ def fold_shading(mesh, pack, actor, sculpt):
         tree.links.new(color, mix.inputs[1])
         tree.links.new(mask.outputs["Color"], mix.inputs[2])
         color = mix.outputs[0]
-    tree.links.new(color, base)
+    tree.links.new(orbit_shading(mesh, fit, tree, color), base)
 
 
 def smile_lines(mesh, directory):
@@ -245,27 +291,50 @@ def smile_lines(mesh, directory):
         drive(socket, mesh.shape_keys, zip("abcd", channels), expression, prop="default_value")
 
 
-def tongue_shading(mesh, pack):
+def tongue_shading(mesh, actor, blade, tip):
     """Keep the rear of the blade darker than the exposed tip in the same material."""
-    controls = dict(zip(pack["names"], pack["delta"], strict=True))
-    ids, x, _, _, d = tongue_pose(pack, pack["rest"], controls)
-    shade = 1 - _ramp(0.14, 0.43, d) + 0.24 * _ramp(0.47, 1.12, abs(x)) * _ramp(1.06, 0.41, d)
-    values = np.ones(len(mesh.vertices), np.float32)
-    values[ids] = np.maximum(0.18, 1 - 0.82 * shade)
+    ids, x, _, _, d = blade
+    heart = actor == "heartwing"
+    shade = 1 - _ramp(0.08, 0.55 if heart else 0.61, d)
+    shade += 0.20 * _ramp(0.48, 1.12, abs(x)) * _ramp(1.07, 0.44, d)
+    shade += (0.29 if heart else 0.22) * np.exp(-((x / 0.119) ** 2)) * _ramp(1.06, 0.78, d)
+    values = np.ones(len(mesh.vertices) - len(tip.edges), np.float32)
+    values[ids] = np.maximum(0.20, 1 - (0.78 if heart else 0.77) * shade) * (1.28 if heart else 1.06)
     field = mesh.attributes.new("TongueDepth", "FLOAT", "POINT")
-    field.data.foreach_set("value", values)
+    field.data.foreach_set("value", tip.extend(values))
+    tint = np.ones((len(values), 3), np.float32)
+    tint[ids] = exposed_gain(x, d, heart)
+    exposed = mesh.attributes.new("TongueReach", "FLOAT_VECTOR", "POINT")
+    exposed.data.foreach_set("vector", tip.extend(tint).ravel())
     tree = mesh.materials[2].node_tree
     shader = tree.nodes["Principled BSDF"]
-    shader.inputs["Coat Weight"].default_value = 0.58
+    shader.inputs["Coat Weight"].default_value = 0.69
+    shader.inputs["Coat Roughness"].default_value = 0.17
+    shader.inputs["Roughness"].default_value = 0.27 if heart else 0.28
     base = shader.inputs["Base Color"]
     mask = tree.nodes.new("ShaderNodeAttribute")
-    mask.attribute_name = field.name
-    mask.location = (-445, 500)
+    mask.attribute_name = "TongueDepth"
+    mask.location = (-1180, 520)
+    wet = tree.nodes.new("ShaderNodeAttribute")
+    wet.attribute_name = exposed.name
+    wet.location = (-1180, 230)
+    exposure = tree.nodes.new("ShaderNodeMixRGB")
+    exposure.location = (-820, 470)
+    tree.links.new(mask.outputs["Fac"], exposure.inputs[1])
+    tree.links.new(wet.outputs["Vector"], exposure.inputs[2])
+    drive(exposure.inputs[0], mesh.shape_keys, [("v", "tongueOut")], "v*v", prop="default_value")
+
+    # Keep the existing open-smile lighting when the tongue is at rest.
+    lift = tree.nodes.new("ShaderNodeMixRGB")
+    lift.location = (-440, 460)
+    tree.links.new(exposure.outputs[0], lift.inputs[1])
+    lift.inputs[2].default_value = (1.96, 1.96, 1.96, 1)
+    drive(lift.inputs[0], mesh.shape_keys, [("v", "Art.OpenSmile")], "0.66*v", prop="default_value")
     scale = tree.nodes.new("ShaderNodeVectorMath")
-    scale.operation = "SCALE"
+    scale.operation = "MULTIPLY"
     scale.location = (-190, 290)
     tree.links.new(base.links[0].from_socket, scale.inputs[0])
-    tree.links.new(mask.outputs["Fac"], scale.inputs["Scale"])
+    tree.links.new(lift.outputs[0], scale.inputs[1])
     tree.links.new(scale.outputs[0], base)
 
 
@@ -286,14 +355,14 @@ def gaze(obj, rest, data, pack, actor):
         # suppressed by explicit vertical gaze and doesn't change the input CSV.
         direction = "-" if j else ""
         if actor == "heartwing":
-            yaw = direction + "(.739*o-.656*i+.017*b)"
-            follow = ".09*s*f+.018*w"
+            yaw = direction + "(.739*o-.656*i+.017*b-.026)+.018"
+            follow = ".09*s*f+.018*w-.071*w*(2-w)-.011*f*(2-f)"
         else:
             # A shallow resting gaze. Ease the upward bias in a deep smile,
             # so the upper lid doesn't swallow the small iris reflection.
             inputs.extend([("r", "browInnerUp"), ("h", "cheekSquint" + side)])
-            yaw = direction + "(.739*o-.656*i+.017*b-.074*f-.039*w)-.047-.024*r"
-            follow = ".09*s*f-.292*w+.054-.047*r+.045*f-.067*h"
+            yaw = direction + "(.739*o-.656*i+.017*b-.074*f-.039*w-.031)-.064-.024*r"
+            follow = ".09*s*f-.292*w+.054-.047*r+.045*f-.067*h-.058*w*(2-w)+.056*f*(2-f)"
         pitch = f"(.696*d*(.34+.66*d)-.519*u-.035*b-({follow})*(1-u)*(1-d))"
         cy, sy = f"cos({yaw})", f"sin({yaw})"
         cp, sp = f"cos({pitch})", f"sin({pitch})"
@@ -313,25 +382,86 @@ def gaze(obj, rest, data, pack, actor):
             drive(key, obj.data.shape_keys, inputs, expression)
 
 
+def tongue_guides(obj, actor, blade, motions, pack):
+    """Sample the authored rig once at build time, including the existing jaw correctives."""
+    keys = obj.data.shape_keys
+    ids, x, y, z, _ = blade
+    rest = pack["rest"]
+
+    def sample(amount):
+        keys.key_blocks["tongueOut"].value = amount
+        keys.key_blocks["jawOpen"].value = .36 * amount
+        keys.update_tag()
+        bpy.context.view_layer.update()
+        pose = motions[None].copy()
+        for name, delta in motions.items():
+            if name is not None:
+                pose += keys.key_blocks[name].value * delta
+        return pose
+
+    scale = 1000 * METRES_PER_UNIT[actor]
+    source = (x, y, z)
+    heart = actor == "heartwing"
+    full = sweep_delta(sample(1.), source, scale, heart, full=True)
+    mid = sweep_delta(sample(.5) + full * .5**4, source, scale, heart, full=False)
+    sample(0.)
+    for name, expr, correction in (
+        ("Art.TongueSweep", "a**4", full),
+        ("Art.TonguePass", "16*a*a*(1-a)**2", mid),
+    ):
+        diff = np.zeros_like(rest)
+        diff[ids] = correction
+        yield name, ("tongueOut",), expr, diff
+    support = np.zeros_like(rest)
+    support[ids] = support_delta(source, scale, heart)
+    weight = "a**6*(1-b)" if heart else "a**10*(1-b)**1.42"
+    yield "Art.TongueSupport", ("tongueOut", "jawOpen"), weight, support
+    # Ease contact away from the lip rims at narrower and wider jaw openings.
+    contact = "a**6*(.3+.7*max(0,1-((b-.36)/.115)**2)**2)"
+    yield "Art.TongueContact", ("tongueOut", "jawOpen"), contact, contact_delta(pack, blade, scale, heart)
+
+    for name, expr, height, width in dental_guides(source, heart):
+        diff = np.zeros_like(rest)
+        diff[ids, 1] = height / scale
+        if width is not None:
+            diff[ids, 0] = width / scale
+        yield "Art.Tongue" + name, ("tongueOut", "jawOpen"), expr, diff
+
+
 def head(actor, pack, directory):
     mesh = bpy.data.meshes.new("MetaHuman | LOD0")
     obj = bpy.data.objects.new("MetaHuman | " + actor.title(), mesh)
     bpy.context.scene.collection.objects.link(obj)
-    strips, bind = lashes(pack, actor)
+    strips, bind_lashes = lashes(pack, actor)
     sculpt = SkyeSculpt(pack) if actor == "skye" else HeartwingSculpt(pack)
-    data = bind(pack["rest"] + sculpt.identity())
+    source = pack["rest"] + sculpt.identity()
+    blade = tongue_pose(pack, pack["rest"], dict(zip(pack["names"], pack["delta"], strict=True)))
+    ids = blade[0]
+    neutral = bind_lashes(source)
+    tip = RoundedTip(pack["faces"], ids, blade[3], len(neutral))
+    motions = {None: source[ids]}
+
+    def bind(diff, name):
+        if np.any(diff[ids]):
+            motions[name] = diff[ids]
+        return tip.extend(bind_lashes(diff, name))
+
+    data = tip.extend(neutral)
     rest = world(data, actor)
     fit_neck(rest, actor)
-    mesh.from_pydata(rest.tolist(), [], np.vstack((pack["faces"], strips)).tolist())
+    mesh.from_pydata(rest.tolist(), [], np.vstack((tip.faces, strips)).tolist())
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
     uv = mesh.uv_layers.new(name="UVMap", do_init=False)
-    uv.uv.foreach_set("vector", np.concatenate((pack["uv"].ravel(), np.zeros(strips.size * 2, np.float32))))
+    uv.uv.foreach_set("vector", np.concatenate((tip.uv(pack["uv"]).ravel(), np.zeros(strips.size * 2, np.float32))))
     for name, base, roughness in SURFACES:
         if actor == "skye" and name == "Skin":
             roughness = 0.68
+        if actor == "skye" and name in ("Lashes", "Palate"):
+            scale = 1.95 if name == "Lashes" else 1.6
+            base = tuple(v * scale for v in base)
         mesh.materials.append(material(name, base, roughness, directory))
     mesh.polygons.foreach_set(
-        "material_index", np.concatenate((pack["material"], np.full(len(strips), len(SURFACES) - 1, np.int32)))
+        "material_index", np.concatenate((pack["material"][tip.parents], np.full(len(strips), len(SURFACES) - 1, np.int32)))
     )
     mesh.update()
     obj.shape_key_add(name="Basis", from_mix=False).value = 0
@@ -353,19 +483,19 @@ def head(actor, pack, directory):
                     inputs.append((var, "eyeBlink" + side))
                     expression += f"*(1-{var})"
             drive(k, mesh.shape_keys, inputs, expression)
-    keys = chain(art_keys(pack, pack["rest"], pack["delta"], actor), sculpt.keys())
-    for name, operands, expression, diff in keys:
+    fit = OrbitFit(pack, actor)
+    keys = chain(art_keys(pack, pack["rest"], pack["delta"], actor), sculpt.keys(), fit.keys)
+    for name, operands, expression, diff in chain(keys, tongue_guides(obj, actor, blade, motions, pack)):
         k = obj.shape_key_add(name=name, from_mix=False)
-        if name.startswith(("Art.LidSweep", "Art.LidLevel", "Art.LidLower")):
+        if name.startswith(("Art.LidSweep", "Art.LidLevel", "Art.LidLower", "Art.OrbitWideArc")):
             k.slider_min = -1
         k.value = 0
         k.data.foreach_set("co", (rest + world(bind(diff, name), actor, delta=True)).astype(np.float32).ravel())
         drive(k, mesh.shape_keys, zip("abcdefg"[:len(operands)], operands, strict=True), expression)
     gaze(obj, rest, data, pack, actor)
-    fold_shading(mesh, pack, actor, sculpt)
-    if actor == "skye":
-        tongue_shading(mesh, pack)
-    else:
+    fold_shading(mesh, pack, actor, sculpt, fit)
+    tongue_shading(mesh, actor, blade, tip)
+    if actor == "heartwing":
         smile_lines(mesh, directory)
     obj["Rig"] = "UE 5.6 MH.6 joint rig / OpenRigLogic > sampled controls and combination shapes"
     return obj
@@ -517,7 +647,11 @@ def build(actor, *, output=None, head_only=False):
             if actor == "skye":
                 rig.location -= Vector(body["Rodin to bind translation"])
             bpy.context.view_layer.update()
-            bind_head(rig, body, face, hair, set(np.flatnonzero(~pack["skin"])))
+            # Lash strips and new tongue vertices follow the head, never
+            # the proximity-based neck weights of the surrounding skin.
+            rigid = set(np.flatnonzero(~pack["skin"]))
+            rigid.update(range(len(pack["rest"]), len(face.data.vertices)))
+            bind_head(rig, body, face, hair, rigid)
             if actor == "heartwing":
                 _remove_original_head(body)
                 bind_locks(hair, start=1.685)
