@@ -17,12 +17,10 @@ def pct(data, key, p=95):
     return float(np.percentile([float(r[key]) for r in data], p)) if data else None
 
 
-def _eye_details(rows):
-    if "apex_left_dx" not in rows[0]:
-        return {}
+def _point_details(rows, keys):
     # Keep true displacements separate from the capped error on all reference points.
-    result = dict(brow_contour_px=avg(rows, "brow_contour_px"))
-    for key in ("apex", "lid_low", "brow_peak", "roll_low"):
+    result = {}
+    for key in keys:
         if f"{key}_left_dx" not in rows[0]:
             continue
         matched, eligible = [], []
@@ -45,6 +43,14 @@ def _eye_details(rows):
         for suffix, points in (("", matched), ("_capped", eligible)):
             dx, dy = np.mean(points, axis=0).tolist() if points else (None, None)
             result[key + suffix + "_x_px"], result[key + suffix + "_y_px"] = dx, dy
+    return result
+
+
+def _eye_details(rows):
+    if "apex_left_dx" not in rows[0]:
+        return {}
+    result = _point_details(rows, ("apex", "lid_low", "brow_peak", "roll_low"))
+    result["brow_contour_px"] = avg(rows, "brow_contour_px")
     if "roll_count" in rows[0]:
         count = sum(r["roll_count"] for r in rows)
         total = sum(r["roll_count"] * r["roll_contour_px"] for r in rows if r["roll_count"])
@@ -72,7 +78,8 @@ def _ear_details(rows):
     total = sum(r["ear_ref_count"] for r in rows)
     weighted = sum(r["ear_contour_px"] * r["ear_ref_count"] for r in rows if r["ear_ref_count"])
     return dict(ear_count=sum(r["ear_count"] for r in rows), ear_ref_count=total,
-                ear_contour_px=weighted / total if total else None)
+                ear_contour_px=weighted / total if total else None,
+                **_point_details(rows, ("ear_low",)))
 
 
 def image_table(data):

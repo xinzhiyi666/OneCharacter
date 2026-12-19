@@ -343,6 +343,9 @@ def bake(rig, warp, source, path, uv, rest, resolution=2048):
         band = ((abs(bx) - 2.92) / 2.33) ** 2 + ((by - 150.47 + 0.056 * (abs(bx) - 3.4) ** 2) / 0.78) ** 2
         band = smooth(2.01, 0.47, band) * smooth(5.96, 7.6, bz)
         hairs = ndimage.map_coordinates(brow, ((by - 149.2) * 160, (6 + bx) * 160), order=1)
+        if not heart:
+            fibres = hairs > 0
+            hairs[fibres] *= portrait.brow_envelope(bx[fibres], by[fibres])
         brow_skin = 0.86 if heart else 0.889
         rgb += (base * tint * brow_skin - rgb) * (band * (0.61 if heart else 0.87))[:, None]
         brow_bone = np.exp(-((abs(bx) - 2.19) / 1.51) ** 2 - ((by - 150.15) / 0.78) ** 2)

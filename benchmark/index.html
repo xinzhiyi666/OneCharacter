@@ -173,9 +173,9 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <details id="eye-details" hidden>
 <summary>Eyes + brows and ears · catchlights, contours, peaks and lower-lid rolls</summary>
 <div id="eye-summary" class="scroll"></div>
-<p class="note">Ear contour: symmetric outer-rim distance in pixels. Only visible reference ears count. Each missing render rim costs the cap, half the visible reference height. Coverage: matched / visible reference ears.</p>
+<p class="note">Ear contour: symmetric outer-rim distance. Ear low: visible lobe bottom before the return to the cheek, centred within 0.5 px. Rings mark the points. Both use half the visible reference ear height as the cap. Coverage: matched / visible reference ears.</p>
 <p class="note">Catchlight match: eyes with the same visible or absent reflection / measurable eyes. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Brightness and position are not scored.</p>
-<p class="note">Errors on the selected 384 px views. Eye contour includes both rims and the fold. Brow contour measures both axes along the upper and lower edges, excluding occlusions and inferred tips. Lower lid low excludes the inner and outer 15% of the lid span. Roll contour traces the separate groove beneath the lid (aegyo-sal). Point errors are mean absolute ΔX / ΔY (px). The first line includes every visible reference point. Each axis is capped at half the reference eye width; a missing render point costs that cap on both axes. The second line gives uncapped errors on matched pairs only. Coverage is matches / reference points.</p>
+<p class="note">Errors on the selected 384 px views. Eye contour includes both rims and the fold. Brow contour measures both axes along the upper and lower edges, excluding occlusions and inferred tips. Lower lid low excludes the inner and outer 15% of the lid span. Roll contour traces the separate groove beneath the lid (aegyo-sal). Point errors are mean absolute ΔX / ΔY (px). The first line includes every visible reference point. The cap per axis is half the reference eye width for eyes and brows, or half the visible ear height for ears. A missing render point costs its cap on both axes. The second line gives uncapped errors on matched pairs only. Coverage is matches / reference points.</p>
 </details>
 <p class="note">One RGB fit per rig (01) or per static GLB (its own pose), after shared lighting. All image scores use the same face-selected view. Response uses a fixed camera. The subset applies only to image scores. <span id="context"></span></p>
 <div class="row" id="evidence" hidden>
@@ -437,7 +437,7 @@ function summary() {
           '</span><span class="coverage">'+matched+'/'+n+' · Miss: '+r[k+'_misses']+'</span>';
       };
       eyeLines.push([line[0],glintMatch(r),fmt(r.eye_contour_px),fmt(r.brow_contour_px),
-        fmt(r.roll_contour_px)+count('roll'),earError(r),point('brow_peak'),point('apex'),point('lid_low'),point('roll_low')]);
+        fmt(r.roll_contour_px)+count('roll'),earError(r),point('ear_low'),point('brow_peak'),point('apex'),point('lid_low'),point('roll_low')]);
     }
     if(data!==numbers&&!reference&&who===actor)srcLines.push([names[m],still?poseCoverage:r.supported+'/'+r.count,identity().sources[m].map(source).join('<br>')]);
   }
@@ -458,7 +458,7 @@ function summary() {
   if(overview)columns.push('Neck Slip <span>(mm) ↓</span>');
   table($('summary'),[...columns,'Head checks'],lines,1);
   $('eye-details').hidden=!eyeLines.length;
-  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow contour ↓','Roll contour ↓','Ear contour ↓ (px)','Brow peak ↓','Upper lid peak ↓','Lower lid low ↓','Roll low ↓'],eyeLines);
+  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow contour ↓','Roll contour ↓','Ear contour ↓ (px)','Ear low ↓','Brow peak ↓','Upper lid peak ↓','Lower lid low ↓','Roll low ↓'],eyeLines);
   table($('source-list'),['Method','Pose support','Source files'],srcLines);
 }
 function marks(src){
@@ -481,7 +481,22 @@ function earError(row){
 function earContours(src,reference){
   const target=DATA.ears?.[reference||src], view=DATA.ears?.[src];
   if(!target||!view)return '';
-  const path=(points,cls)=>points?'<polyline class="'+cls+'" points="'+points.join(' ')+'"/>':'';
+  const path=(points,cls)=>{
+    if(!points)return '';
+    const peak=Math.max(...points.map(p=>p[1]));
+    let lo=0;
+    for(let i=1;i<points.length;i++){
+      if(points[i][1]>points[lo][1])lo=i;
+      else if(points[lo][1]>=peak-4 && points[lo][1]-points[i][1]>=1)break;
+    }
+    const y=points[lo][1];
+    let hi=lo;
+    while(lo && points[lo-1][1]>=y-.5)lo--;
+    while(hi+1<points.length && points[hi+1][1]>=y-.5)hi++;
+    const x=points.slice(lo,hi+1).reduce((sum,p)=>sum+p[0],0)/(hi-lo+1);
+    return '<polyline class="'+cls+'" points="'+points.join(' ')+'"/>'+
+      '<circle class="'+cls+'" style="stroke-dasharray:none" cx="'+x+'" cy="'+y+'" r="3"/>';
+  };
   const curves=target.map((line,i)=>line?(reference?path(view[i],'rig'):'')+path(line,'ref'):'');
   return '<svg class="jaw ears" viewBox="0 0 384 384" aria-hidden="true"><g transform="translate(.5 .5)">'+curves.join('')+'</g></svg>';
 }
@@ -561,7 +576,7 @@ function frames(){
       };
       offsets.push([label,glintPair(r.glint_left),glintPair(r.glint_right),
         fmt(r.eye_contour_px),fmt(r.brow_contour_px),fmt(r.roll_contour_px)+' ('+r.roll_count+'/2)',earError(r),
-        pair('brow_peak_left'),pair('brow_peak_right'),pair('apex_left'),pair('apex_right'),
+        pair('ear_low_left'),pair('ear_low_right'),pair('brow_peak_left'),pair('brow_peak_right'),pair('apex_left'),pair('apex_right'),
         pair('lid_low_left'),pair('lid_low_right'),pair('roll_low_left'),pair('roll_low_right')]);
     }
     const pair=(a,b)=>'<span class="reading"><span>'+a+'</span><span>'+b+'</span></span>';
@@ -580,7 +595,7 @@ function frames(){
   $('frames').innerHTML=pictures.join('');
   $('pose-eyes').hidden=!offsets.length;
   table($('eye-pair'),['Method','Left catchlight','Right catchlight','Eye contour','Brow contour','Roll contour','Ear contour (px)',
-    'L brow peak','R brow peak','L upper lid peak','R upper lid peak',
+    'L ear low','R ear low','L brow peak','R brow peak','L upper lid peak','R upper lid peak',
     'L lower lid low','R lower lid low','L roll low','R roll low'],offsets);
   for(const link of $('frames').querySelectorAll('figure>a')){
     const layer=document.createElement('span');

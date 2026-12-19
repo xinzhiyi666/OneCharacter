@@ -128,13 +128,14 @@ def eye_details(data):
         "Brow contour uses visible upper and lower edges. Roll contour follows the groove below "
         "the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the "
         "span at each corner before fitting. All distances are in pixels. "
-        "Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. "
+        "Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width or visible ear height. "
         "A missing render point costs that cap on both axes. Below: uncapped error on matched pairs "
         "only, matches / reference points and misses. A missing reference point is not scored.", "",
         "Ear contour: symmetric outer-rim error per visible reference ear, capped at half its visible "
-        "height. An undetected render rim costs the cap. Parentheses: matched / visible reference ears.", "",
-        "| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "height. Ear low: bottom of the visible arc, centred across the contiguous 0.5 px plateau. "
+        "An undetected render rim costs the cap. Parentheses: matched / visible reference ears.", "",
+        "| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Ear low ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         label = f"{r['actor'].title()} · {data['names'][r['method']]}"
@@ -146,7 +147,7 @@ def eye_details(data):
         ears = r.get("ear_ref_count", 0)
         cost = " · penalty only" if not r.get("ear_count") else ""
         values.append(f"{r['ear_contour_px']:.2f} ({r['ear_count']}/{ears}{cost})" if ears else "n/a")
-        for field in ("brow_peak", "apex", "lid_low", "roll_low"):
+        for field in ("ear_low", "brow_peak", "apex", "lid_low", "roll_low"):
             total = r.get(field + "_ref_count", 0)
             if not total:
                 values.append("n/a")

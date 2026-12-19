@@ -80,6 +80,9 @@ def references(actors):
                     ears_ssim=float(row["ears_ssim"]) if row["ears_ssim"] else "",
                     ears_lpips=float(row["ears_lpips"]) if row["ears_lpips"] else "",
                     ear_contour_px=row["ear_contour_px"],
+                    ear_count=row["ear_count"],
+                    ear_ref_count=row["ear_ref_count"],
+                    **{k: v for k, v in row.items() if k.startswith("ear_low_")},
                     ears=ear_lines[row["image"]],
                     ssim=float(row["ssim"]),
                     lpips=float(row["lpips"]),
@@ -158,7 +161,8 @@ def archive(root, dest, subjects, face_only):
         recipe = Path(__file__).resolve().parent
         sources.extend(recipe / file for file in (
             "build.py", "materials.py", "ear_fit.py", "portrait.py", "portrait_rgb.csv",
-            "orbit.py", "orbit_fit.csv", "skin_fit.py", f"{actor}_skin.csv",
+            "orbit.py", "orbit_fit.csv", "skin_fit.py", "skin_gain.csv", f"{actor}_skin.csv",
+            "finish.py", "fringe.py", "tongue.py", "auricle.csv",
         ))
         if actor == "skye":
             sources.append(recipe / "skye_brow_contrast.csv")
@@ -240,7 +244,8 @@ def replay_cameras(out, dest):
     base = np.asarray(calibration["matrix"])
     lut = lookup(calibration["color"])
     differences = {key: [] for key in (
-        "psnr", "eyes_psnr", "mouth_psnr", "ears_psnr", "contour_px", "eye_contour_px", "ear_contour_px"
+        "psnr", "eyes_psnr", "mouth_psnr", "ears_psnr", "contour_px", "eye_contour_px", "ear_contour_px",
+        "ear_low_left_dx", "ear_low_left_dy", "ear_low_right_dx", "ear_low_right_dy",
     )}
     cached = oc.read(dest / "results/landmarks.json")["detections"]
     for row in oc.rows(dest / "results/scores.csv"):

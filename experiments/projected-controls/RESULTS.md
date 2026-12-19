@@ -11,10 +11,10 @@ Projections reuse the neutral drawing. Italics show [PBR controls](../../benchma
 | Heartwing · TPS projection | 26.34 | 23.43 | 27.69 | 19.83 | 1.54 | 0.8375 | 0.6886 | 0.8152 | 0.5964 | 0.0428 | 0.0612 | 0.0243 | 0.0478 | 1.13 | +0.40 | 3.06 | 0.00221 | 2.02 | 3/5 |
 | Heartwing · 2.5D puppet | 27.21 | 23.25 | 26.02 | 24.03 | 1.36 | 0.8248 | 0.5921 | 0.7299 | 0.7001 | 0.0446 | 0.0739 | 0.0381 | 0.0308 | 1.65 | +0.09 | 3.31 | 0.00231 | 1.45 | 0/5 |
 | *Heartwing · Manual v02* | *23.67* | *20.70* | *22.58* | *19.85* | *2.71* | *0.7496* | *0.5408* | *0.6007* | *0.5023* | *0.0659* | *0.0810* | *0.0410* | *0.0596* | *2.03* | *+0.22* | *3.01* | *1.22089* | *7.83* | *5/5* |
-| *Heartwing · MetaHuman MH.6* | *25.73* | *25.98* | *26.03* | *20.52* | *4.17* | *0.7920* | *0.7431* | *0.7488* | *0.5391* | *0.0585* | *0.0583* | *0.0269* | *0.0599* | *1.30* | *+0.56* | *3.04* | *0.00221* | *2.57* | *5/5* |
+| *Heartwing · MetaHuman MH.6* | *26.91* | *26.18* | *27.95* | *23.42* | *4.16* | *0.8084* | *0.7433* | *0.7912* | *0.6652* | *0.0528* | *0.0589* | *0.0233* | *0.0452* | *1.37* | *+0.56* | *3.05* | *0.00248* | *2.68* | *5/5* |
 | Skye · TPS projection | 25.70 | 22.73 | 28.40 | 17.49 | 2.52 | 0.8367 | 0.6001 | 0.8033 | 0.3469 | 0.0475 | 0.0539 | 0.0223 | 0.0641 | 1.48 | +0.44 | 2.49 | 0.00221 | 1.90 | 3/5 |
 | Skye · 2.5D puppet | 27.22 | 23.12 | 27.53 | 23.01 | 1.46 | 0.8301 | 0.5641 | 0.7572 | 0.5480 | 0.0446 | 0.0618 | 0.0327 | 0.0345 | 1.95 | +0.00 | 2.86 | 0.00231 | 1.32 | 0/5 |
-| *Skye · MetaHuman MH.6* | *25.72* | *26.90* | *26.27* | *18.01* | *4.48* | *0.8248* | *0.7619* | *0.7252* | *0.4203* | *0.0583* | *0.0355* | *0.0243* | *0.0700* | *1.38* | *+0.50* | *2.51* | *0.00212* | *2.64* | *5/5* |
+| *Skye · MetaHuman MH.6* | *27.40* | *27.01* | *27.76* | *20.98* | *3.97* | *0.8421* | *0.7707* | *0.7659* | *0.4781* | *0.0517* | *0.0356* | *0.0179* | *0.0556* | *1.34* | *+0.59* | *2.57* | *0.00212* | *2.68* | *5/5* |
 
 <details><summary>Eyes + brows and ears: catchlights, contours, peaks and lower-lid rolls</summary>
 
@@ -22,16 +22,16 @@ Eye contour: symmetric point-to-curve error on the same 384 px views, averaged o
 
 Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness are not scored. Per-eye decisions in scores.csv are drawing/render.
 
-Brow contour uses visible upper and lower edges. Roll contour follows the groove below the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the span at each corner before fitting. All distances are in pixels. Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. A missing render point costs that cap on both axes. Below: uncapped error on matched pairs only, matches / reference points and misses. A missing reference point is not scored.
+Brow contour uses visible upper and lower edges. Roll contour follows the groove below the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the span at each corner before fitting. All distances are in pixels. Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width or visible ear height. A missing render point costs that cap on both axes. Below: uncapped error on matched pairs only, matches / reference points and misses. A missing reference point is not scored.
 
-Ear contour: symmetric outer-rim error per visible reference ear, capped at half its visible height. An undetected render rim costs the cap. Parentheses: matched / visible reference ears.
+Ear contour: symmetric outer-rim error per visible reference ear, capped at half its visible height. Ear low: bottom of the visible arc, centred across the contiguous 0.5 px plateau. An undetected render rim costs the cap. Parentheses: matched / visible reference ears.
 
-| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Heartwing · 2.5D puppet | 17/20 | 2.17 | 1.35 | 1.08 (20/22) | 1.99 (22/22) | 14.99 / 8.02<br>Matched: 15.54 / 1.28<br>13/19 · Miss: 6 | 4.05 / 2.81<br>Matched: 3.00 / 1.68<br>17/18 · Miss: 1 | 1.76 / 1.08<br>Matched: 1.76 / 1.08<br>17/17 · Miss: 0 | 1.87 / 0.95<br>Matched: 1.87 / 0.95<br>20/20 · Miss: 0 |
-| Heartwing · TPS projection | 19/20 | 1.25 | 1.03 | 1.06 (20/22) | 2.39 (22/22) | 7.18 / 4.27<br>Matched: 4.42 / 0.96<br>16/19 · Miss: 3 | 4.25 / 3.15<br>Matched: 1.95 / 0.71<br>16/18 · Miss: 2 | 3.26 / 1.86<br>Matched: 2.09 / 0.60<br>16/17 · Miss: 1 | 1.38 / 0.92<br>Matched: 1.38 / 0.92<br>20/20 · Miss: 0 |
-| Skye · 2.5D puppet | 14/20 | 2.11 | 1.25 | 2.37 (20/22) | 2.32 (22/22) | 10.02 / 4.12<br>Matched: 7.75 / 0.81<br>17/20 · Miss: 3 | 5.83 / 3.50<br>Matched: 4.07 / 1.49<br>18/20 · Miss: 2 | 4.08 / 3.36<br>Matched: 2.50 / 1.73<br>12/13 · Miss: 1 | 2.57 / 2.31<br>Matched: 2.57 / 2.31<br>20/20 · Miss: 0 |
-| Skye · TPS projection | 20/20 | 1.25 | 1.22 | 1.87 (20/22) | 6.15 (22/22) | 8.77 / 3.29<br>Matched: 7.14 / 1.04<br>18/20 · Miss: 2 | 4.12 / 2.89<br>Matched: 2.03 / 0.65<br>18/20 · Miss: 2 | 0.70 / 1.10<br>Matched: 0.70 / 1.10<br>13/13 · Miss: 0 | 1.66 / 1.78<br>Matched: 1.66 / 1.78<br>20/20 · Miss: 0 |
+| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Ear low ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Heartwing · 2.5D puppet | 17/20 | 2.17 | 1.35 | 1.08 (20/22) | 1.99 (22/22) | 2.30 / 1.70<br>Matched: 2.30 / 1.70<br>22/22 · Miss: 0 | 14.99 / 8.02<br>Matched: 15.54 / 1.28<br>13/19 · Miss: 6 | 4.05 / 2.81<br>Matched: 3.00 / 1.68<br>17/18 · Miss: 1 | 1.76 / 1.08<br>Matched: 1.76 / 1.08<br>17/17 · Miss: 0 | 1.87 / 0.95<br>Matched: 1.87 / 0.95<br>20/20 · Miss: 0 |
+| Heartwing · TPS projection | 19/20 | 1.25 | 1.03 | 1.06 (20/22) | 2.39 (22/22) | 3.64 / 4.04<br>Matched: 3.64 / 4.04<br>22/22 · Miss: 0 | 7.18 / 4.27<br>Matched: 4.42 / 0.96<br>16/19 · Miss: 3 | 4.25 / 3.15<br>Matched: 1.95 / 0.71<br>16/18 · Miss: 2 | 3.26 / 1.86<br>Matched: 2.09 / 0.60<br>16/17 · Miss: 1 | 1.38 / 0.92<br>Matched: 1.38 / 0.92<br>20/20 · Miss: 0 |
+| Skye · 2.5D puppet | 14/20 | 2.11 | 1.25 | 2.37 (20/22) | 2.32 (22/22) | 1.96 / 2.52<br>Matched: 1.96 / 2.52<br>22/22 · Miss: 0 | 10.02 / 4.12<br>Matched: 7.75 / 0.81<br>17/20 · Miss: 3 | 5.83 / 3.50<br>Matched: 4.07 / 1.49<br>18/20 · Miss: 2 | 4.08 / 3.36<br>Matched: 2.50 / 1.73<br>12/13 · Miss: 1 | 2.57 / 2.31<br>Matched: 2.57 / 2.31<br>20/20 · Miss: 0 |
+| Skye · TPS projection | 20/20 | 1.25 | 1.22 | 1.87 (20/22) | 6.15 (22/22) | 7.22 / 4.32<br>Matched: 7.22 / 4.37<br>22/22 · Miss: 0 | 8.77 / 3.29<br>Matched: 7.14 / 1.04<br>18/20 · Miss: 2 | 4.12 / 2.89<br>Matched: 2.03 / 0.65<br>18/20 · Miss: 2 | 0.70 / 1.10<br>Matched: 0.70 / 1.10<br>13/13 · Miss: 0 | 1.66 / 1.78<br>Matched: 1.66 / 1.78<br>20/20 · Miss: 0 |
 
 </details>
 

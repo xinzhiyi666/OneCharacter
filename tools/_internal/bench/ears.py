@@ -203,18 +203,49 @@ def reference(image, pose):
     return trace(image, np.asarray(pose["points"])[contours.JAW])
 
 
+def low_point(arc):
+    """Find the lobe before any short return down the cheek, then centre its base."""
+    points = np.asarray(arc, dtype=float)
+    y = points[:, 1]
+    # The trace runs from helix to cheek. Once the rim turns up by a full
+    # pixel near the bottom, the following cheek edge is not another lobe.
+    peak = y.max()
+    low = 0
+    for i, height in enumerate(y):
+        if height > y[low]:
+            low = i
+        elif y[low] >= peak - 4 and y[low] - height >= 1:
+            break
+    near = y >= y[low] - .5
+    left = low
+    right = low
+    while left and near[left - 1]:
+        left -= 1
+    while right + 1 < len(y) and near[right + 1]:
+        right += 1
+    return points[left:right + 1, 0].mean(), y[low]
+
+
 def details(reference_arcs, view_arcs):
     """A missing prediction costs half the height of the visible reference rim."""
     errors = []
     matched = 0
-    for target, predicted in zip(reference_arcs, view_arcs, strict=True):
+    points = {}
+    for side, target, predicted in zip(("left", "right"), reference_arcs, view_arcs, strict=True):
+        prefix = f"ear_low_{side}_"
+        points[prefix + "limit_px"] = points[prefix + "dx"] = points[prefix + "dy"] = ""
         if target is None:
             continue
         limit = float(np.ptp(np.asarray(target)[:, 1])) / 2
+        points[prefix + "limit_px"] = round(limit, 3)
         if predicted is None:
             errors.append(limit)
         else:
             matched += 1
             errors.append(min(limit, contours.distance(target, predicted)))
+            x, y = low_point(target)
+            u, v = low_point(predicted)
+            points[prefix + "dx"] = round(float(x - u if side == "left" else u - x), 2)
+            points[prefix + "dy"] = round(float(v - y), 2)
     return dict(ear_contour_px=float(np.mean(errors)) if errors else "",
-                ear_count=matched, ear_ref_count=len(errors))
+                ear_count=matched, ear_ref_count=len(errors), **points)

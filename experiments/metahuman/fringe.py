@@ -375,6 +375,35 @@ def _frame_brows(guides):
     sections[free:, ..., 0] += .194 * sweep[free:]
 
 
+def _ear_sweep():
+    """Fine front locks between Skye's tucked temple and the loose cheek wisp."""
+    guides = (
+        (5, (-4.38, 6.68, 8.86), (-6.55, .96, 10.01), (-6.69, -1.12, 5.62), (-8.24, -4.77, 1.92)),
+        (5, (-4.40, 6.21, 8.32), (-6.09, .93, 9.98), (-7.10, -1.74, 5.84), (-7.77, -5.99, 2.91)),
+        (4, (-4.43, 6.36, 8.62), (-6.01, 1.87, 10.08), (-6.95, -1.84, 6.68), (-7.09, -7.36, 4.85)),
+        (4, (-3.98, 6.81, 9.12), (-5.15, 1.25, 10.53), (-7.36, -1.33, 8.20), (-6.64, -5.94, 6.32)),
+        (3, (-4.16, 6.53, 9.03), (-6.44, .68, 9.98), (-7.52, -1.61, 6.81), (-8.54, -3.25, 2.72)),
+        (3, (-3.84, 6.74, 8.93), (-5.08, 2.13, 10.25), (-7.36, -.87, 8.94), (-9.10, -6.24, 2.15)),
+    )
+    vertices, faces = _bundle(guides, 1818, .096, .79, (.021, .041), .79, 2.74)
+    sections = vertices.reshape(sum(row[0] for row in guides), -1, 3, 3)
+    center = sections.mean(axis=2, keepdims=True)
+    radial = sections - center
+    x, y, z = center.transpose(3, 0, 1, 2)
+    sweep = _ramp(153., 149.6, y)
+    x += sweep * (.045 - .031 * _ramp(149.42, 145.23, y))
+    x -= .57 * _ramp(153., 150.4, y) * _ramp(147.9, 150.2, y)
+    z += .014 * sweep - .42 * _ramp(148.2, 150.3, y)
+    first = 0
+    for count, *_ in guides:
+        lock = x[first:first + count]
+        lock += .45 * (lock.mean(axis=0) - lock)
+        first += count
+    radius = .62 * (1 + .21 * _ramp(149., 145., y)) * np.maximum(.16, _ramp(152.55, 147.48, y))
+    sections[:] = center + radial * radius[..., None]
+    return vertices, faces
+
+
 def strands(actor):
     if actor == "heartwing":
         return _bundle(_GUIDES[actor], 178, 0.152, 0.20, (0.022, 0.043), 0.69, 3.7, sharpen=True)
@@ -437,7 +466,9 @@ def strands(actor):
     z = height - 149
     sweep = _ramp(-6.48, -3.89, x) * (x < 0) * _ramp(2.13, 4.91, depth)
     x -= .444 * sweep * _ramp(-2.22, -.32, z) * _ramp(4.72, 2.78, z)
-    return vertices, np.vstack([f + i for f, i in zip(triangles, offsets, strict=True)])
+    sweep, ear_faces = _ear_sweep()
+    indices = [f + i for f, i in zip(triangles, offsets, strict=True)]
+    return np.vstack((vertices, sweep)), np.vstack([*indices, ear_faces + len(vertices)])
 
 
 def bangs():

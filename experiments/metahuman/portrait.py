@@ -46,6 +46,13 @@ def brow_detail(fibres):
     return .48 * broad + .52 * fine, fibres, cv2.GaussianBlur(fibres, (0, 0), 5.8)
 
 
+def brow_envelope(x, y):
+    """Taper detached tips on the fringe side without trimming the brow tail."""
+    u = abs(x)
+    outer = smooth(1.93, 3.12, u) * smooth(5.5, 4.13, u) * smooth(-.31, 1.56, x)
+    return 1 - .81 * outer * smooth(.205, .331, y - skye_arch(u))
+
+
 def skye_brow(rgb, bx, by, bz, opacity, detail):
     active = (by > 149.4) & (by < 153.) & (bz > 5.1) & (abs(bx) < 6.)
     if not active.any():
@@ -71,7 +78,7 @@ def skye_brow(rgb, bx, by, bz, opacity, detail):
     rgb[active] += .75 * ridge[:, None] * [.009, -.001, -.011]
     rgb[active] += .83 * (smooth(149.7, 150.56, y) * band * inner)[:, None] * (
         np.exp(-((h - .64) / .22)**2)[:, None] * [.020, .017, .013]
-        - np.exp(-((h - .32) / .147)**2)[:, None] * [.019, .010, .008]
+        - np.exp(-((h - .32) / .147)**2)[:, None] * [.006, .002, .003]
     )
     outer = (x > 0) * np.exp(-((u - 3.24) / .99)**2 - ((h - 1.6) / .69)**2)
     rgb[active] += (.69 * band * outer)[:, None] * [.032, .024, .012]

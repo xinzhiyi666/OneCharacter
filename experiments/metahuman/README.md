@@ -15,7 +15,7 @@ These are full-strength frontal poses, not the frame or angle winners in the [sc
 
 **Blink close-ups:** [Heartwing](Media/images/heartwing-eyes.png) | [Skye](Media/images/skye-eyes.png). Each sheet shows the same eye at 0%, 50% and 100% bilateral blink, from 0, 32 and 68 degrees. The frame numbers refer to the saved Blender timeline. These high-resolution crops inspect the rig; they are not inputs to the scores.
 
-**Visible ear rims:** [Heartwing](Media/images/heartwing-ears-comparison.png) | [Skye](Media/images/skye-ears-comparison.png). Gold marks the visible reference rim; teal marks a detected rim in the render. These crops use the scored views.
+**Visible ear rims:** [Heartwing](Media/images/heartwing-ears-comparison.png) | [Skye](Media/images/skye-ears-comparison.png). Gold marks the reference, teal the render. Circles mark the lowest visible point of each arc on the scored view. See [Ear low](../../benchmark/README.md#face-protocol) for the flat-tip and missing-rim rules.
 
 The canonical report also supplies the six [default videos](../../outputs/). Each output is verified by SHA-256 against its review clip and the [inventory](../../inventory.csv). A scratch reproduction never overwrites those public files.
 
@@ -192,9 +192,20 @@ space, with hair, lashes and eyeballs excluded. For this fit:
 **Brow and ear fit.** [Ear placement](ear_fit.py) turns each pinna about its root
 in neutral head space (Skye +5.4 degrees, Heartwing -1.92 degrees, tapered
 towards the upper rim). The lobe, attachment and crown clearance use separate
-falloffs. The rest offset is shared by the keys so expression changes cannot
-switch between ear shapes. Check both sides with hair on; the far lobe is
-partly hidden on Skye.
+falloffs. The [auricle coefficients](auricle.csv) describe one neutral shape
+per side. Each side has 32 rest-space modes, including local relief, but only
+the five broad attachment modes can move. Jaw opening, brow compression,
+smiling and brow lift drive them continuously. Bound combined displacement
+over all 16 corners of the four-control cube, tapering from 3.4 mm at the
+lobule to 2.2 mm at the upper rim in the unscaled template. These are rig
+limits, not anatomical measurements. No ear follows a blink or tongue
+extension directly. Inspect both sides with hair on: Skye's screen-right
+lobe can be mostly hidden. Ear low measures the bottom of the **visible
+arc** before it returns to the cheek, not an inferred landmark behind
+the hair. Check at both 42-degree yaw directions as well as front-on:
+the ear gain grids are smoothed before export and retain 17% of the
+fitted inter-channel variation. Stronger chroma caused orange patches
+and white bands along the rim in profile.
 
 [Portrait fields](portrait.py) apply the [rest-space colour fit](portrait_rgb.csv)
 to the ear folds and Skye's brow ridge before baking. Keep the skin between
@@ -204,6 +215,16 @@ per side share a 7 by 6 grid along the arch. These are character-specific
 authoring coefficients developed against the 11 drawings, **not held-out
 predictions**. Rebuilding uses the tracked constants, not a previous output,
 expression labels, selected benchmark views or per-frame image corrections.
+
+The [static gain field](skin_gain.csv) uses paired even/odd Gaussian
+coefficients on the neutral mesh, in centimetres. Pinna and concha have
+separate charts for the outer roll and recessed return. The orbit,
+cheeks and lips use different bandwidths. All five fields are tied to
+vertices, not to the camera. The coefficients were fitted during authoring
+using multi-pose render residuals, regularization and bounded gains. The
+build evaluates them directly. No fitting or reference image is needed
+at playback. The benchmark still applies one neutral colour calibration
+per rig. Never refit it on an individual ear or expression.
 
 The same geometry, material and continuous drivers serve the full clip,
 including poses between the illustrated expressions.
@@ -317,9 +338,24 @@ animation, lighting or benchmark calibration. The same coefficients are
 used for the full sequence. Check 01, 02, 05 and 08 again with the
 fringe visible; do not bake the projected hair shadow into the skin.
 
+For 02 and 05, check the skin **above** the screen-right arch, not just
+the brow hairs. The previous moving orbital contrast darkened a second
+patch about 6 mm above the resting arch, even with the fringe hidden.
+Taper the moving response between 1.8 and 4.4 mm above the arch, separately
+soften its outer tail and constrain the painted fibres to the ridge. Check
+that the actual eyebrow still lifts. The forehead test in
+`tools/tests/test_skin_fit.py` isolates this response.
+
 These two rigs are development fits. The drawings informed the corrections, so the reported agreement is **not** a held-out generalization result.
 
 ### Tongue travel (both characters)
+
+The [lip correctives](finish.py) split the ordinary jaw aperture between
+relaxed and depressed mouth corners. A smile rolls the lip margins over
+the incisors. Fade the aperture correction before the tongue passes the
+incisors: a visible endpoint alone will not reveal contact at partial
+extension. [Oral shading](build.py) ties soft tissue scattering, tongue
+tint and enamel occlusion to the same controls, not to cue names.
 
 In [expressions-24fps.csv](../../inputs/controls/face/expressions-24fps.csv),
 both rigs reach `tongueOut=1`, `jawOpen=0.36`, all other channels zero,

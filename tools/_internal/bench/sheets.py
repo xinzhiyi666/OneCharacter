@@ -5,6 +5,7 @@ import numpy as np
 
 from .camera import compose, project
 from .ears import CROPS as EAR_CROPS
+from .ears import low_point
 from .photometry import CHANNELS
 from .protocol import ROOT, SIZE, read
 from .references import load_image
@@ -50,7 +51,7 @@ def comparison_sheets(folder, actor, cues, columns, outlines, ears, *, verify=Fa
         elif jaw:
             _text(canvas, "Gold dashes: 2D   /   Teal: model   /   Lower is better", 388, 39, 0.53)
         elif ear:
-            _text(canvas, "Gold: 2D   /   Teal: model   /   Visible reference ears only", 344, 39, 0.51)
+            _text(canvas, "Gold: 2D   /   Teal: model   /   Rings: visible ear lows", 344, 39, 0.51)
         unsupported = False
         for i, cue in enumerate(cues):
             y = 96 + step * i
@@ -83,7 +84,12 @@ def comparison_sheets(folder, actor, cues, columns, outlines, ears, *, verify=Fa
                 elif ear:
                     for side, line in enumerate(ears[ref]):
                         if line is not None:
-                            draw_contours(image, line, ears[key][side] if key else None)
+                            model = ears[key][side] if key else None
+                            draw_contours(image, line, model)
+                            for arc, color in ((model, (190, 247, 0)), (line, (21, 191, 255))):
+                                if arc is not None:
+                                    point = tuple(np.rint(np.asarray(low_point(arc)) * 16).astype(np.int32))
+                                    cv2.circle(image, point, 3 * 16, color, 1, cv2.LINE_AA, 4)
                     image = np.hstack([image[c] for c in EAR_CROPS])
                     image[:, image.shape[1] // 2 - 1:image.shape[1] // 2 + 1] = (29, 26, 24)
                 canvas[y : y + height, x : x + width] = cv2.resize(

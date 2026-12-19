@@ -367,6 +367,80 @@ def _open_smile(head, tongue, heart):
     return shape
 
 
+# Displacements in centimetres for smile, parting, frown and tongue support.
+# The masks below are shared; the two dental arches need different clearances.
+_LIP_MODES = {
+    "heartwing": (
+        (-0.0469, -0.0081, -0.0045,  0.0435,  0.0098,  0.0422, -0.0348,  0.0040,  0.0070, -0.0429,  0.0631,  0.0356),
+        ( 0.1508, -0.0044,  0.0369, -0.0521, -0.2208,  0.0176,  0.0326, -0.0273,  0.0566, -0.0203,  0.0249, -0.0187),
+        (-0.0292, -0.0093,  0.0627, -0.0135, -0.0599, -0.0122, -0.0481, -0.0864,  0.0315, -0.0021, -0.0091, -0.0083),
+        (-0.0378,  0.0126,  0.0167,  0.0863,  0.0828, -0.0060,  0.0008,  0.0471, -0.0088,  0.0191, -0.0360, -0.0315),
+    ),
+    "skye": (
+        ( 0.0157, -0.0121,  0.0041,  0.0184, -0.0175,  0.0018,  0.0001, -0.0356, -0.0068,  0.0057, -0.0088,  0.0511),
+        ( 0.0522,  0.0218, -0.0052, -0.0364, -0.0362,  0.0286,  0.0290, -0.0106,  0.0961,  0.0248,  0.0100, -0.0403),
+        ( 0.0921, -0.0196,  0.0713,  0.0354, -0.0563,  0.0622,  0.0530, -0.0655,  0.0782,  0.0134,  0.0449, -0.0279),
+        (-0.0125,  0.0165,  0.0311,  0.0749,  0.0432,  0.0043, -0.0015,  0.0509,  0.0068, -0.0182,  0.0479, -0.0054),
+    ),
+}
+
+
+def _lip_keys(head, tongue, actor):
+    heart = actor == "heartwing"
+    u, x, y, z = head.u, head.x, head.y, head.z
+    low = _ramp(-.41, -1.60, head.jaw[:, 1])
+    middle = np.exp(-(u / 1.21)**2)
+    phi = head.span * _ramp(144.17, 143.25, y) * _ramp(140.32, 141.58, y)
+    lower, upper = phi * low, phi * (1 - low)
+    line = head.corner + .27 * phi * _ramp(.63, 1.9, u)
+    cupid = np.exp(-((u - .51) / .44)**2)
+    corner = head.oval(1.48, 142.38, .66, .49)
+    width = np.sign(x) * head.width
+
+    def roll(down, up, rim, center, spread, bow, pad, top, bottom, inner, edge, tuck):
+        shape = np.zeros_like(head.rest)
+        shape[:, 0] = width * spread + np.sign(x) * middle * phi * _ramp(0, .68, u) * inner
+        shape[:, 1] = lower * (down + pad * middle) + rim * line + edge * corner
+        shape[:, 1] += upper * (up + bow * cupid + middle * (center + tuck * _ramp(11.08, 10.11, z)))
+        shape[:, 2] = top * upper + bottom * lower
+        return shape
+
+    smile, parted, frown, support = (roll(*mode) for mode in _LIP_MODES[actor])
+    smile += _open_smile(head, tongue, heart)
+    tx, _, tz = head.rest[tongue].T
+    blade = _ramp(4.33, 7.82, tz)
+    side = _ramp(.5, 1.44, abs(tx))
+    strength = 1. if heart else .27
+    lift, advance, spread, crease = (.139, .295, .06, .058) if heart else (.12, .261, .11, .025)
+    smile[tongue, 0] += strength * np.sign(tx) * lift * .89 * blade * side
+    smile[tongue, 1] += strength * lift * (.47 + .53 * side) * blade
+    smile[tongue, 2] += strength * advance * blade
+    smile[:, 0] += strength * spread * width
+    smile[:, 1] += strength * crease * (head.corner - .41 * head.lip * low)
+    smile[:, 2] += .17 * crease * head.lip
+    opening = ("mouthSmileLeft", "mouthSmileRight", "jawOpen", "tongueOut")
+    yield "Art.OpenSmile", opening, ".5*(a+b)*(1-(1-c)**3)*(1-d)**3", smile
+
+    if heart:
+        lift, advance, spread, crease = .1468, .30053, .1368, .02165
+    parted[tongue, 1] += .25 * lift * blade
+    parted[tongue, 2] += advance * blade * (1.04 if heart else .67)
+    parted[:, 0] -= strength * .29 * spread * width
+    parted[:, 1] += strength * crease * (head.corner - .31 * head.lip * low)
+    parted[:, 1] += head.span * (.072 * low - .02) * _ramp(1.6, .39, u)
+    parted[:, 2] += .1 * crease * head.lip
+
+    # Partition a single aperture between relaxed and depressed corners.
+    controls = opening + ("mouthFrownLeft", "mouthFrownRight")
+    # Relinquish the tongue to the dental guides before it passes the incisors.
+    op = "(1-(1-c)**5)*(1-.5*(a+b))**3*(1-min(1,7*d))**3"
+    f = "min(1,max(0,(.5*(e+f)-.015)/.225))"
+    amount = f"{f}**2*(3-2*{f})"
+    yield "Art.PartLips", controls, f"{op}*(1-{amount})", parted
+    yield "Art.Sigh", controls, f"{op}*{amount}", frown
+    yield "Art.LipSupport", ("tongueOut",), "a*a*(3-2*a)", support
+
+
 def art_keys(pack, rest, delta, actor):
     """Optional common art direction, additive to the sampled UE poses.
 
@@ -417,10 +491,7 @@ def art_keys(pack, rest, delta, actor):
     yield "Art.Reach", ("tongueOut",), "a*a", change
     head = HeadRegions(pack)
     yield from _tongue_travel(head, tongue, x, z, d, actor == "heartwing")
-    yield (
-        "Art.OpenSmile", ("mouthSmileLeft", "mouthSmileRight", "jawOpen", "tongueOut"),
-        "0.5*(a+b)*(1-(1-c)**3)*(1-d)**3", _open_smile(head, tongue, actor == "heartwing"),
-    )
+    yield from _lip_keys(head, tongue, actor)
 
     # Smile activates the upper lip and the cheek, even at partial jaw opening.
     for side, sign in [("Left", 1), ("Right", -1)]:

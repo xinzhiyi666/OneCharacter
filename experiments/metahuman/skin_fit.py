@@ -1,6 +1,7 @@
 """Continuous skin colour responses on the neutral head, in MH.6 centimetres."""
 
 import csv
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -139,6 +140,19 @@ def _skye_brow_contrast(pack, fit):
     for name, change in zip(weights, field.T, strict=True):
         fit.contrast[name][ids] += change
 
+    # The hair casts its own shadow. A second expression-driven shadow above
+    # the arch reads as a detached patch, especially on a raised or smiling brow.
+    h = y - skye_arch(u)
+    forehead = pack["skin"] * ramp(.43, 1.35, u) * ramp(6.2, 4.05, u) * ramp(5.45, 7.5, z)
+    forehead *= ramp(153., 152., y)
+    arch = ramp(.8, 1.8, u) * ramp(4.64, 3.49, u)
+    retain = 1 - forehead * ramp(.18, .44, h) * (.2 + .8 * arch)
+    tail = ramp(1.37, 2.75, u) * ramp(5.5, 4.13, u)
+    retain *= 1 - .21 * forehead * tail * ramp(.095, .358, h)
+    for name, gain in fit.contrast.items():
+        if name.startswith("Art.Orbit"):
+            gain *= retain
+
 
 def _skye_temples(pack, fit):
     """Keep the fringe shadow out of the skin, including when the brow moves."""
@@ -197,6 +211,94 @@ def _skye_temples(pack, fit):
     _skye_brow_contrast(pack, fit)
 
 
+@lru_cache(maxsize=2)
+def _pigment(actor):
+    """Shared and antisymmetric coefficients on a regular grid, not rendered pixels."""
+    grids = {}
+    with Path(__file__).with_name("skin_gain.csv").open(newline="") as source:
+        for row in csv.DictReader(source):
+            if row["actor"] == actor:
+                index = row["symmetry"], int(row["u"]), int(row["v"])
+                fields = grids.setdefault(row["field"], {})
+                if index in fields:
+                    raise ValueError(f"Duplicate skin coefficient: {actor} {row['field']} {index}")
+                fields[index] = [float(row[k]) for k in "rgb"]
+    return grids
+
+
+def _gain_grid(weights, x, u, v, gate, span, levels, radii, asymmetry):
+    """Evaluate on the neutral skin only. No frame, cue or viewing direction."""
+    ids = np.flatnonzero(gate > 1e-4)
+    result = np.zeros((len(x), 3))
+
+    def weights_at(axis, centers, width):
+        dist = (axis[ids, None] - centers) / width
+        return np.exp(-dist**2)
+
+    a, b = weights_at(u, span, radii[0]), weights_at(v, levels, radii[1])
+    shape = (2, len(span), len(levels), 3)
+    if len(weights) != shape[0] * shape[1] * shape[2]:
+        raise ValueError("Incomplete skin coefficient grid")
+    values = [weights[k, i, j] for k in ("even", "odd") for i in range(len(span)) for j in range(len(levels))]
+    even, odd = np.asarray(values).reshape(shape)
+    common = np.einsum("ni,nj,ijc->nc", a, b, even, optimize=True)
+    skew = np.einsum("ni,nj,ijc->nc", a, b, odd, optimize=True)
+    result[ids] = gate[ids, None] * (common + asymmetry * np.sign(x[ids, None]) * skew)
+    return result
+
+
+def _orbital_pigment(actor, pack):
+    x, y, z = pack["rest"].T
+    u = abs(x)
+    arc = skye_arch(u) if actor == "skye" else 150.36 - .142 * (u - 3.3)**2
+    gate = pack["skin"] * ramp(.38, 1.26, u) * ramp(5.77, 4.72, u) * ramp(146.15, 147.54, y)
+    gate *= ramp(7.24, 8.2, z) * ramp(.37, .04, y - arc)
+    if actor == "skye":
+        # The outer tip already receives the fitted temple shadow and moving fibres.
+        gate *= 1 - ramp(4.04, 4.7, u) * ramp(-.83, -.12, y - arc)
+    gain = _gain_grid(_pigment(actor)["orbit"], x, u, y + .58 * (150.39 - arc), gate,
+                      np.linspace(.95, 5.08, 13), np.linspace(147.44, 150.41, 12),
+                      (.96 * 4.13 / 12, .96 * 2.97 / 11), .81)
+    return .161 * gate[:, None] * np.tanh(gain / .161)
+
+
+def _pinna_pigment(actor, pack):
+    """Separate the outer helix from the recessed bowl in the ear's local axes."""
+    x, y, z = pack["rest"].T
+    u = abs(x)
+    tangent, normal = .64 * (u - 7.4) - .77 * z, .77 * (u - 7.4) + .64 * z
+    gate = pack["skin"] * ramp(5.23, 6.44, u) * ramp(3.88, 1.2, z)
+    gate *= ramp(-1.93, -.68, normal) * ramp(142.11, 144.02, y) * ramp(151.48, 149.44, y)
+    fields = _pigment(actor)
+    helix = _gain_grid(fields["pinna"], x, .68 * (tangent + normal), y, gate,
+                       np.linspace(-2.04, 1.62, 17), np.linspace(143.93, 149.65, 22),
+                       (3.91 / 17, 6.1 / 22), .90)
+    bowl = _gain_grid(fields["concha"], x, tangent, y, gate * .74 * (1 - ramp(-.37, .34, normal)),
+                      np.linspace(-1.66, 1.75, 13), np.linspace(144.36, 149.61, 14),
+                      (3.75 / 13, 5.84 / 14), .73)
+    # Keep the cartilage warm in profile without baking white highlights
+    # or orange contact shadows into the material.
+    return np.clip(helix + bowl, -.35 * gate[:, None], .42 * gate[:, None])
+
+
+def _facial_pigment(actor, pack):
+    """A smooth complexion field and a tighter perioral one, excluding the orbits."""
+    x, y, z = pack["rest"].T
+    u = abs(x)
+    fields = _pigment(actor)
+    lip = pack["skin"] * ramp(146.34, 145.1, y) * ramp(138.7, 139.86, y)
+    lip *= ramp(7.24, 9.25, z) * ramp(4.12, 3.16, u)
+    orbit = ramp(146.68, 148., y) * ramp(151.63, 150.44, y) * ramp(.49, 1.32, u) * ramp(5.61, 4.79, u)
+    cheek = pack["skin"] * ramp(4.25, 8., z) * ramp(153.33, 151.5, y) * ramp(137.78, 139.24, y)
+    cheek *= (1 - orbit) * (1 - .9 * lip)
+    fine = _gain_grid(fields["lips"], x, u, y, lip, np.linspace(0, 3.15, 9),
+                      np.linspace(139.98, 145.02, 14), (.41, .376), .48)
+    broad = _gain_grid(fields["cheek"], x, u, y, cheek, np.linspace(0, 6.29, 8),
+                       np.linspace(138.95, 151.94, 14), (.94, 1.07), .64)
+    return (.231 * lip[:, None] * np.tanh(fine / .231)
+            + .16632 * cheek[:, None] * np.tanh(broad / .16632))
+
+
 def apply_skin(pack, fit, actor):
     """Bake the fitted bands into the rig's existing bounded, mesh-bound gain."""
     if actor == "heartwing":
@@ -225,3 +327,6 @@ def apply_skin(pack, fit, actor):
                     fit.contrast[key][ids] += response / len(channels)
     if actor == "skye":
         _skye_temples(pack, fit)
+    fit.neutral += _orbital_pigment(actor, pack)
+    fit.neutral += _pinna_pigment(actor, pack)
+    fit.neutral += _facial_pigment(actor, pack)

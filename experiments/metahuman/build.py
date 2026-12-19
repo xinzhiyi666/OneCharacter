@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ACTORS, METRES_PER_UNIT, RIGS, neutral
 from eyelashes import RIMS, lashes, lid_quads, upper_sections
-from finish import art_keys, tongue_pose
+from finish import HeadRegions, art_keys, tongue_pose
 import ear_fit
 from fringe import bangs, fit_skye_hair, hairline_return, strands
 import heartwing_hair
@@ -339,6 +339,55 @@ def tongue_shading(mesh, actor, blade, tip):
     tree.links.new(scale.outputs[0], base)
 
 
+def oral_shading(mesh, head, actor, fit):
+    """Soft tissue scattering and occlusion at the dental aperture."""
+    heart = actor == "heartwing"
+    low = _ramp(-.41, -1.60, head.jaw[:, 1])
+    tint = head.lip * (.13 + low * (.19 + .81 * _ramp(2.84, 1.15, head.u)))
+    fit.neutral += .014 * tint[:, None] * np.array([.87, 1.61, 1.21])
+    fit.neutral += .0448 * (head.span * _ramp(10.26, 9.37, head.z))[:, None]
+    skin, teeth, tongue = (mesh.materials[i].node_tree for i in range(3))
+    lips, enamel, blade = (tree.nodes["Principled BSDF"] for tree in (skin, teeth, tongue))
+    for node, radius, scale in (
+        (lips, (1., .55, .41), .0038 if heart else .0062),
+        (enamel, (.91, .86, .82), .0016),
+        (blade, (1., .64, .56), .006),
+    ):
+        node.subsurface_method = "BURLEY"
+        node.inputs["Subsurface Scale"].default_value = scale
+        node.inputs["Subsurface Radius"].default_value = radius
+
+    field = mesh.attributes.new("Mucosa", "FLOAT", "POINT")
+    values = np.zeros(len(mesh.vertices), np.float32)
+    values[:len(head.span)] = head.span * (.18 if heart else .34) * (.63 + .37 * _ramp(10.84, 9.83, head.z))
+    field.data.foreach_set("value", values)
+    mask = skin.nodes.new("ShaderNodeAttribute")
+    mask.attribute_name = field.name
+    mask.location = (-430, -520)
+    skin.links.new(mask.outputs["Fac"], lips.inputs["Subsurface Weight"])
+
+    aperture = [("p", "Art.PartLips"), ("s", "Art.Sigh")]
+    enamel.inputs["Subsurface Weight"].default_value = .06 if heart else .15
+    shade = teeth.nodes.new("ShaderNodeVectorMath")
+    shade.operation = "SCALE"
+    shade.location = (-205, 250)
+    base = enamel.inputs["Base Color"]
+    teeth.links.new(base.links[0].from_socket, shade.inputs[0])
+    teeth.links.new(shade.outputs[0], base)
+    drive(shade.inputs["Scale"], mesh.shape_keys, aperture, "1-.58*(p+s)", prop="default_value")
+
+    tint = tongue.nodes.new("ShaderNodeMixRGB")
+    tint.blend_type = "MULTIPLY"
+    tint.inputs[2].default_value = (2.20, 3.10, 3.07, 1.)
+    tint.location = (-180, -90)
+    base = blade.inputs["Base Color"]
+    tongue.links.new(base.links[0].from_socket, tint.inputs[1])
+    tongue.links.new(tint.outputs[0], base)
+    controls = aperture + [("m", "Art.OpenSmile")]
+    drive(tint.inputs[0], mesh.shape_keys, controls, ".65*(p+s)+.27*m", prop="default_value")
+    drive(blade.inputs["Subsurface Weight"], mesh.shape_keys, controls, ".193*(p+s)+.163*m", prop="default_value")
+
+
 def gaze(obj, rest, data, pack, actor):
     """Factor Ry(yaw) Rx(pitch) - I into eight linear keys per eye.
 
@@ -451,7 +500,8 @@ def head(actor, pack, directory):
     rest = world(data, actor)
     fit_neck(rest, actor)
     # Apply the same rest displacement to the basis and every relative key.
-    rest[:len(source)] += world(ear_fit.placement(actor, source, pack["skin"]), actor, delta=True)
+    ear, ear_keys = ear_fit.auricle(actor, source, pack["skin"])
+    rest[:len(source)] += world(ear_fit.placement(actor, source, pack["skin"]) + ear, actor, delta=True)
     mesh.from_pydata(rest.tolist(), [], np.vstack((tip.faces, strips)).tolist())
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
     uv = mesh.uv_layers.new(name="UVMap", do_init=False)
@@ -487,7 +537,7 @@ def head(actor, pack, directory):
                     expression += f"*(1-{var})"
             drive(k, mesh.shape_keys, inputs, expression)
     fit = OrbitFit(pack, actor)
-    keys = chain(art_keys(pack, pack["rest"], pack["delta"], actor), sculpt.keys(), fit.keys)
+    keys = chain(art_keys(pack, pack["rest"], pack["delta"], actor), sculpt.keys(), fit.keys, ear_keys)
     for name, operands, expression, diff in chain(keys, tongue_guides(obj, actor, blade, motions, pack)):
         k = obj.shape_key_add(name=name, from_mix=False)
         if name.startswith(("Art.LidSweep", "Art.LidLevel", "Art.LidLower", "Art.OrbitWideArc")):
@@ -496,8 +546,9 @@ def head(actor, pack, directory):
         k.data.foreach_set("co", (rest + world(bind(diff, name), actor, delta=True)).astype(np.float32).ravel())
         drive(k, mesh.shape_keys, zip("abcdefg"[:len(operands)], operands, strict=True), expression)
     gaze(obj, rest, data, pack, actor)
-    fold_shading(mesh, pack, actor, sculpt, fit)
     tongue_shading(mesh, actor, blade, tip)
+    oral_shading(mesh, HeadRegions(pack), actor, fit)
+    fold_shading(mesh, pack, actor, sculpt, fit)
     if actor == "heartwing":
         smile_lines(mesh, directory)
     obj["Rig"] = "UE 5.6 MH.6 joint rig / OpenRigLogic > sampled controls and combination shapes"

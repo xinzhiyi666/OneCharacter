@@ -278,12 +278,35 @@ class ProtocolTests(unittest.TestCase):
 
     def test_ear_contour_miss_has_a_cost_but_occluded_reference_does_not(self):
         a, b = [[10, 15], [10, 65]], [[14, 15], [14, 65]]
-        self.assertEqual(ears.details([a, None], [b, a]),
-                         dict(ear_contour_px=4., ear_count=1, ear_ref_count=1))
-        self.assertEqual(ears.details([a, b], [None, b]),
-                         dict(ear_contour_px=12.5, ear_count=1, ear_ref_count=2))
+        one = ears.details([a, None], [b, a])
+        self.assertEqual((one["ear_contour_px"], one["ear_count"], one["ear_ref_count"]), (4., 1, 1))
+        self.assertEqual((one["ear_low_left_dx"], one["ear_low_right_limit_px"]), (-4., ""))
+        two = ears.details([a, b], [None, b])
+        self.assertEqual((two["ear_contour_px"], two["ear_count"], two["ear_ref_count"]), (12.5, 1, 2))
+        self.assertEqual((two["ear_low_left_dx"], two["ear_low_left_limit_px"]), ("", 25.))
         self.assertEqual(ears.details([None, None], [a, b])["ear_contour_px"], "")
         self.assertEqual(ears.details([a, None], [[[120, 15], [120, 65]], None])["ear_contour_px"], 25.)
+
+    def test_ear_low_on_a_flat_rim_and_signed_visible_displacements(self):
+        from _internal.bench.summary import _ear_details
+
+        a = np.array([[8, 12], [9, 31.5], [10, 32], [11, 32], [12, 31.6], [15, 28], [18, 31.8]])
+        self.assertEqual(ears.low_point(a), (10.5, 32))
+        b = a + [4, -3]
+        one = ears.details([a, a], [b, b])
+        self.assertEqual((one["ear_low_left_dx"], one["ear_low_right_dx"], one["ear_low_right_dy"]), (-4, 4, -3))
+        two = ears.details([None, a], [b, None])
+        scores = _ear_details([one, two])
+        self.assertEqual((scores["ear_low_count"], scores["ear_low_ref_count"], scores["ear_low_misses"]), (2, 3, 1))
+        self.assertEqual((scores["ear_low_x_px"], scores["ear_low_y_px"]), (4, 3))
+        self.assertEqual((scores["ear_low_capped_x_px"], scores["ear_low_capped_y_px"]), (6, 16 / 3))
+
+    def test_ear_low_excludes_the_jaw_return_but_not_a_shallow_ripple(self):
+        rim = np.array([[63, 228], [69, 232.8], [70, 233.1], [72, 231.8], [75, 232.2], [77, 235.]])
+        self.assertEqual(ears.low_point(rim), (69.5, 233.1))
+        self.assertEqual(ears.low_point(rim * [-1, 1]), (-69.5, 233.1))
+        rim[3:5, 1] = 232.6
+        self.assertEqual(ears.low_point(rim), (77., 235.))
 
     def test_ear_trace_mirrors_and_does_not_use_the_jaw_as_a_missing_rim(self):
         root = ROOT / "benchmark"
