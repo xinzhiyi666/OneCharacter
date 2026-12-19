@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _internal.bench import contours, photometry, portrait_scores, regions, roster
+from _internal.bench import contours, ears, photometry, portrait_scores, regions, roster
 from _internal.bench.audit import check_diagnostics, check_search, check_table
 from _internal.bench.camera import LIMITS, CameraFit, compose, project, psnr
 from _internal.bench.flicker import pairs, residual
@@ -52,7 +52,7 @@ from _internal.bench.readiness import (
     triangle_stretch,
     uv_anisotropy,
 )
-from _internal.bench.references import coefficients, oval
+from _internal.bench.references import coefficients, face_mask, oval
 from _internal.bench.response import movement_error
 from _internal.bench.scores import LANDMARKS, landmark_errors, ssim
 from _internal.bench.summary import body_table, continuity, image_table, main_comparison
@@ -239,6 +239,99 @@ class ProtocolTests(unittest.TestCase):
                 self.assertGreater(values["mouth_lpips"], 0)
                 self.assertLess(values["mouth_ssim"], 1)
 
+    def test_ear_scores_use_only_visible_reference_ears(self):
+        root = ROOT / "benchmark"
+        visible = [True, True]
+        for actor in DEFAULTS:
+            poses = json.loads((root / "results" / actor / "ref/plan.json").read_text(encoding="utf-8"))["poses"]
+            for i, pose in enumerate(poses, 1):
+                path = root / "Media/images" / actor / f"ref/{i:02}.png"
+                ref = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+                arcs, mask = ears.reference(ref, pose)
+                self.assertEqual([line is not None for line in arcs], visible, path)
+                points = np.asarray(pose["points"])
+                np.testing.assert_array_equal(face_mask(ref, points), oval(points) | mask)
+                for crop in ears.CROPS:
+                    self.assertTrue(mask[crop].any(), path)
+                for gain in (0.95, 1.05):
+                    adjusted, _ = ears.reference(cv2.convertScaleAbs(ref, alpha=gain), pose)
+                    self.assertEqual([arc is not None for arc in adjusted], visible, (path, gain))
+                self.assertFalse((mask & regions.eye_mask(pose["points"])).any())
+                self.assertFalse((mask & regions.mouth_mask(pose)).any())
+                sizes = []
+
+                def distance(a, b, area):
+                    sizes.append(cv2.countNonZero(area))
+                    return cv2.norm(a, b, cv2.NORM_L1, area)
+
+                pred = ref.copy()
+                pred[mask == 0] = 0
+                quality = regions.ear_scores(ref, pred, pose, metric=distance)
+                self.assertEqual(len(sizes), sum(visible))
+                self.assertEqual(sum(sizes), cv2.countNonZero(mask))
+                self.assertAlmostEqual(quality["ears_ssim"], 1.)
+                self.assertEqual(quality["ears_lpips"], 0)
+                pred[mask != 0, 2] -= 20
+                quality = regions.ear_scores(ref, pred, pose)
+                self.assertAlmostEqual(quality["ears_psnr"], 10 * np.log10(255**2 / (20**2 / 3)))
+                self.assertLess(quality["ears_ssim"], 1.)
+
+    def test_ear_contour_miss_has_a_cost_but_occluded_reference_does_not(self):
+        a, b = [[10, 15], [10, 65]], [[14, 15], [14, 65]]
+        self.assertEqual(ears.details([a, None], [b, a]),
+                         dict(ear_contour_px=4., ear_count=1, ear_ref_count=1))
+        self.assertEqual(ears.details([a, b], [None, b]),
+                         dict(ear_contour_px=12.5, ear_count=1, ear_ref_count=2))
+        self.assertEqual(ears.details([None, None], [a, b])["ear_contour_px"], "")
+        self.assertEqual(ears.details([a, None], [[[120, 15], [120, 65]], None])["ear_contour_px"], 25.)
+
+    def test_ear_trace_mirrors_and_does_not_use_the_jaw_as_a_missing_rim(self):
+        root = ROOT / "benchmark"
+        plan = json.loads((root / "results/skye/ref/plan.json").read_text(encoding="utf-8"))
+        jaw = np.asarray(plan["poses"][0]["points"])[contours.JAW]
+        ref = cv2.imdecode(np.fromfile(root / "Media/images/skye/ref/01.png", np.uint8), cv2.IMREAD_COLOR)
+        left, mask = ears.trace(ref, jaw)
+        mirrored = jaw[::-1].copy()
+        mirrored[:, 0] = SIZE - 1 - mirrored[:, 0]
+        right, flipped = ears.trace(ref[:, ::-1], mirrored)
+        np.testing.assert_array_equal(flipped, mask[:, ::-1])
+        np.testing.assert_allclose(np.asarray(left[0])[:, 0], SIZE - 1 - np.asarray(right[1])[:, 0], atol=.01)
+        hidden, empty = ears.trace(np.full_like(ref, 40), jaw)
+        self.assertEqual(hidden, [None, None])
+        self.assertFalse(empty.any())
+        scores = ears.details(left, hidden)
+        self.assertEqual((scores["ear_count"], scores["ear_ref_count"]), (0, 2))
+        concealed = ref.copy()
+        concealed[ears.CROPS[1]] = 40
+        lines, area = ears.trace(concealed, jaw)
+        self.assertIsNotNone(lines[0])
+        self.assertIsNone(lines[1])
+        self.assertFalse(area[ears.CROPS[1]].any())
+        self.assertGreater(scores["ear_contour_px"], 0)
+        absent = regions.ear_scores(np.full_like(ref, 40), ref, plan["poses"][0],
+                                    metric=lambda *_: self.fail("No reference ear to compare"))
+        self.assertEqual(absent, dict(ears_psnr="", ears_ssim="", ears_lpips=""))
+
+    def test_ear_summary_uses_visible_sides_for_contour_and_poses_for_appearance(self):
+        report = roster.load_report(ROOT / "benchmark")
+        scans = [r for r in report["scores"] if roster.key(r) == ("heartwing", "rodin")]
+        cases = [
+            dict(scans[0], ear_count=1, ear_ref_count=2, ear_contour_px=13., ears_psnr=16.),
+            dict(scans[1], ear_count=1, ear_ref_count=1, ear_contour_px=4., ears_psnr=20.),
+            dict(scans[2], ear_count=0, ear_ref_count=0, ear_contour_px="", ears_psnr="",
+                 ears_ssim="", ears_lpips=""),
+        ]
+        row = next(r for r in image_table(cases) if r["split"] == "all11")
+        self.assertEqual((row["ear_count"], row["ear_ref_count"]), (2, 3))
+        self.assertEqual(row["ear_contour_px"], 10.)
+        self.assertEqual(row["ears_psnr"], 18.)
+        for key in ("ears_ssim", "ears_lpips"):
+            self.assertAlmostEqual(row[key], (scans[0][key] + scans[1][key]) / 2)
+        hidden = next(r for r in image_table([cases[-1]]) if r["split"] == "all11")
+        self.assertEqual((hidden["ear_count"], hidden["ear_ref_count"]), (0, 0))
+        for key in ("ears_psnr", "ears_ssim", "ears_lpips", "ear_contour_px"):
+            self.assertIsNone(hidden[key])
+
     def test_local_psnr_ignores_nonregion_pixels_and_counts_three_channels(self):
         plan = json.loads((ROOT / "benchmark/results/skye/ref/plan.json").read_text(encoding="utf-8"))
         points = plan["poses"][-1]["points"]
@@ -337,6 +430,26 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(np.all(np.abs(params) <= LIMITS))
         score, _, original = CameraFit(ref, mask).search(ref, base)
         self.assertEqual(score, original)
+
+    def test_visible_lobe_changes_camera_objective_but_not_the_inner_oval(self):
+        root = ROOT / "benchmark"
+        pose = json.loads((root / "results/skye/ref/plan.json").read_text(encoding="utf-8"))["poses"][0]
+        points = np.asarray(pose["points"])
+        path = root / "Media/images/skye/ref/01.png"
+        ref = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+        inner, mask = oval(points), face_mask(ref, points)
+        changed = ref.copy()
+        right = (inner == 0) & (mask != 0) & (np.arange(SIZE) >= SIZE // 2)
+        self.assertTrue(right.any())
+        changed[right] = 0
+        self.assertEqual(psnr(ref, changed, inner), psnr(ref, ref, inner))
+        base = np.eye(2, 3)
+        best, params, locked = CameraFit(ref, mask, points=points).search(changed, base)
+        self.assertLess(locked, psnr(ref, ref, mask))
+        self.assertEqual(locked, psnr(ref, changed, mask))
+        self.assertGreaterEqual(best, locked)
+        self.assertTrue(np.all(np.abs(params) <= LIMITS))
+        self.assertAlmostEqual(best, psnr(ref, project(changed, compose(base, params)), mask))
 
     def test_photometry_uses_full_mask_linear_rgb_and_bounded_gains(self):
         # A full byte ramp exposes channel reversal, the linear toe and highlight clipping.
@@ -711,8 +824,8 @@ class ProtocolTests(unittest.TestCase):
         md = tables_md(data)
         self.assertIn("## Paper summary", md)
         self.assertIn(
-            "Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) | "
-            "Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | NME ↓ (%) | "
+            "Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Ears PSNR ↑ (dB) | Contour ↓ (px) | "
+            "Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Ears SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | Ears LPIPS ↓ | NME ↓ (%) | "
             "Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Neck Slip ↓ (mm) | Head Checks",
             md,
         )
@@ -720,7 +833,7 @@ class ProtocolTests(unittest.TestCase):
         for actor, count in (("Heartwing", 5), ("Skye", 1)):
             entry = next(line for line in summary.splitlines() if line.startswith(f"| {actor} · Rodin"))
             self.assertIn(f"Rodin scans (static, {count}/11)", entry)
-            self.assertEqual([s.strip() for s in entry.strip("|").split("|")[12:]], [""] * 6)
+            self.assertEqual([s.strip() for s in entry.strip("|").split("|")[15:]], [""] * 6)
         self.assertNotIn("metahuman", {row["method"] for row in data["scores"]})
         self.assertEqual(data["comparison"], roster.collect(data))
         for source in (data, data.get("comparison", {})):
@@ -735,9 +848,9 @@ class ProtocolTests(unittest.TestCase):
                 if origin:
                     label = f"[{label}](../{origin}RESULTS.md#{actor})"
                 self.assertIn(
-                    f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['contour_px']:.2f} | "
-                    f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | "
-                    f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} |",
+                    f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['ears_psnr']:.2f} | {row['contour_px']:.2f} | "
+                    f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | {row['ears_ssim']:.4f} | "
+                    f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} | {row['ears_lpips']:.4f} |",
                     summary,
                 )
         self.assertEqual(md, (ROOT / "benchmark/RESULTS.md").read_text(encoding="utf-8"))
@@ -780,7 +893,7 @@ class ProtocolTests(unittest.TestCase):
             self.assertNotIn("other6", splits)
             self.assertEqual(splits["all11"]["count"], len(expected))
             for key in ("psnr", "raw_psnr", "eyes_psnr", "contour_px", "ssim", "eyes_ssim", "lpips", "eyes_lpips",
-                        "mouth_psnr", "mouth_ssim", "mouth_lpips", "nme"):
+                        "mouth_psnr", "mouth_ssim", "mouth_lpips", "ears_psnr", "ears_ssim", "ears_lpips", "ear_contour_px", "nme"):
                 self.assertAlmostEqual(splits["all11"][key], np.mean([r[key] for r in scans]))
             if actor == "skye":
                 self.assertNotIn("nonneutral10", splits)
@@ -801,7 +914,7 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(group["animated"][0], "manual" if actor == "heartwing" else "metahuman")
             self.assertEqual("manual" in group["animated"], actor == "heartwing")
             for suffix, width in (("comparison", 304), ("eyes-comparison", 416),
-                                  ("mouth-comparison", 288), ("contours-comparison", 316)):
+                                  ("mouth-comparison", 288), ("ears-comparison", 290), ("contours-comparison", 316)):
                 path = f"Media/images/{actor}-{suffix}.png"
                 self.assertIn(f"]({path})", md)
                 image = cv2.imdecode(np.fromfile(folder / path, np.uint8), cv2.IMREAD_COLOR)
@@ -835,6 +948,11 @@ class ProtocolTests(unittest.TestCase):
                 paths = source_paths(actor, method)
                 self.assertTrue(all("local" not in p.relative_to(ROOT).parts for p in paths))
                 self.assertEqual([p.name for p in paths if p.suffix in (".png", ".glb")], expected)
+            raw = ROOT / f"inputs/{actor}/raw/expressions/{actor}-expressions-v02-frontal.png"
+            original = cv2.imdecode(np.fromfile(raw, np.uint8), cv2.IMREAD_COLOR)
+            source = source_paths(actor, "humanoit-2d")[0]
+            portrait = cv2.imdecode(np.fromfile(source, np.uint8), cv2.IMREAD_COLOR)
+            np.testing.assert_array_equal(portrait, original[110:506, 4:396], err_msg=actor)
 
     def test_readiness_cli_selects_only_the_requested_track(self):
         import check_readiness
@@ -925,6 +1043,11 @@ class ProtocolTests(unittest.TestCase):
                 label = f"{actor.title()} · Humanoit 2D (numbers only)"
                 shown = folder == HUMANOIT_ROOT or (actor, portrait_scores.METHOD) in eligible
                 self.assertEqual(label in page, shown)
+                crop = source_paths(actor, portrait_scores.METHOD)[0]
+                rel = crop.relative_to(ROOT).as_posix()
+                self.assertEqual(f"]({visible['repo']}{rel})" in page, shown)
+                if shown:
+                    self.assertEqual(visible["portrait_inputs"][actor][rel], sha(crop))
 
     def test_published_projections_fail_uv_independently_of_lighting(self):
         checks = roster.load_report(EXPERIMENT)["readiness"]
@@ -972,7 +1095,7 @@ class ProtocolTests(unittest.TestCase):
             data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
             report = (folder / "RESULTS.md").read_text(encoding="utf-8")
             table = report[report.index("| Actor / Method"):].split("\n\n", 1)[0].replace("*", "")
-            self.assertTrue(table.startswith("| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) |"))
+            self.assertTrue(table.startswith("| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Ears PSNR ↑ (dB) | Contour ↓ (px) |"))
             self.assertNotIn("<summary>Regional PSNR", report)
             for source in (data, data["comparison"]):
                 for row in source["summary"]:
@@ -982,9 +1105,9 @@ class ProtocolTests(unittest.TestCase):
                     if row["method"] == "rodin":
                         label += f" (static, {row['count']}/11)"
                     self.assertIn(
-                        f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['contour_px']:.2f} | "
-                        f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | "
-                        f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} |",
+                        f"| {label} | {row['psnr']:.2f} | {row['eyes_psnr']:.2f} | {row['mouth_psnr']:.2f} | {row['ears_psnr']:.2f} | {row['contour_px']:.2f} | "
+                        f"{row['ssim']:.4f} | {row['eyes_ssim']:.4f} | {row['mouth_ssim']:.4f} | {row['ears_ssim']:.4f} | "
+                        f"{row['lpips']:.4f} | {row['eyes_lpips']:.4f} | {row['mouth_lpips']:.4f} | {row['ears_lpips']:.4f} |",
                         table,
                     )
 

@@ -1940,9 +1940,9 @@
           -66.03736686119095
         ]
       ],
-      "mask_pixels": 46533,
+      "mask_pixels": 49469,
       "reference_sha256": "6b32f02806db025ed5da01d4bc3f743e70fffb59b28f2f0c1baf690d67ee1749",
-      "mask_sha256": "de8cfeef329db901a07d01cfc73a91cc7d2967e48b4497be2318080d1949c95e"
+      "mask_sha256": "d90287c2fa5d8334e21f9d49b9568685e69d5db2f90f0ea6650078ab44b4e4b5"
     },
     {
       "cue": "02 Smile",
@@ -3882,9 +3882,9 @@
           -66.22202085297562
         ]
       ],
-      "mask_pixels": 47868,
+      "mask_pixels": 50950,
       "reference_sha256": "6c97a2217afeed9df755979703e12dc20e7275943638f3f54b0b1fb0bf7b3a61",
-      "mask_sha256": "83b0f813257bba1f680691b33268bc4db2c78bf392a582f6f4b5d6a21f5a5d98"
+      "mask_sha256": "efe3753c7af7b3c79d2bac96e4bdbe19e3284b0edf4ebeb442cef55d333ce582"
     },
     {
       "cue": "03 Laugh",
@@ -5823,9 +5823,9 @@
           -57.98412069647091
         ]
       ],
-      "mask_pixels": 49189,
+      "mask_pixels": 52241,
       "reference_sha256": "bb0ecb24167196af6cc886a486fad4b60f838a6a8372edff47332d5d6defafca",
-      "mask_sha256": "7e6166d4efaea7fb9c8d4bb694796b26a88f9783d6e916fb8b28fbf1f81d06ac"
+      "mask_sha256": "d22255c43242ac5817d7e7256371721f4e526a6f08a2f621f786766a4a7e1a93"
     },
     {
       "cue": "04 Focused",
@@ -7765,9 +7765,9 @@
           -71.23843413803354
         ]
       ],
-      "mask_pixels": 47500,
+      "mask_pixels": 50369,
       "reference_sha256": "162ae2ffe7fdc0dca66d3bf2ed484331fa630df1cc3e6ffdd6adaae5947f1ebd",
-      "mask_sha256": "bc751e6e1f8537ca78b4e3f0850a5da56b7932f17351bb46b994df20aea651a9"
+      "mask_sha256": "2f0997c7eb6064148f1319b6cad9631d951a669efd80f69c52e101b3d8457fcb"
     },
     {
       "cue": "05 Surprised",
@@ -9706,9 +9706,9 @@
           -53.092636327461264
         ]
       ],
-      "mask_pixels": 50484,
+      "mask_pixels": 53495,
       "reference_sha256": "91d68da7080888bce9bf31546751c91a743ed8f4fc17a1fafa00363aaee0a6f3",
-      "mask_sha256": "e2330dd1706d07f5ca6aa2bf47ee6cc9ab2fb770ed93d226213056ab29f59591"
+      "mask_sha256": "ce0aacc66e3638d43fd7c376c0da026386af7c04178fcf6756fac26c942c5cb3"
     },
     {
       "cue": "06 Worried",
@@ -11648,9 +11648,9 @@
           -62.46983365071256
         ]
       ],
-      "mask_pixels": 48285,
+      "mask_pixels": 51383,
       "reference_sha256": "e5c864b288d7060c73748eec148e75ae686f485b4987fafe278e3fa920d8f6fe",
-      "mask_sha256": "409fe95f7e813887b13201fa99be0e5c62eacd2c6391412d44550990eb7b6d12"
+      "mask_sha256": "a9d972c660d1af5df2bac6895acbed7e55e22a581b577d22c8cfba3b6acc81d5"
     },
     {
       "cue": "07 Sad",
@@ -13589,9 +13589,9 @@
           -73.21753791485588
         ]
       ],
-      "mask_pixels": 47707,
+      "mask_pixels": 50680,
       "reference_sha256": "2148a111f00fce31a27957f78b994129cc70f953decd377da09addd181776667",
-      "mask_sha256": "00a1cef01c81604eb54586d098bdcd982befdf316c62e9df2b94829f4f1c8a22"
+      "mask_sha256": "77011a4a21b90a52f374b95569f6468392999f3bd95ee769fe70111c279a5c1d"
     },
     {
       "cue": "08 Angry",
@@ -15530,9 +15530,9 @@
           -74.66184339033322
         ]
       ],
-      "mask_pixels": 47959,
+      "mask_pixels": 50680,
       "reference_sha256": "92b6734ea19173bbc95d87d3a19202edbc8d910e006357e900a2e62e7fc1197e",
-      "mask_sha256": "86a912db0ea80f8bb1950aaddd0efca083b1495475299e8521d19ab2c7df66b7"
+      "mask_sha256": "bdd6d7504c76b93d9ac3ae36b4197b3570f33a34c71f3490725a574d19ca77a3"
     },
     {
       "cue": "09 Resolved",
@@ -17472,9 +17472,9 @@
           -71.39626164576686
         ]
       ],
-      "mask_pixels": 47179,
+      "mask_pixels": 50087,
       "reference_sha256": "8cd911a1c2c1bb96f84b680f889c712fbe3bbeaed9e7affbea78e2000d0e5607",
-      "mask_sha256": "03e5378bd98ac7cddbe053bf2030785d348e87d3f7e06ef0720ea5ef3cc941b9"
+      "mask_sha256": "6e56d90e166f6cd56ccff13b66adc747e9cac8d255471396aca116221754218f"
     },
     {
       "cue": "10 Tongue extension",
@@ -19414,9 +19414,9 @@
           -70.24178001273282
         ]
       ],
-      "mask_pixels": 49148,
+      "mask_pixels": 52163,
       "reference_sha256": "3522e6cf90fd7477bd5cbb783e89d6e1b398a3c11afead987965a17730edd1bd",
-      "mask_sha256": "e29009f000af439b37474a118e87cd4d5a7cf97929d189c83a7a8ef9520e7500"
+      "mask_sha256": "47d560364094ae63baf19f66c8f1dceaefdfec9bbe20b8d01d1a8968bcf0f09c"
     },
     {
       "cue": "11 Relaxed blink",
@@ -21354,9 +21354,9 @@
           -61.174741803731905
         ]
       ],
-      "mask_pixels": 39659,
+      "mask_pixels": 42614,
       "reference_sha256": "4dd4027c1c23018b993af76e434730ff9701d42c7da75d3c31052802fb88354a",
-      "mask_sha256": "2beceff6c1cdca2e6d4b2fb4d331649e8fce63db2a16c411fda44eba06f75c62"
+      "mask_sha256": "3d4a1de78fb3b90e7cb96306db5907b686838f6dbdce41d924425519d8dbb160"
     }
   ]
 }

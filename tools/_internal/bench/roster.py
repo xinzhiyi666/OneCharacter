@@ -69,6 +69,7 @@ def collect(data):
                     k: [r for r in values if key(r) in passing_portraits]
                     for k, values in measurements.items()
                 }
+                extra["portrait_inputs"] = {a: source["portrait_inputs"][a] for a, _ in sorted(passing_portraits)}
                 extra["names"][portrait_scores.METHOD] = source["names"][portrait_scores.METHOD]
         if source["cues"] != data["cues"]:
             raise ValueError(f"Different expression timeline: {folder}")
@@ -111,7 +112,7 @@ def collect(data):
                 if source["outlines"][ref] != data["outlines"][ref]:
                     raise ValueError(f"Different reference contour: {folder}/{ref}")
                 extra["outlines"][image] = source["outlines"][image]
-                for part in ("eyelids", "brows"):
+                for part in ("eyelids", "brows", "ears"):
                     if part in data and part in source:
                         if source[part][ref] != data[part][ref]:
                             raise ValueError(f"Different reference {part} contours: {folder}/{ref}")
@@ -133,11 +134,12 @@ def view(data):
     order = {(a, m): i for a, g in groups.items() for i, m in enumerate(g["methods"])}
     result = dict(data, actors=groups, landmarks={**data["landmarks"], **extra["landmarks"]})
     result["outlines"] = {**data["outlines"], **extra["outlines"]}
-    for part in ("eyelids", "brows"):
+    for part in ("eyelids", "brows", "ears"):
         if part in data:
             result[part] = {**data[part], **extra.get(part, {})}
     if "numbers" in extra:
         result["numbers"] = extra["numbers"]
+        result["portrait_inputs"] = extra["portrait_inputs"]
     if "uncovered" in extra:
         result["uncovered"] = {**data.get("uncovered", {}), **extra["uncovered"]}
     for table in TABLES:
@@ -172,7 +174,7 @@ def experiment_plates(dest, data, *, verify=False):
             columns.append((label, root, rows))
         comparison_sheets(
             dest / "Media/images", actor, data["cues"], columns,
-            reference["outlines"] | data["outlines"], verify=verify,
+            reference["outlines"] | data["outlines"], reference["ears"] | data["ears"], verify=verify,
         )
         brow_sheet(
             dest / "Media/images", actor, data["cues"], columns, reference["brows"] | data["brows"],
@@ -227,7 +229,8 @@ def publish_tables(dest, data, *, verify=False):
             selected = {r["cue"]: r for r in report["scores"] if key(r) == (actor, method)}
             columns.append((report["names"][method], dest, selected))
         if columns:
-            comparison_sheets(dest / "Media/images", actor, report["cues"], columns, report["outlines"], verify=verify)
+            comparison_sheets(dest / "Media/images", actor, report["cues"], columns, report["outlines"],
+                              report["ears"], verify=verify)
             if "eyelids" in report:
                 eyelid_sheet(dest / "Media/images", actor, report["cues"], columns, report["eyelids"], verify=verify)
             if "brows" in report:

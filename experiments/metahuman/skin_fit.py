@@ -92,11 +92,56 @@ def _roll(pack, fit, side, index):
         fit.contrast["Art.Orbit" + muscle + side] += change
 
 
+def skye_arch(u):
+    """Skye's brow_map PCHIP in head units. Blender's Python has no SciPy."""
+    knots = .87 + 4.97 * np.array([0, .15, .34, .51, .7, .81, .91, 1])
+    height = np.array([149.95, 150.211, 150.42, 150.534, 150.56, 150.47, 150.325, 150.136])
+    slope = np.array([.406912061, .273622790, .166900835, .046301329, 0, -.211416110, -.346281955, -.484485863])
+    x = np.clip(u, knots[0], knots[-1])
+    i = np.clip(np.searchsorted(knots, x) - 1, 0, len(knots) - 2)
+    dx = knots[i + 1] - knots[i]
+    t = (x - knots[i]) / dx
+    return ((1 - t)**2 * ((1 + 2 * t) * height[i] + dx * t * slope[i])
+            + t**2 * ((3 - 2 * t) * height[i + 1] + dx * (t - 1) * slope[i + 1]))
+
+
+def ramp(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _skye_brow_contrast(pack, fit):
+    """Share a bounded 7 x 6 ridge response across all contractions on each side."""
+    x, y, z = pack["rest"].T
+    u = abs(x)
+    region = pack["skin"] * ramp(.31, .97, u) * ramp(6.27, 5.17, u) * ramp(6., 7.55, z)
+    region *= ramp(149.22, 149.80, y) * ramp(151.88, 151.36, y)
+    ids = np.flatnonzero(region)
+    h = y[ids] - skye_arch(u[ids])
+    basis = np.float32(np.column_stack([
+        region[ids] * np.exp(-((u[ids] - s) / .583)**2 - ((h - r) / .176)**2)
+        for s in np.linspace(1., 5.14, 7) for r in (-.62, -.34, -.152, .06, .28, .54)
+    ]))
+    weights = {}
+    with Path(__file__).with_name("skye_brow_contrast.csv").open(newline="") as source:
+        rows = csv.reader(source)
+        next(rows)
+        for name, station, *values in rows:
+            co = weights.setdefault(name, [])
+            if len(co) != int(station) * 6 or len(values) != 6:
+                raise ValueError(f"Bad brow station {name} {station}")
+            co.extend(map(float, values))
+    field = basis @ np.array(list(weights.values())).T
+    for i, name in enumerate(weights):
+        field[:, i] *= (x[ids] > 0) if name.endswith("Left") else (x[ids] < 0)
+    field = .26 * np.tanh(field / .26)
+    field *= np.minimum(1., .54 / np.maximum(abs(field).sum(axis=1), 1.e-5))[:, None]
+    for name, change in zip(weights, field.T, strict=True):
+        fit.contrast[name][ids] += change
+
+
 def _skye_temples(pack, fit):
     """Keep the fringe shadow out of the skin, including when the brow moves."""
-    def ramp(a, b, x):
-        t = np.clip((x - a) / (b - a), 0, 1)
-        return t * t * (3 - 2 * t)
 
     x, y, z = pack["rest"].T
     cx, cy, _ = pack["eye_centers"][(x < 0).astype(int)].T
@@ -119,6 +164,37 @@ def _skye_temples(pack, fit):
     for key, field in fit.contrast.items():
         if key.startswith("Art.Orbit"):
             field *= 1 - blend
+
+    # A scalar socket shadow over the baked brow washes out the surrounding skin.
+    # Fit its RGB residual once in rest space, not in each expression or camera.
+    skin = pack["skin"] * ramp(6.9, 8.4, z) * ramp(.32, .85, h) * ramp(2.76, 2.07, h)
+    skin *= ramp(-3.1, -2.27, u) * ramp(3.3, 2.26, u)
+
+    def band(center, offset, width, height):
+        return np.exp(-((u - center) / width)**2 - ((h - ridge - offset) / height)**2)[:, None]
+
+    correction = skin[:, None] * (
+        band(1.95, 0, .84, 1.) * [.12, .05, -.08]
+        + band(-1.6, -.18, .85, .85) * [.03, -.01, -.11]
+        + band(0, .47, 1., .48) * [-.07, .01, .06]
+        + band(0, -.05, 1.45, .27) * [0, .04, .03]
+        + band(1.22, -.60, .94, .44) * [.05, .05, .04]
+        + band(.4, -.4, .7, .30) * [-.05, -.01, 0]
+        + band(-.74, -.47, 1.2, .43) * [.01, 0, -.03]
+        - .07 * band(1.05, .30, .55, .70) * (x < 0)[:, None]
+    )
+    # Fade darkening before the shader's .55 floor; clipped channels lose
+    # the local skin gradient. Brightening still lifts the shadow at the tip.
+    correction *= np.where(correction < 0, ramp(.55, .88, fit.neutral), 1.)
+    fit.neutral += correction
+    # Warm the ridge without crushing the darker, moving fibres into the socket.
+    fit.neutral += skin[:, None] * (
+        .575 * band(0, .47, 1., .48) * [.07, -.01, -.06]
+        + .14 * band(0, -.05, 1.45, .27) * [0, -.04, -.03]
+        + .06 * band(-.03, .45, 1.33, .39) * [.134, .098, .064]
+        + .2 * band(-.21, -.3, 1.7, .63) * [.060, .012, -.033]
+    )
+    _skye_brow_contrast(pack, fit)
 
 
 def apply_skin(pack, fit, actor):

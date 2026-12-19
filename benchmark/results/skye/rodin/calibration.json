@@ -23,11 +23,11 @@
     "1": {
       "protocol": "front-linear-rgb-v1",
       "gain_rgb": [
-        1.503,
-        1.472,
+        1.519,
+        1.476,
         1.546
       ],
-      "mask_pixels": 44717,
+      "mask_pixels": 47303,
       "cue": 1,
       "native": "001_+0_+0.png",
       "sha256": "2e779930cf50f7cd532a80980650bcc5d4c329c28434bd7ecd70da50e15a1b53"

@@ -37,9 +37,9 @@ def measure(args, actor, out):
     from _internal.bench import camera, diagnostics, flicker, motion, protocol, references, scores
 
     cv2.setNumThreads(2)
+    references.prepare(out.parent / "ref", actor)
     if args.stage != "rescore":
         out.mkdir(parents=True, exist_ok=True)
-        references.prepare(out.parent / "ref", actor)
         blender(args, "worker.py", out, "frames")
         _, box = diagnostics.locate_aperture(out)
         protocol.dump(out / "aperture.json", box)

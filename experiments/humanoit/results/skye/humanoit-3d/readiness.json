@@ -17,7 +17,7 @@
     "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
     "tools/_internal/bench/readiness_blender.py": "f03c62b31d77f2247fbc72a852e6f37fa633990cb59d03b0614e9399f0461365",
     "tools/_internal/bench/readiness.py": "d3cfd111ec0d533d898c847a1bdd3c75ac5394d92725399610021270b0aca866",
-    "tools/_internal/bench/references.py": "66d5a5b8e74596425a507e673aa81984273e3688818fff70f370e0e40743d016",
+    "tools/_internal/bench/references.py": "892b7f633d25afc4e8b1848545ab43553b036aa3c2fb6ec13c32a164983aef4f",
     "tools/_internal/bench/diagnostics.py": "d56537202996c9a09cbe9d0394bb3ff31943776b08aabcd334350457ad7e0148"
   },
   "aperture": {
@@ -79,7 +79,7 @@
     "eye_move_mm": 10.14,
     "tongue_move_mm": 14.79
   },
-  "strip": "39ce5d197314379d4af5a479faeda98b4a37927684876b70c0c73c64e0665463",
+  "strip": "8e3a91b6a4e8e5b5e48132581ff89a0eb143e7b25af4523d8aedda7132fdfa7e",
   "mask": "5e01936b3fc9c7baacbe75eab2a4ec2afdc2721ba984a9748953620e117fad12",
-  "probe": "d3ad5bd3e38fdafa4cc505af1e8e5a6b52b5376f820719bdb9925dbffbf284f6"
+  "probe": "bd85a539fff02f9a6734909a0e744c834eb74c7fe2d120c81edbffb73fb9d05a"
 }

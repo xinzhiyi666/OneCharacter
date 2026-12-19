@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from experiments.metahuman.skin_fit import apply_skin
+from experiments.metahuman.ear_fit import clear_hair, placement
+from experiments.metahuman.skin_fit import _skye_brow_contrast, apply_skin
 
 
 def sample(actor):
@@ -30,6 +31,21 @@ def sample(actor):
 
 
 class SkinFit(unittest.TestCase):
+    def test_ear_fit_is_local_and_skin_only(self):
+        # Ears, then eye, lips and neck. Off-skin copies must stay put even at the ears.
+        head = np.array([[7.4, 146., .5], [-7.4, 146., .5], [3., 149., 8.5],
+                         [1., 142.7, 10.], [4., 131., .5]])
+        points = np.tile(head, (2, 1))
+        skin = np.arange(len(points)) < len(head)
+        for actor in ("skye", "heartwing"):
+            with self.subTest(actor=actor):
+                change = placement(actor, points, skin)
+                self.assertTrue(np.all(np.linalg.norm(change[:2], axis=1) > .01))
+                np.testing.assert_allclose(change[2:], 0, atol=1e-10)
+                hair = clear_hair(actor, head)
+                self.assertGreater(abs(hair[:2]).max(), .01)
+                np.testing.assert_array_equal(hair[2:], 0)
+
     def test_non_skin_surfaces_are_unchanged(self):
         for actor in ("heartwing", "skye"):
             with self.subTest(actor=actor):
@@ -40,22 +56,36 @@ class SkinFit(unittest.TestCase):
                     np.testing.assert_array_equal(field[8:], 0)
 
     def test_skye_brow_shadow_does_not_follow_the_hair_or_tint_other_surfaces(self):
-        # Two points under the tails, two at the same position off the skin.
+        # Sample both tails across the socket shadow, then duplicate off skin.
         centers = np.array([[3., 149., 8.5], [-3., 149., 8.5]])
-        rest = np.array([[4.9, 150.62, 9.2], [-4.9, 150.62, 9.2]] * 2)
+        tails = [[sign * x, y, 9.2] for x in (4.7, 4.8, 4.9, 5.0, 5.2)
+                 for y in (150.2, 150.3, 150.4, 150.5, 150.62, 150.7) for sign in (1, -1)]
+        rest = np.asarray(tails * 2)
+        skin = np.arange(len(rest)) < len(tails)
         controls = {
             "Art.Orbit" + muscle + side: np.zeros(len(rest))
             for muscle in ("Smile", "Grin", "Blink", "Wide", "Lift", "Frown", "Knit")
             for side in ("Left", "Right")
         }
         fit = SimpleNamespace(neutral=np.ones_like(rest), contrast=controls)
-        apply_skin(dict(rest=rest, skin=np.array([True, True, False, False]), eye_centers=centers), fit, "skye")
-        self.assertGreater(fit.neutral[:2].min(), .58)
-        self.assertLess(np.abs(fit.neutral[0] - fit.neutral[1]).max(), .10)
-        np.testing.assert_array_equal(fit.neutral[2:], 1)
-        for field in fit.contrast.values():
-            self.assertLess(abs(field[:2]).max(), .04)
-            np.testing.assert_array_equal(field[2:], 0)
+        pack = dict(rest=rest, skin=skin, eye_centers=centers)
+        apply_skin(pack, fit, "skye")
+        gains = fit.neutral[skin]
+        self.assertGreater(gains.min(), .58)
+        self.assertLess(np.abs(gains[::2] - gains[1::2]).max(), .10)
+        np.testing.assert_array_equal(fit.neutral[~skin], 1)
+        # Isolate the intentional moving brow from the suppressed socket shadow.
+        brow = SimpleNamespace(contrast={k: np.zeros(len(rest)) for k in controls})
+        _skye_brow_contrast(pack, brow)
+        responses = np.abs(list(brow.contrast.values()))
+        self.assertGreater(responses.max(), 0)
+        self.assertLessEqual(responses.max(), .26)
+        self.assertLessEqual(responses.sum(axis=0).max(), .54 + 1e-12)
+        for key, field in fit.contrast.items():
+            moving = brow.contrast.get(key, np.zeros_like(field))
+            self.assertLess(abs(field[skin] - moving[skin]).max(), .04)
+            np.testing.assert_array_equal(moving[rest[:, 0] * (1 if key.endswith("Left") else -1) < 0], 0)
+            np.testing.assert_array_equal(field[~skin], 0)
 
     def test_orbit_response_is_local_and_mouth_does_not_read_blink(self):
         for actor in ("heartwing", "skye"):

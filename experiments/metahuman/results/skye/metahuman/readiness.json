@@ -4,49 +4,49 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        212.3375244140625,
-        355.8432922363281
+        211.8064422607422,
+        355.7701721191406
       ],
       "13": [
-        256.8185729980469,
-        355.080322265625
+        256.8623352050781,
+        355.38287353515625
       ],
       "14": [
-        256.239013671875,
-        378.54168701171875
+        256.3902587890625,
+        378.74969482421875
       ],
       "308": [
-        301.14874267578125,
-        354.3039855957031
+        301.53070068359375,
+        353.947509765625
       ]
     },
     "box_m": [
-      0.00036147981882095337,
-      1.6722693204879762,
-      1.656231278181076
+      0.0004281327128410339,
+      1.67206249833107,
+      1.6560890853405
     ]
   },
   "geometry": {
     "actor": "skye",
     "method": "metahuman",
-    "asset": "f4e12f958d1c4f8e88b51633575ff574d87d9e5c140371ae03c7b3fa56f73c5f",
+    "asset": "6cf1248e338b1f7f80f2d0c0d93cee77ad9bf05c50c3ae8839cea1ba52a6e7d5",
     "engine": "5.2.0 LTS",
     "optix": true,
     "head_depth_mm": 284.16,
-    "back_frontface_pct": 95.65,
+    "back_frontface_pct": 96.17,
     "profile_frontface_pct": 100.0,
-    "uv_anisotropy_med": 1.5321,
-    "uv_anisotropy_p95": 3.0109,
+    "uv_anisotropy_med": 1.5325,
+    "uv_anisotropy_p95": 3.0195,
     "uv_smear_pct": 3.01,
-    "uv_area_p95": 2.5377,
+    "uv_area_p95": 2.5399,
     "uv_area_smear_pct": 0.27,
     "uv_map": "UVMap",
-    "oral_cavity_pct": 93.88,
-    "oral_depth_mm": 10.54,
+    "oral_cavity_pct": 93.75,
+    "oral_depth_mm": 10.73,
     "oral_samples": 768,
-    "oral_registered_hits": 682,
+    "oral_registered_hits": 680,
     "oral_overlay_hits": 0,
-    "oral_jaw_delta_mm": 0.06,
+    "oral_jaw_delta_mm": 0.07,
     "oral_tongue_delta_mm": 0.0,
     "mouth_stretch_p99": 2.611,
     "teeth_move_mm": 22.77,
@@ -55,7 +55,7 @@
     "eye_move_mm": 8.42,
     "tongue_move_mm": 64.93
   },
-  "strip": "006f27972506e23ef8bf17a229498b826f370e2c76cea4ac3cefd2cbd432fe88",
-  "mask": "83531b4691bb433ae68b403910a15ae71dd12075e9dd5a612cc5d4a7880f78cb",
-  "probe": "23531f4d6cf74746d60df8cf6fc4b99910489909c3c843f1817d1717fb49b0b0"
+  "strip": "d8a2519582b266fe7c714d400ad19f3304d5f664b4bb2a90cb9bcd3c818efc52",
+  "mask": "41a81662573c08a8911af62e407d728933d7e11e5088a1f1ed6aa224c1f980dd",
+  "probe": "9c345fba967017bd27475c47ef8a3ace0c8c9b41ee1c3a76acb253025e293471"
 }

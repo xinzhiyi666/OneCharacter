@@ -7,5 +7,14 @@
   "inputs/heartwing/intermediate/accurig/heartwing-accurig-body.blend": "1e36561fa5fdd2178650a03bbe0c71d2fae085fe2142efaceb9f6b4823d2c916",
   "inputs/controls/face/expressions-24fps.csv": "6b9f16df3b14ae436cd7c3957c35e38ea7b8a5f6b25004b1a63bea2965ef0ac0",
   "inputs/controls/face/isolated-52-24fps.csv": "dd26cb9198dfd865117f4fb37bd2d4937fc77bdd3cee823ce73510adf786e4cd",
+  "experiments/metahuman/build.py": "940fdaeb5de0ffb5a9f89bb0c968451ca781b921b25c396cc46d6ebd84d1ffcf",
+  "experiments/metahuman/materials.py": "eaf62777f5c982cae9855e8a3059324a4052ca3634287b1dfbfa44b2dbca18d1",
+  "experiments/metahuman/ear_fit.py": "4ce74be8b3653fa1804976de02d10b98854792c3700e37e0e72df5cdeff434e4",
+  "experiments/metahuman/portrait.py": "dd580aa905dc59337f1d3ef47c4fb1dec11eaa478eec537edc34d60abc28e511",
+  "experiments/metahuman/portrait_rgb.csv": "acb3c3a783aa19c2c9ed2fe302f6bb3d945cfc38e528f8907817344daace9990",
+  "experiments/metahuman/orbit.py": "dd4e4381881f75a4a405d6ad280dd9345e6bb56a09c24539cc5d7c8dc6936787",
+  "experiments/metahuman/orbit_fit.csv": "0555bfac652a14225ffb7d806af1d54ec1e24e32d9d16efe223d33c7511dd822",
+  "experiments/metahuman/skin_fit.py": "28ce1b3d63e56c70e5720095a39e699ef5d6d08562fd7b978ab60f084aab3c18",
+  "experiments/metahuman/heartwing_skin.csv": "4990810a1d87ebc8411fa5bead98c2b270174bcde4f88f944e7f43d3e29d80bd",
   "inputs/controls/body/accurig-mixamo-24fps.csv": "110546b5618192092cc14c3d91ba807c74259b8bf800557397cdfa59a64e2627"
 }

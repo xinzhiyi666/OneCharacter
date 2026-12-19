@@ -9,8 +9,10 @@ import numpy as np
 from common import RECIPE, ROOT, RIGS, neutral, provenance
 from review import clip_hashes, sync_outputs, verify_clips
 from _internal.characters import BOUND_BODY
-from _internal.bench import audit, brow_review, camera, contours, diagnostics, eyelids, experiment_checks, protocol as oc, publish, readiness, regions, response, summary
-from _internal.bench.sheets import brow_sheet, eyelid_sheet
+from _internal.bench import (
+    audit, brow_review, camera, contours, diagnostics, ears, eyelids, experiment_checks,
+    protocol as oc, publish, readiness, regions, response, summary,
+)
 from _internal.bench.photometry import lookup
 from _internal.bench.references import load_image
 from _internal.bench.video import TITLES
@@ -55,9 +57,11 @@ def replay_head(dest, actor):
 def references(actors):
     data = summary.main_comparison(actors, native_only=True)
     points = response.read_landmarks(MAIN)
-    lines = response.outlines(MAIN, oc.rows(MAIN / "results/scores.csv"))
+    records = oc.rows(MAIN / "results/scores.csv")
+    lines = response.outlines(MAIN, records)
+    ear_lines = response.ear_outlines(MAIN, records)
     data["pictures"] = []
-    for row in oc.rows(MAIN / "results/scores.csv"):
+    for row in records:
         if row["actor"] in actors and row["method"] in ("manual", "rodin"):
             data["pictures"].append(
                 dict(
@@ -72,6 +76,11 @@ def references(actors):
                     mouth_psnr=float(row["mouth_psnr"]),
                     mouth_ssim=float(row["mouth_ssim"]),
                     mouth_lpips=float(row["mouth_lpips"]),
+                    ears_psnr=float(row["ears_psnr"]) if row["ears_psnr"] else "",
+                    ears_ssim=float(row["ears_ssim"]) if row["ears_ssim"] else "",
+                    ears_lpips=float(row["ears_lpips"]) if row["ears_lpips"] else "",
+                    ear_contour_px=row["ear_contour_px"],
+                    ears=ear_lines[row["image"]],
                     ssim=float(row["ssim"]),
                     lpips=float(row["lpips"]),
                     contour_px=float(row["contour_px"]) if row["contour_px"] else "",
@@ -144,7 +153,15 @@ def archive(root, dest, subjects, face_only):
             oc.FACE_CSV,
             oc.ISO_CSV,
         ]
+        # The fitted fields are authoring inputs too. Pin their interpretation
+        # alongside the drawings, rather than relying on an ignored local rig.
+        recipe = Path(__file__).resolve().parent
+        sources.extend(recipe / file for file in (
+            "build.py", "materials.py", "ear_fit.py", "portrait.py", "portrait_rgb.csv",
+            "orbit.py", "orbit_fit.csv", "skin_fit.py", f"{actor}_skin.csv",
+        ))
         if actor == "skye":
+            sources.append(recipe / "skye_brow_contrast.csv")
             sources.append(bust.parents[1] / "body/selection-shaded.png")
         if not face_only:
             sources.append(oc.BODY_CSV)
@@ -169,6 +186,7 @@ def archive(root, dest, subjects, face_only):
     uncovered = brow_review.traces(dest, scores)
     brows = response.brow_outlines(dest, scores, uncovered)
     response.eye_details(scores, lids, brows)
+    ear_lines = response.ear_outlines(dest, scores)
     samples = list(response.responses(dest, scores, points))
     oc.save_csv(dest / "results/response-poses.csv", samples)
     tables = dict(
@@ -195,6 +213,7 @@ def archive(root, dest, subjects, face_only):
         outlines=lines,
         eyelids=lids,
         brows=brows,
+        ears=ear_lines,
         uncovered=uncovered,
         **tables,
     )
@@ -220,7 +239,9 @@ def replay_cameras(out, dest):
     calibration = oc.read(folder / "calibration.json")
     base = np.asarray(calibration["matrix"])
     lut = lookup(calibration["color"])
-    differences = {"psnr": [], "eyes_psnr": [], "mouth_psnr": [], "contour_px": [], "eye_contour_px": []}
+    differences = {key: [] for key in (
+        "psnr", "eyes_psnr", "mouth_psnr", "ears_psnr", "contour_px", "eye_contour_px", "ear_contour_px"
+    )}
     cached = oc.read(dest / "results/landmarks.json")["detections"]
     for row in oc.rows(dest / "results/scores.csv"):
         if row["actor"] != actor:
@@ -238,9 +259,13 @@ def replay_cameras(out, dest):
             fields["eye_contour_px"] = eyelids.distance(
                 eyelids.trace(ref, cached[ref_key]["lids"]), eyelids.trace(view, cached[row["image"]]["lids"])
             )
+        if "ear_contour_px" in row:
+            target, _ = ears.reference(ref, pose)
+            traced, _ = ears.trace(view, cached[row["image"]]["jaw"])
+            fields.update(ears.details(target, traced))
         for key, errors in differences.items():
-            if key not in fields:
-                continue  # Legacy camera archives have no eye contour.
+            if key not in fields or key not in row:
+                continue  # Older archives predate some regional scores.
             if (fields[key] == "") != (row[key] == ""):
                 raise ValueError(f"Detection changed for {actor} {row['cue']}: {key}")
             if row[key] != "":
@@ -255,6 +280,8 @@ def replay_cameras(out, dest):
 
 
 def verify(dest):
+    from present import pose_sheets
+
     text = (dest / "data.js").read_text(encoding="utf-8").strip()
     data = json.loads(text.removeprefix("const DATA = ").removesuffix(";"))
     if data["suite"] != NAME or data["comparison"] != references(data["actors"]):
@@ -278,6 +305,7 @@ def verify(dest):
     if "uncovered" in data and data["uncovered"] != brow_review.traces(dest, scores):
         raise ValueError("Hair-hidden brow contours differ from the archived renders")
     response.verify_eye_outlines(dest, data)
+    response.verify_ear_outlines(dest, data)
     if data["outlines"] != response.outlines(dest, scores, verify=True):
         raise ValueError("MetaHuman jaw outlines differ from the archived measurements")
     samples = list(response.responses(dest, scores, points))
@@ -292,12 +320,7 @@ def verify(dest):
             if digest != oc.sha(ROOT / path):
                 raise ValueError(f"Character input changed: {path}")
         selected = [s for s in scores if s["actor"] == actor]
-        if "eyelids" in data:
-            columns = [(TITLES[NAME], dest, {r["cue"]: r for r in selected})]
-            eyelid_sheet(dest / "Media/images", actor, data["cues"], columns, data["eyelids"], verify=True)
-            if "brows" in data:
-                brow_sheet(dest / "Media/images", actor, data["cues"], columns, data["brows"],
-                           uncovered=data.get("uncovered"), verify=True)
+        pose_sheets(dest, data, actor, selected, verify=True)
         audit.check_method(dest, actor, NAME, selected, audit.references(dest, actor))
         verify_clips(dest, actor, bool(data["neck"]))
         motion.extend(summary.temporal(folder.parent, [NAME]))

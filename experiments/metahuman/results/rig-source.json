@@ -14,21 +14,21 @@
     "max_edit_mm": 1.8715
   },
   "rigs": {
-    "heartwing": "c4483c87f42656b27897de07c75a7a523ec69e0628d0dadd420ab5f8d48ce367",
-    "skye": "f4e12f958d1c4f8e88b51633575ff574d87d9e5c140371ae03c7b3fa56f73c5f"
+    "heartwing": "026e42301e5046714bbebde0cf2e7df7640824dd5d98a41ea545a9409f4023cd",
+    "skye": "6cf1248e338b1f7f80f2d0c0d93cee77ad9bf05c50c3ae8839cea1ba52a6e7d5"
   },
   "clips": {
-    "heartwing-expressions.mp4": "7ba530e8458146cf755fc0739a57f343a4b568ae1f126ca8e815190a26623a14",
-    "heartwing-release.mp4": "110244115be11a25e18e576ef36b533aacf891dc7cab6102a485a770a5965d31",
-    "heartwing-isolated-52.mp4": "41ff8c08b8a2919e650fcd0cc73670bc4b658eb5779067531acfa58c37603c1f",
-    "heartwing-accurig-mixamo.mp4": "1971c5b3cebf932ed0a9a694a0396805bfa0d0da4a89ae33c3b56b8533a60651",
-    "skye-expressions.mp4": "3dc233986e3fdcf5aafb05baeeea9adcd6ed535cf113d4f79aac8868b21f67b9",
-    "skye-release.mp4": "368e2f73cf171206b1741a591ee9b14a1ac49554952e671ee1b7cebbfad88831",
-    "skye-isolated-52.mp4": "b3e55d0d8537e9b8b4264f2e9a05bab6627749c872f42dbf2143a43451419238",
-    "skye-accurig-mixamo.mp4": "d5978b16c420c0cbf402df63ea7aa940512b00c401371e83d0b71ab13f373c0d"
+    "heartwing-expressions.mp4": "b05ca572eff4c6d80e970f5bb5cd876e1f0d50acfb56500456f3ecfd231d3d6f",
+    "heartwing-release.mp4": "e1cfe3631e4202c1a1f82153a2fb56a2329d681d0d099997bfe7db644fdbc6d0",
+    "heartwing-isolated-52.mp4": "91f94cc312e2d26e536878ba66477ea13574fa07537eae42882c40aea3277a91",
+    "heartwing-accurig-mixamo.mp4": "f19e4190d2dc027b91623f9b23babc7385273e77524447e61db55eaa11bf92ef",
+    "skye-expressions.mp4": "adfbf1a94c34b69efca0af04e67e9f9b7ae257b37ebe867f940fe6824f9aaffb",
+    "skye-release.mp4": "3e1eee035d9fbe621592404610f10b59e584730c277ddf434842d98470459ed6",
+    "skye-isolated-52.mp4": "00c9c6cb3e0f012a470fc66ab3324ba98642c181e219a25074becb70b1bd7a13",
+    "skye-accurig-mixamo.mp4": "221ad2ff85888d28e017063225458169a8e5b69fb8a6fa595b84ab6c4c87597e"
   },
   "eye_sheets": {
-    "heartwing": "da617cb96a4bf278b80ab9cb1fe8c6aa90097d9fa36eedd1a64869a17bac1693",
-    "skye": "dd542ed3175ee114cc2ef58bcd9bf1f7ea91ce79295740f312682f3558c00850"
+    "heartwing": "3c44e460b252495706bfef6366862d03982f35355111e92e194dd9bb60e53e41",
+    "skye": "5fcc6489fda38b055ccda6aa07e5bea63803b3f2386fea33c9803b1dea941fa3"
   }
 }

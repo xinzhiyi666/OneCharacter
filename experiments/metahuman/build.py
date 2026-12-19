@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ACTORS, METRES_PER_UNIT, RIGS, neutral
 from eyelashes import RIMS, lashes, lid_quads, upper_sections
 from finish import art_keys, tongue_pose
+import ear_fit
 from fringe import bangs, fit_skye_hair, hairline_return, strands
 import heartwing_hair
 from heartwing_sculpt import HeartwingSculpt
@@ -449,6 +450,8 @@ def head(actor, pack, directory):
     data = tip.extend(neutral)
     rest = world(data, actor)
     fit_neck(rest, actor)
+    # Apply the same rest displacement to the basis and every relative key.
+    rest[:len(source)] += world(ear_fit.placement(actor, source, pack["skin"]), actor, delta=True)
     mesh.from_pydata(rest.tolist(), [], np.vstack((tip.faces, strips)).tolist())
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
     uv = mesh.uv_layers.new(name="UVMap", do_init=False)
@@ -570,6 +573,13 @@ def crown(actor, pack):
         fine.select_set(True)
     bpy.context.view_layer.objects.active = hair
     bpy.ops.object.join()
+    points = np.empty((len(hair.data.vertices), 3), np.float32)
+    hair.data.vertices.foreach_get("co", points.ravel())
+    local = (points - world(np.zeros((1, 3)), actor)) / METRES_PER_UNIT[actor]
+    delta = ear_fit.clear_hair(actor, local[:, [0, 2, 1]] * [1, 1, -1])
+    points += world(delta, actor, delta=True)
+    hair.data.vertices.foreach_set("co", points.ravel())
+    hair.data.update()
     return hair
 
 

@@ -15,6 +15,8 @@ These are full-strength frontal poses, not the frame or angle winners in the [sc
 
 **Blink close-ups:** [Heartwing](Media/images/heartwing-eyes.png) | [Skye](Media/images/skye-eyes.png). Each sheet shows the same eye at 0%, 50% and 100% bilateral blink, from 0, 32 and 68 degrees. The frame numbers refer to the saved Blender timeline. These high-resolution crops inspect the rig; they are not inputs to the scores.
 
+**Visible ear rims:** [Heartwing](Media/images/heartwing-ears-comparison.png) | [Skye](Media/images/skye-ears-comparison.png). Gold marks the visible reference rim; teal marks a detected rim in the render. These crops use the scored views.
+
 The canonical report also supplies the six [default videos](../../outputs/). Each output is verified by SHA-256 against its review clip and the [inventory](../../inventory.csv). A scratch reproduction never overwrites those public files.
 
 ## From inputs to a playable character
@@ -187,9 +189,24 @@ space, with hair, lashes and eyeballs excluded. For this fit:
    and skin relief separately. Restore hair for scoring. A shadowed pixel
    alone is not a reason to move the globe or brighten the entire face.
 
-These are artist-guided fits to the known illustrations, not held-out
-predictions. The same geometry, material and continuous drivers must serve
-the full clip, including poses between the illustrated expressions.
+**Brow and ear fit.** [Ear placement](ear_fit.py) turns each pinna about its root
+in neutral head space (Skye +5.4 degrees, Heartwing -1.92 degrees, tapered
+towards the upper rim). The lobe, attachment and crown clearance use separate
+falloffs. The rest offset is shared by the keys so expression changes cannot
+switch between ear shapes. Check both sides with hair on; the far lobe is
+partly hidden on Skye.
+
+[Portrait fields](portrait.py) apply the [rest-space colour fit](portrait_rgb.csv)
+to the ear folds and Skye's brow ridge before baking. Keep the skin between
+fibres visible. [Skin drivers](skin_fit.py) separate the static temple shadow
+from the [bounded brow response](skye_brow_contrast.csv): seven contractions
+per side share a 7 by 6 grid along the arch. These are character-specific
+authoring coefficients developed against the 11 drawings, **not held-out
+predictions**. Rebuilding uses the tracked constants, not a previous output,
+expression labels, selected benchmark views or per-frame image corrections.
+
+The same geometry, material and continuous drivers serve the full clip,
+including poses between the illustrated expressions.
 
 **Brow review.** On a new report choose **Detail > Brow contour** or append
 `?detail=brows` to its viewer URL. Compare the nose, arch and fine temple
@@ -290,6 +307,16 @@ eases the extra convexity between the outer socket and the temple. This
 step is outside the opening and does not resize or move the eyeball.
 Restore the hair and compare both three-quarter views before scoring.
 
+To isolate a grey band around Skye's brows, compare the neutral skin with
+hair hidden, first with the baked albedo alone and then with the orbit
+gain enabled. A scalar falloff over the baked socket can darken the red
+channel too much at the brow tails. The RGB bands in
+[`_skye_temples`](skin_fit.py) follow the ridge in neutral head coordinates
+and restore the surrounding skin colour. They act on skin only, before
+animation, lighting or benchmark calibration. The same coefficients are
+used for the full sequence. Check 01, 02, 05 and 08 again with the
+fringe visible; do not bake the projected hair shadow into the skin.
+
 These two rigs are development fits. The drawings informed the corrections, so the reported agreement is **not** a held-out generalization result.
 
 ### Tongue travel (both characters)
@@ -343,7 +370,7 @@ and `jawRight` separately: a deliberate shift must still move the tongue.
 
 ## Interpretation
 
-The [summary](RESULTS.md) shows face, eye + brow and mouth PSNR (dB), SSIM (higher is better), LPIPS (lower is better) and symmetric contour distance (px, lower is better). Under **Regions**, cyan is the reference eye and brow mask, pink is the mouth mask, gold dashes are the 2D jaw and teal is each render's independently traced lower face. See the [protocol and limitations](../../benchmark/README.md#face-protocol). Manual v02 is available for Heartwing only.
+The [summary](RESULTS.md) shows face, eye + brow, mouth and visible ear PSNR (dB), SSIM (higher is better), LPIPS (lower is better) and symmetric contour distance (px, lower is better). Under **Regions**, cyan is the reference eye and brow mask, pink is the mouth mask, green shows the visible ears included in the full-face camera fit, gold dashes are the 2D jaw and teal is each render's independently traced lower face. The ear detail compares visible reference rims with the same views, counting a missed rim as half its reference height. See the [protocol and limitations](../../benchmark/README.md#face-protocol). Manual v02 is available for Heartwing only.
 
 The material bake and the benchmark correction are separate. After the shared studio render, the benchmark fits one set of linear RGB gains to the full 01 face mask and freezes it for all frames and angles. Static Rodin scans each have their own frontal fit on their own reference. The score tables, comparison plates and fixed-camera images are balanced; the original review MP4s and blink close-ups preserve source appearance. The synchronized main benchmark applies the frozen gains to the front video panel.
 

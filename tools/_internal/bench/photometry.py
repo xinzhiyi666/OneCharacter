@@ -21,7 +21,7 @@ def _curves():
 
 
 def fit(ref, front, mask):
-    """Minimize full-oval RGB error on a registered frontal render. Never use a winning view."""
+    """Minimize masked RGB error on a registered frontal render. Never use a winning view."""
     if ref.shape != front.shape or ref.shape[:2] != mask.shape or not mask.any():
         raise ValueError("Invalid frontal pair or empty color calibration mask")
     source, target = front[mask != 0], ref[mask != 0]

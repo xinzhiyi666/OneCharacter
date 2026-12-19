@@ -6,6 +6,7 @@ from scipy import ndimage
 
 from conform import smooth
 import heartwing_surface
+import portrait
 from eyelashes import RIMS, lid_quads, margin
 from surface import Surface, grid, interpolate, sample
 
@@ -63,7 +64,7 @@ def lid_pigment(vertices, triangles, actor):
     return tint
 
 
-def brow_map(actor):
+def brow_map(actor, *, fine=False):
     """Grow tapered strokes along a neutral brow envelope in head centimetres."""
     from scipy.interpolate import PchipInterpolator
 
@@ -97,15 +98,20 @@ def brow_map(actor):
             # Keep stray tips inside the eyebrow even where the upper lid
             # folds back underneath it. The same curve follows the brow lift.
             tip = np.clip(root * 0.71 + rng.normal(-0.02, 0.24) + 1.26 * (1 - sweep) - 0.29 * u, -1.04, 1.49)
+            if fine:
+                center += .01
+                spread *= 1.04
             y = center + spread * (root + (tip - root) * t + 0.123 * np.sin(np.pi * t))
             falloff = opacity * smooth(0, 0.209, v) * smooth(1.0, 0.759, v) * (1 - 0.84 * t)
             keep = (v < 1) & (falloff > 0) & (y > 149.2) & (y < 152.2)
             row = np.int32((y[keep] - 149.2) * 160)
             col = np.int32(960 + sign * x[keep] * 160)
             np.add.at(density, (row, col), falloff[keep])
-    density = cv2.GaussianBlur(density, (0, 0), 0.89)
+    density = cv2.GaussianBlur(density, (0, 0), .74 if fine else .89)
     fill = cv2.GaussianBlur(density, (0, 0), 13.4)
     strength = 1.21 if heart else 1.062
+    if fine:
+        return 1 - np.exp(-strength * (.96 * density + .06 * fill))
     return 1 - np.exp(-strength * (0.66 * density + 0.44 * fill))
 
 
@@ -119,7 +125,7 @@ def _skye_orbit(rgb, x, y, z):
 
     # Keep the brow ridge warm and break the dark border at the outer lid.
     ridge = 0.036 * oval(0, 1.9, 1.46, 0.44) - 0.036 * oval(0, 1.12, 1.47, 0.37)
-    shadow = 0.035 * oval(-0.50, -1.4, 1.36, 0.31) + 0.038 * oval(1.78, 0.24, 0.49, 1.20)
+    shadow = 0.035 * oval(-0.50, -1.4, 1.36, 0.31) + 0.025 * oval(1.64, 0.24, 0.74, 0.93)
     crease = 0.019 * oval(0.0, 0.50, 1.23, 0.34)
     tint = np.exp(-(u / 1.68) ** 4 - ((v + 0.84) / 0.66) ** 4)
     rgb += ((ridge - shadow - crease) * face)[:, None]
@@ -253,6 +259,7 @@ def bake(rig, warp, source, path, uv, rest, resolution=2048):
     result = np.zeros((resolution, resolution, 3), np.float32)
     covered = np.zeros((resolution, resolution), bool)
     brow = brow_map(warp.actor)
+    brow_detail = None if heart else portrait.brow_detail(brow_map(warp.actor, fine=True))
     fitted = warp.apply(rig.rest[rig.ranges["head"]])[tri]
     sculpted = rest[tri]
     relief = np.zeros_like(covered, np.float32) if heart else None
@@ -372,12 +379,14 @@ def bake(rig, warp, source, path, uv, rest, resolution=2048):
         if not heart:
             rgb[waterline] += 0.077 * corner[:, None]
         rgb[waterline] -= flush[:, None] * [0.0, 0.023, 0.020]
+        points = interpolate(sculpted, f, w[ok])
         if heart:
-            points = interpolate(sculpted, f, w[ok])
             heartwing_surface.complexion(rgb, points)
             relief[y:hi].ravel()[ok] = heartwing_surface.relief(points)
         else:
-            _skye_finish(rgb, interpolate(sculpted, f, w[ok]))
+            _skye_finish(rgb, points)
+            portrait.skye_brow(rgb, bx, by, bz, hairs * reach, brow_detail)
+        portrait.ear_color(warp.actor, rgb, points)
         result[y:hi].reshape(-1, 3)[ok] = rgb
         covered[y:hi].ravel()[ok] = True
     # Dilate only the gutters for bilinear filtering across the UV cuts.

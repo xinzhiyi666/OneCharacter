@@ -1,4 +1,4 @@
-"""Reference-only face, brow/eye and mouth regions. Never refit a camera or frame here."""
+"""Reference-only local regions. Never refit a camera or frame here."""
 
 from functools import cache
 
@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 from skimage.metrics import structural_similarity
 
+from . import ears
 from .camera import psnr
 from .protocol import SIZE, targets
 
@@ -98,6 +99,20 @@ def ssim(ref, pred, mask):
     return float(field[valid].mean())
 
 
+def ear_scores(ref, image, pose, *, metric=None):
+    _, mask = ears.reference(ref, pose)
+    visible = [crop for crop in ears.CROPS if mask[crop].any()]
+    if sum(cv2.countNonZero(mask[crop]) for crop in visible) != cv2.countNonZero(mask):
+        raise ValueError("Ear mask extends outside the benchmark crops")
+    result = dict(ears_psnr="", ears_ssim="")
+    if visible:
+        result.update(ears_psnr=psnr(ref, image, mask), ears_ssim=ssim(ref, image, mask))
+    if metric is not None:
+        parts = [metric(ref[crop], image[crop], mask[crop]) for crop in visible]
+        result["ears_lpips"] = float(np.mean(parts)) if parts else ""
+    return result
+
+
 def measure(ref, image, pose, *, metric=None):
     """Local scores share a reference, winning view and calibration."""
     if ref.shape != (SIZE, SIZE, 3) or image.shape != ref.shape:
@@ -115,15 +130,17 @@ def measure(ref, image, pose, *, metric=None):
         result[name + "_ssim"] = ssim(a, b, area)
         if metric is not None:
             result[name + "_lpips"] = metric(a, b, area)
+    result.update(ear_scores(ref, image, pose, metric=metric))
     return result
 
 
-def atlas(poses):
+def atlas(poses, references):
     """One lossless BGRA strip per identity. Each tile is the exact scored support."""
     tiles = []
-    for pose in poses:
+    for pose, image in zip(poses, references, strict=True):
         tile = np.zeros((SIZE, SIZE, 4), np.uint8)
         tile[eye_mask(pose["points"]) != 0] = (232, 202, 0, 255)
         tile[mouth_mask(pose) != 0] = (139, 114, 248, 255)
+        tile[ears.reference(image, pose)[1] != 0] = (98, 219, 139, 255)
         tiles.append(tile)
     return np.hstack(tiles)

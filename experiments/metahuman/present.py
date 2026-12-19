@@ -46,16 +46,22 @@ def paired_regions(dest, actor, records, manual, lines):
     cols = [("2D input / regions", draw_contours(marked, jaw))]
     for title, base, row in (("Manual v02", BASE, manual[sample["cue"]]), (markdown.TITLES[NAME], dest, sample)):
         cols.append((title, draw_contours(load_image(base / row["image"]), jaw, lines[row["image"]])))
-    canvas = np.full((1032, 1374, 3), (29, 26, 24), np.uint8)
-    label(canvas, actor.title() + " / Eyes, mouth and jaw", (21, 36), 0.83, True)
-    label(canvas, "05 Surprised", (1177, 35), 0.62)
+    canvas = np.full((1032, 1740, 3), (29, 26, 24), np.uint8)
+    label(canvas, actor.title() + " / Eyes, mouth, ears and jaw", (21, 36), 0.83, True)
+    label(canvas, "05 Surprised", (1543, 35), 0.62)
     for j, (title, pic) in enumerate(cols):
-        x = 203 + 326 * j
+        x = 386 + 326 * j
         label(canvas, title, (x, 75), 0.60)
         canvas[88:404, x : x + 316] = cv2.resize(pic, (316, 316), interpolation=cv2.INTER_AREA)
     label(canvas, "Gold: 2D / Teal: rig", (20, 493), 0.50)
-    for title, x, color in [("Eyes + brows (dB)", 270, (232, 202, 0)), ("Mouth (dB)", 636, (139, 114, 248)),
-                            ("Contour (px)", 1002, (190, 247, 0))]:
+    groups = [
+        ("eyes_psnr", "Eyes + brows (dB)", (232, 202, 0)),
+        ("mouth_psnr", "Mouth (dB)", (139, 114, 248)),
+        ("ears_psnr", "Ears (dB)", (98, 219, 139)),
+        ("contour_px", "Jaw contour (px)", (190, 247, 0)),
+    ]
+    for col, (_, title, color) in enumerate(groups):
+        x = 270 + 366 * col
         cv2.rectangle(canvas, (x, 436), (x + 13, 449), color, -1)
         label(canvas, title, (x + 23, 450), 0.68)
         for j, name in enumerate(["Manual", "MetaHuman", "Change"]):
@@ -65,9 +71,11 @@ def paired_regions(dest, actor, records, manual, lines):
         if r is None or i % 2 == 0:
             canvas[y - 26 : y + 10, 12:-12] = (44, 40, 37) if r else (67, 62, 54)
         label(canvas, r["cue"] if r else f"Mean / {len(records)} poses", (20, y), 0.56, r is None)
-        for x, field in ((270, "eyes_psnr"), (636, "mouth_psnr"), (1002, "contour_px")):
-            pairs = [(manual[p["cue"]][field], p[field]) for p in ([r] if r else records)]
-            if any("" in pair for pair in pairs):
+        for col, (field, _, _) in enumerate(groups):
+            x = 270 + 366 * col
+            pairs = [(manual[p["cue"]][field], p[field]) for p in ([r] if r else records)
+                     if field != "ears_psnr" or p["ear_ref_count"]]
+            if not pairs or any("" in pair for pair in pairs):
                 label(canvas, "n/a", (x, y), 0.58)
                 continue
             a, b = np.mean(pairs, axis=0)
@@ -116,6 +124,7 @@ def viewer(dest, doc):
   $('face-sheet').href='Media/images/'+actor+'-comparison.png';
   $('eye-sheet').href='Media/images/'+actor+'-eyes-comparison.png';
   $('mouth-sheet').href='Media/images/'+actor+'-mouth-comparison.png';
+  $('ear-sheet').href='Media/images/'+actor+'-ears-comparison.png';
   $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.png';
   $('blink-detail').href='Media/images/'+actor+'-eyes.png';
   if(method==='all'){
@@ -125,6 +134,7 @@ def viewer(dest, doc):
       const src=repo+'benchmark/'+row.image;
       DATA.landmarks[src]=row.points;
       DATA.outlines[src]=row.outline;
+      DATA.ears[src]=row.ears;
       const support=row.supported?'':' · <span class="warn">No tongue</span>';
       const frame=row.frame==null?'Static scan':'F'+row.frame;
       const tile=scored(src,names[key],row,frame+support);
@@ -145,6 +155,7 @@ tabs($('playback'),clips,clip,playback);"""
             '<a id="face-sheet" target="_blank" rel="noopener">Face comparison</a>\n'
             '<a id="eye-sheet" target="_blank" rel="noopener">Eyes + brows</a>\n'
             '<a id="mouth-sheet" target="_blank" rel="noopener">Mouth</a>\n'
+            '<a id="ear-sheet" target="_blank" rel="noopener">Ears</a>\n'
             '<a id="blink-detail" target="_blank" rel="noopener">Blink close-ups</a>\n'
             '<a id="jaw-sheet" target="_blank" rel="noopener">Outlines</a>\n'
             '<label>Detail <select'
@@ -164,6 +175,30 @@ tabs($('playback'),clips,clip,playback);"""
             raise ValueError(f"OC viewer changed: {original}")
         template = template.replace(original, replacement)
     (dest / "index.html").write_text(template, encoding="utf-8", newline="\n")
+
+
+def pose_sheets(dest, data, actor, records, *, verify=False):
+    """Use identical views, annotations and column order for export and replay."""
+    pictures = [r for r in data["comparison"]["pictures"] if r["actor"] == actor]
+    by_method = {NAME: {r["cue"]: r for r in records}}
+    for row in pictures:
+        by_method.setdefault(row["method"], {})[row["cue"]] = row
+    columns = [
+        (markdown.TITLES[key], dest if key == NAME else BASE, by_method[key])
+        for key in ("manual", NAME, "rodin") if key in by_method
+    ]
+    lines = {r["image"]: r["outline"] for r in pictures} | data["outlines"]
+    ears = {r["image"]: r["ears"] for r in pictures} | data["ears"]
+    folder = dest / "Media/images"
+    comparison_sheets(folder, actor, data["cues"], columns, lines, ears, verify=verify)
+    if "eyelids" in data:
+        eyelid_sheet(folder, actor, data["cues"], columns, data["eyelids"], verify=verify)
+    if "brows" in data:
+        brow_sheet(folder, actor, data["cues"], columns, data["brows"],
+                   uncovered=data.get("uncovered"), verify=verify)
+    if not verify and "manual" in by_method:
+        paired_regions(dest, actor, records, by_method["manual"], lines)
+    return "manual" in by_method
 
 
 def present(dest, data):
@@ -219,27 +254,7 @@ def present(dest, data):
     )
     for actor in data["actors"]:
         records = [r for r in data["scores"] if r["actor"] == actor]
-        baselines = {}
-        for row in comparison["pictures"]:
-            if row["actor"] == actor:
-                baselines.setdefault(row["method"], {})[row["cue"]] = row
-        columns = []
-        if "manual" in baselines:
-            columns.append((markdown.TITLES["manual"], BASE, baselines["manual"]))
-        columns.append((markdown.TITLES[NAME], dest, {r["cue"]: r for r in records}))
-        if "rodin" in baselines:
-            columns.append((markdown.TITLES["rodin"], BASE, baselines["rodin"]))
-        lines_by_image = {r["image"]: r["outline"] for r in comparison["pictures"]}
-        lines_by_image.update(data["outlines"])
-        comparison_sheets(dest / "Media/images", actor, data["cues"], columns, lines_by_image)
-        if "eyelids" in data:
-            eyelid_sheet(dest / "Media/images", actor, data["cues"], columns, data["eyelids"])
-        if "brows" in data:
-            brow_sheet(dest / "Media/images", actor, data["cues"], columns, data["brows"],
-                       uncovered=data.get("uncovered"))
-        manual = baselines.get("manual")
-        if manual:
-            paired_regions(dest, actor, records, manual, lines_by_image)
+        has_manual = pose_sheets(dest, data, actor, records)
         clips = [
             ("Front + quarter", "expressions"),
             ("Laugh release, 1/4 speed", "release"),
@@ -258,13 +273,14 @@ def present(dest, data):
                 f"[Face comparison](Media/images/{actor}-comparison.png) | "
                 f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
                 f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
+                f"[Ears](Media/images/{actor}-ears-comparison.png) | "
                 f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)"
                 + (f" | [Eye contours](Media/images/{actor}-eye-contours-comparison.png)" if "eyelids" in data else "")
                 + (f" | [Brow contours](Media/images/{actor}-brow-contours-comparison.png)" if "brows" in data else ""),
                 "",
                 *(
                     [f"[Manual vs MetaHuman: all regional scores](Media/images/{actor}-regions.png)", ""]
-                    if manual
+                    if has_manual
                     else []
                 ),
                 f"[![Scored comparisons](Media/images/{actor}-comparison.png)](Media/images/{actor}-comparison.png)",

@@ -10,7 +10,7 @@
     "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
     "tools/_internal/bench/readiness_blender.py": "f03c62b31d77f2247fbc72a852e6f37fa633990cb59d03b0614e9399f0461365",
     "tools/_internal/bench/readiness.py": "d3cfd111ec0d533d898c847a1bdd3c75ac5394d92725399610021270b0aca866",
-    "tools/_internal/bench/references.py": "66d5a5b8e74596425a507e673aa81984273e3688818fff70f370e0e40743d016",
+    "tools/_internal/bench/references.py": "892b7f633d25afc4e8b1848545ab43553b036aa3c2fb6ec13c32a164983aef4f",
     "tools/_internal/bench/diagnostics.py": "d56537202996c9a09cbe9d0394bb3ff31943776b08aabcd334350457ad7e0148"
   },
   "aperture": {
@@ -18,29 +18,29 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        210.489501953125,
-        354.2532958984375
+        210.49337768554688,
+        354.24066162109375
       ],
       "13": [
-        265.05059814453125,
-        350.570068359375
+        265.0023193359375,
+        350.55609130859375
       ],
       "14": [
-        264.2898864746094,
-        377.45806884765625
+        264.2662048339844,
+        377.48309326171875
       ],
       "308": [
-        315.44097900390625,
-        350.3050537109375
+        315.424072265625,
+        350.3037109375
       ]
     },
     "box_m": [
-      0.0059269234538078305,
-      1.6753525018692017,
-      1.6569720327854156
+      0.005902327597141266,
+      1.6753620564937592,
+      1.656954926252365
     ]
   },
-  "probe": "da03cdb1fe93cf84561b8037951cc92b72f061d07d1161f13db8622e3caede20",
+  "probe": "0f8f1a5a4837369e523a9b42df18b18d402807005573770ac7a90752ecb8b881",
   "geometry": {
     "actor": "heartwing",
     "method": "manual",
@@ -57,7 +57,7 @@
     "uv_area_smear_pct": 0.2,
     "uv_map": "UVMap",
     "oral_cavity_pct": 33.85,
-    "oral_depth_mm": 9.86,
+    "oral_depth_mm": 9.87,
     "oral_samples": 768,
     "oral_registered_hits": 0,
     "oral_overlay_hits": 768,
@@ -70,6 +70,6 @@
     "eye_move_mm": 5.97,
     "tongue_move_mm": 28.48
   },
-  "strip": "929bc9da652515c9bb2cfa96cd3a781e87b98893dad5952fc22affd11275e7b5",
+  "strip": "938451de30a766ffcb38ab4ae3b97406f397459726ebf58f53d41b477b7e86bd",
   "mask": "6685f46e003872f34a917912ad84091b7eddc26c6e51e99efb8259b4784ea42c"
 }

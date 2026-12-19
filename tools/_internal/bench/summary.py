@@ -66,6 +66,15 @@ def _eye_details(rows):
     return result
 
 
+def _ear_details(rows):
+    if "ear_ref_count" not in rows[0]:
+        return {}
+    total = sum(r["ear_ref_count"] for r in rows)
+    weighted = sum(r["ear_contour_px"] * r["ear_ref_count"] for r in rows if r["ear_ref_count"])
+    return dict(ear_count=sum(r["ear_count"] for r in rows), ear_ref_count=total,
+                ear_contour_px=weighted / total if total else None)
+
+
 def image_table(data):
     all_ids = set(range(1, 12))
     sets = {
@@ -112,12 +121,16 @@ def image_table(data):
                         "mouth_psnr",
                         "mouth_ssim",
                         "mouth_lpips",
+                        "ears_psnr",
+                        "ears_ssim",
+                        "ears_lpips",
                         "contour_px",
                         "eye_contour_px",
                     )
                     if k != "eye_contour_px" or k in selected[0]
                 },
                 **_eye_details(selected),
+                **_ear_details(selected),
             )
 
 
@@ -132,7 +145,8 @@ def main_comparison(actors, *, native_only=False):
     methods = ("manual", "rodin") if native_only else ("manual", "metahuman")
     fields = {
         "summary": ("psnr", "ssim", "lpips", "nme", "eyes_psnr", "eyes_ssim", "eyes_lpips", "contour_px",
-                    "raw_psnr", "eye_contour_px", "mouth_psnr", "mouth_ssim", "mouth_lpips"),
+                    "raw_psnr", "eye_contour_px", "mouth_psnr", "mouth_ssim", "mouth_lpips",
+                    "ears_psnr", "ears_ssim", "ears_lpips", "ear_contour_px"),
         "response": ("gain_db", "delta_nme"),
         "temporal": ("residual_p95_mm", "warp_max"),
         "readiness": ("gates_passed",),

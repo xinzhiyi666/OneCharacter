@@ -80,8 +80,9 @@ def run(args):
         raise SystemExit("Choose a compatible --actor with --method.")
     for actor in actors:
         root = args.run_dir / actor
-        if not args.rescore:
-            prepare(root / "ref", actor)
+        # A scoring-only change can alter the reference mask. Reuse the
+        # expensive 3D captures, not the support of a previous objective.
+        prepare(root / "ref", actor)
         if args.references_only:
             continue
         if not (args.projected or args.humanoit or args.rescore or args.method):

@@ -32,7 +32,7 @@ from .protocol import (
 )
 from .references import load_image, write_image
 from .response import (
-    brow_outlines, eye_details, eye_outlines, landmark_cache, outlines, read_landmarks, response_table, responses, viewer_landmarks,
+    brow_outlines, ear_outlines, eye_details, eye_outlines, landmark_cache, outlines, read_landmarks, response_table, responses, viewer_landmarks,
 )
 from .scores import lpips_metric
 from .summary import avg, body_table, image_table, main_comparison, pct, temporal
@@ -57,7 +57,8 @@ def archive_references(root, dest):
             copyfile(root / "ref" / filename, pictures / filename)
         pose["reference_sha256"] = sha(pictures / f"{i:02d}.png")
         pose["mask_sha256"] = sha(pictures / f"{i:02d}-mask.png")
-    write_image(pictures / "regions.png", regions.atlas(plan["poses"]))
+    references = (load_image(pictures / f"{pose['cue'][:2]}.png") for pose in plan["poses"])
+    write_image(pictures / "regions.png", regions.atlas(plan["poses"], references))
     dump(directory / "plan.json", plan)
     return plan
 
@@ -333,6 +334,7 @@ def publish(run, dest, ffmpeg, *, projected=False, humanoit=False):
     uncovered = brow_review.traces(dest, scores) if humanoit else None
     brows = brow_outlines(dest, scores, uncovered)
     eye_details(scores, lids, brows)
+    ears = ear_outlines(dest, scores)
     points = read_landmarks(dest)
     samples = list(responses(dest, scores, points))
     if samples:
@@ -382,6 +384,7 @@ def publish(run, dest, ffmpeg, *, projected=False, humanoit=False):
         outlines=lines,
         eyelids=lids,
         brows=brows,
+        ears=ears,
         **tables,
     )
     if portrait:

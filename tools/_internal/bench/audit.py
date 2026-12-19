@@ -33,8 +33,8 @@ from .protocol import (
     suite,
     targets,
 )
-from .references import coefficients, images, load_image, oval
-from .response import outlines, response_table, responses, verify_eye_outlines, verify_landmarks, viewer_landmarks
+from .references import coefficients, face_mask, images, load_image
+from .response import outlines, response_table, responses, verify_ear_outlines, verify_eye_outlines, verify_landmarks, viewer_landmarks
 from .scores import ssim
 from .summary import body_table, image_table, main_comparison, temporal
 from .video import synced_playback
@@ -115,7 +115,7 @@ def references(dest, actor):
         if (
             points.shape != (478, 2)
             or not np.isfinite(points).all()
-            or not np.array_equal(oval(points), area)
+            or not np.array_equal(face_mask(ref, points), area)
         ):
             raise ValueError(f"Archived landmarks do not reproduce mask: {actor}/{cue}")
         if not np.any(area) or cv2.countNonZero(area) != pose["mask_pixels"]:
@@ -128,7 +128,7 @@ def references(dest, actor):
             raise ValueError(f"Bad candidate window: {actor}/{cue}")
         refs[cue] = (pose, ref, area)
     atlas = cv2.imdecode(np.fromfile(pics / "regions.png", np.uint8), cv2.IMREAD_UNCHANGED)
-    if not np.array_equal(atlas, regions.atlas(plan["poses"])):
+    if not np.array_equal(atlas, regions.atlas(plan["poses"], (v[1] for v in refs.values()))):
         raise ValueError(f"Regional overlay differs from scored masks for {actor}")
     return refs
 
@@ -230,10 +230,14 @@ def check_method(dest, actor, method, records, refs):
             values = regions.measure(ref, view, pose)
             values.update(psnr=psnr(ref, view, mask), ssim=ssim(ref, view, mask))
             for field, value in values.items():
-                if not abs(value - r[prefix + field]) <= 1e-7:
+                stored = r[prefix + field]
+                matches = value == stored if "" in (value, stored) else abs(value - stored) <= 1e-7
+                if not matches:
                     raise ValueError(f"Wrong {prefix}{field} for {image}")
-            for field in ("lpips", "eyes_lpips", "mouth_lpips"):
-                if not np.isfinite(r[prefix + field]):
+            for field in ("lpips", "eyes_lpips", "mouth_lpips", "ears_lpips"):
+                stored = r[prefix + field]
+                hidden = field == "ears_lpips" and values["ears_psnr"] == ""
+                if (stored == "") != hidden or (not hidden and not np.isfinite(stored)):
                     raise ValueError(f"Invalid {prefix}{field} for {image}")
     if set(selected) != expected or set(offers) != expected:
         raise ValueError(f"Incomplete pose set: {actor}/{method}")
@@ -312,6 +316,7 @@ def verify(dest, *, projected=False, humanoit=False):
         if data.get("uncovered") != brow_review.traces(dest, data["scores"]):
             raise ValueError("Brow review does not match the hair-hidden frames")
     verify_eye_outlines(dest, data)
+    verify_ear_outlines(dest, data)
     if data["outlines"] != outlines(dest, data["scores"], verify=True):
         raise ValueError("Report contours do not match the archived jaw traces")
     if data["landmarks"] != viewer_landmarks(points, data["scores"]):

@@ -24,10 +24,11 @@ def _paper_row(data, actor, method, *, neck_column, prefix=""):
         f"{image['psnr']:.2f}",
         f"{image['eyes_psnr']:.2f}",
         f"{image['mouth_psnr']:.2f}",
+        f"{image['ears_psnr']:.2f}" if image["ears_psnr"] is not None else "n/a",
         f"{image['contour_px']:.2f}" if image["contour_px"] is not None else "—",
         *(
             f"{image[k]:.4f}" if image[k] is not None else "—"
-            for k in ("ssim", "eyes_ssim", "mouth_ssim", "lpips", "eyes_lpips", "mouth_lpips")
+            for k in ("ssim", "eyes_ssim", "mouth_ssim", "ears_ssim", "lpips", "eyes_lpips", "mouth_lpips", "ears_lpips")
         ),
         f"{image['nme'] * 100:.2f}" if image["nme"] is not None else "—",
     ]
@@ -54,13 +55,16 @@ def paper_header(*, neck_column):
         "Face PSNR ↑ (dB)",
         "Eyes + brows ↑ (dB)",
         "Mouth PSNR ↑ (dB)",
+        "Ears PSNR ↑ (dB)",
         "Contour ↓ (px)",
         "Face SSIM ↑",
         "Eyes + brows SSIM ↑",
         "Mouth SSIM ↑",
+        "Ears SSIM ↑",
         "Face LPIPS ↓",
         "Eyes + brows LPIPS ↓",
         "Mouth LPIPS ↓",
+        "Ears LPIPS ↓",
         "NME ↓ (%)",
         "Resp. Gain ↑ (dB)",
         "ΔNME ↓ (%)",
@@ -84,7 +88,7 @@ def calibration_details(data, actor, *, sheet=False):
         "(its own reference). The front render is the fit input. Raw and balanced scores below use "
         "the same selected camera for that pose, not necessarily the frontal camera.",
         "",
-        "| Asset | Fit input | R | G | B | Raw (dB) | Balanced (dB) |",
+        "| Asset | Color fit render | R | G | B | Raw (dB) | Balanced (dB) |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in data["scores"]:
@@ -116,7 +120,7 @@ def eye_details(data):
     if not rows:
         return []
     lines = [
-        "", "<details><summary>Eyes + brows: catchlights, contours, peaks and lower-lid rolls</summary>", "",
+        "", "<details><summary>Eyes + brows and ears: catchlights, contours, peaks and lower-lid rolls</summary>", "",
         EYE_NOTE, "",
         "Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed reference eyes "
         "and unresolved pairs are excluded. A render-only blink is a miss. Position and brightness "
@@ -127,8 +131,10 @@ def eye_details(data):
         "Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. "
         "A missing render point costs that cap on both axes. Below: uncapped error on matched pairs "
         "only, matches / reference points and misses. A missing reference point is not scored.", "",
-        "| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "Ear contour: symmetric outer-rim error per visible reference ear, capped at half its visible "
+        "height. An undetected render rim costs the cap. Parentheses: matched / visible reference ears.", "",
+        "| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         label = f"{r['actor'].title()} · {data['names'][r['method']]}"
@@ -137,6 +143,9 @@ def eye_details(data):
         count = r.get("roll_count", 0)
         roll = f"{r['roll_contour_px']:.2f}" if count else "n/a"
         values.append(f"{roll} ({count}/{2 * r['count']})")
+        ears = r.get("ear_ref_count", 0)
+        cost = " · penalty only" if not r.get("ear_count") else ""
+        values.append(f"{r['ear_contour_px']:.2f} ({r['ear_count']}/{ears}{cost})" if ears else "n/a")
         for field in ("brow_peak", "apex", "lid_low", "roll_low"):
             total = r.get(field + "_ref_count", 0)
             if not total:
@@ -176,7 +185,7 @@ def tables_md(data):
         "## Paper summary" if experiment else "## Paper summary (5 axes)",
         "",
         (
-            "Humanoit 2D fits one neutral portrait. Humanoit 3D fits the face surface of one neutral Rodin bust. "
+            "Humanoit 2D fits the original 01 drawing. Humanoit 3D fits the face surface of one neutral Rodin bust. "
             "Hair Studio uses SAFE-Hair for 2D and Follow mesh on an automatically separated wig for 3D. "
             f"Italics show [existing rigs]({base}benchmark/RESULTS.md) for context, not matched supervision."
             if humanoit else
@@ -217,7 +226,12 @@ def tables_md(data):
                     lines.append("| " + " | ".join(f"*{v}*" for v in cells) + " |")
     if numbers:
         source = f"{base}experiments/humanoit/" if combined else ""
-        lines.extend(["", "SAFE-Hair is a research-only comparison. Its media stay local. "
+        portraits = " / ".join(
+            f"[{actor.title()}]({base}{path})" for actor, files in data["portrait_inputs"].items()
+            for path in files if path.endswith(".png")
+        )
+        lines.extend(["", f"Humanoit 2D inputs (original 01 crops): {portraits}. "
+                      "SAFE-Hair is a research-only comparison. Its media stay local. "
                       f"[Portrait scores]({source}results/portrait/scores.csv) | "
                       f"[Checks]({source}results/portrait/readiness.csv) | "
                       f"[Method and attribution]({source}README.md#portrait-hair)"])
@@ -228,6 +242,7 @@ def tables_md(data):
         links = [
             f"{a.title()} [faces](Media/images/{a}-comparison.png) / [eyes + brows](Media/images/{a}-eyes-comparison.png)"
             f" / [mouth](Media/images/{a}-mouth-comparison.png)"
+            f" / [ears](Media/images/{a}-ears-comparison.png)"
             f" / [outlines](Media/images/{a}-contours-comparison.png)"
             + (f" / [eye contours](Media/images/{a}-eye-contours-comparison.png)" if eyes else "")
             + (f" / [brow contours](Media/images/{a}-brow-contours-comparison.png)" if "brows" in data else "")
@@ -288,6 +303,7 @@ def tables_md(data):
                 "",
                 f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
                 f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
+                f"[Ears](Media/images/{actor}-ears-comparison.png) | "
                 f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)",
                 "",
             ])

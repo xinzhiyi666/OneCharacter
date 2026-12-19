@@ -2,8 +2,8 @@
   "inputs": {
     "tools/_internal/bench/capture.py": "90df762d6797685b3a1b151cb6ee3bc37fe74c645c6fc5f6bd66d3a6d5f229a0",
     "tools/_internal/bench/rig.py": "232a7e60c4b8f1114a3d8a2037974dd377a2ac408b48ef556f2fa86202b7df00",
-    "benchmark/Media/images/calibration/metahuman.png": "67b53c8e28c05efa892c4f5f58978542b3eae426ee1f9a39627df966ed693a7c",
-    "benchmark/calibration.json": "80142683f10fb5a23791bf607be2d19779634d0002d4cf6f24fa1f7ef0f1fd97",
+    "benchmark/Media/images/calibration/metahuman.png": "3926e06a1cfbcf2eb445df5eb8167d63682f8368ac8508813d81a23ba4729573",
+    "benchmark/calibration.json": "e13b68aa5b3108503278c1a52f78210febe1387b7eb28cc85bf07267a622b6cf",
     "benchmark/Media/images/skye/ref/01.png": "44ae15362f2b854f1f3154cdaa42799db0f661594ddf7cedfa22a620a54483e6",
     "inputs/controls/face/anatomy.json": "addda86a7bf3828c749cc066fcc8536223f4064d69434d1204c67544b71bd4a5",
     "tools/_internal/bench/anatomy.py": "f072f622ca47e87864130f90ea1e291bc70e8ab414d33ba5dc22721177a97a4a",
@@ -15,7 +15,7 @@
     "tools/_internal/bench/visibility.py": "7bd66726060b1568a130cf89a4e5d1859a87521bd89161227299c4eac1df5525",
     "tools/_internal/bench/readiness_blender.py": "f03c62b31d77f2247fbc72a852e6f37fa633990cb59d03b0614e9399f0461365",
     "tools/_internal/bench/readiness.py": "d3cfd111ec0d533d898c847a1bdd3c75ac5394d92725399610021270b0aca866",
-    "tools/_internal/bench/references.py": "66d5a5b8e74596425a507e673aa81984273e3688818fff70f370e0e40743d016",
+    "tools/_internal/bench/references.py": "892b7f633d25afc4e8b1848545ab43553b036aa3c2fb6ec13c32a164983aef4f",
     "tools/_internal/bench/diagnostics.py": "d56537202996c9a09cbe9d0394bb3ff31943776b08aabcd334350457ad7e0148"
   },
   "aperture": {
@@ -23,58 +23,58 @@
     "model": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     "pixels": {
       "78": [
-        208.80911254882812,
-        336.70855712890625
+        208.8711395263672,
+        336.384765625
       ],
       "13": [
-        257.466552734375,
-        338.91876220703125
+        257.21453857421875,
+        339.04931640625
       ],
       "14": [
-        258.01812744140625,
-        368.31622314453125
+        257.7413024902344,
+        368.0054016113281
       ],
       "308": [
-        300.97509765625,
-        337.9490966796875
+        300.97021484375,
+        337.80780029296875
       ]
     },
     "box_m": [
-      0.0011910527944564819,
-      1.6833172619342804,
-      1.6632213413715362
+      0.0010102972388267516,
+      1.6832280158996582,
+      1.6634338170289993
     ]
   },
-  "probe": "6974eea806f99ecdb68a11a8557cea398300810767844c802b5901c8362d7d09",
+  "probe": "04210cedb6904b4a7bf201f7e46c822b879a24376deeda549ee926eb13727e92",
   "geometry": {
     "actor": "skye",
     "method": "tps",
-    "asset": "329825c611ac30856cc69ca734b35b964e77d3b5563314f6ba7fb665b0993628",
+    "asset": "96ae211fec201696eb47dd3f7d1cbb4a580c96ecf924110f26a1cf10986ec1f2",
     "engine": "5.2.0 LTS",
     "optix": true,
-    "head_depth_mm": 195.83,
-    "back_frontface_pct": 93.04,
+    "head_depth_mm": 195.87,
+    "back_frontface_pct": 93.09,
     "profile_frontface_pct": 100.0,
-    "uv_anisotropy_med": 1.7967,
-    "uv_anisotropy_p95": 11.2757,
-    "uv_smear_pct": 17.26,
-    "uv_area_p95": 29.9973,
-    "uv_area_smear_pct": 30.39,
+    "uv_anisotropy_med": 1.797,
+    "uv_anisotropy_p95": 11.3941,
+    "uv_smear_pct": 17.28,
+    "uv_area_p95": 30.6377,
+    "uv_area_smear_pct": 30.41,
     "uv_map": "Neutral projection",
-    "oral_cavity_pct": 92.45,
-    "oral_depth_mm": 12.3,
+    "oral_cavity_pct": 92.97,
+    "oral_depth_mm": 12.34,
     "oral_samples": 768,
-    "oral_registered_hits": 707,
+    "oral_registered_hits": 711,
     "oral_overlay_hits": 0,
-    "oral_jaw_delta_mm": 4.37,
-    "oral_tongue_delta_mm": 9.59,
-    "mouth_stretch_p99": 2.876,
+    "oral_jaw_delta_mm": 4.22,
+    "oral_tongue_delta_mm": 9.94,
+    "mouth_stretch_p99": 2.885,
     "teeth_move_mm": 21.87,
     "eye_left_mm": 8.56,
     "eye_right_mm": 9.62,
     "eye_move_mm": 8.56,
     "tongue_move_mm": 63.75
   },
-  "strip": "c411e3af0413306ca742d9199f43382a3e356cb936442d35562eacdd9c59c3b8",
-  "mask": "c543e84b7e47ee695604eaedfbc50a6283f4235144e18e6947d9c3f3dfd46347"
+  "strip": "874f862c0c6498fd24cbdfa1a7774dce4e02137b314f0ebb66f99d2cb86fe7f2",
+  "mask": "c89f3d6c50547575f3854ffdeaa6d01ec87d00bf7caa84432c134225456da4d2"
 }

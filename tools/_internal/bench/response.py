@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from . import contours, eyebrows, eyelids
+from . import contours, ears, eyebrows, eyelids
 from .camera import psnr
 from .protocol import MODEL_HASH, dump, read, sha
 from .references import detector, load_image
@@ -56,6 +56,29 @@ def outlines(dest, scores, *, verify=False):
 
 def eye_outlines(dest, scores, *, verify=False):
     return _outlines(dest, scores, "lids", eyelids, eyelids.INDICES, "eye_contour_px", verify)
+
+
+def ear_outlines(dest, scores, *, verify=False):
+    """Use the atlas seeds on the drawing and each render's own cheek anchors."""
+    cache = read(dest / "results/landmarks.json")
+    traces = {}
+    # A sparse scan may be the only local method for this actor. Include
+    # every drawing so external rigs have the same 11 reference contours.
+    for actor in sorted({r["actor"] for r in scores}):
+        for pose in read(dest / "results" / actor / "ref/plan.json")["poses"]:
+            key = f"Media/images/{actor}/ref/{pose['cue'][:2]}.png"
+            traces[key], _ = ears.reference(load_image(dest / key), pose)
+    for row in scores:
+        actor, cue, view = row["actor"], row["cue"][:2], row["image"]
+        source = f"Media/images/{actor}/ref/{cue}.png"
+        traces[view], _ = ears.trace(load_image(dest / view), cache["detections"][view]["jaw"])
+        fields = ears.details(traces[source], traces[view])
+        if verify:
+            if any(row.get(k) != v for k, v in fields.items()):
+                raise ValueError(f"Wrong ear detail for {view}")
+        else:
+            row.update(fields)
+    return traces
 
 
 def brow_outlines(dest, scores, uncovered=None):
@@ -138,6 +161,11 @@ def _outlines(dest, scores, region, tracer, indices, field, verify):
         else:
             row[field] = value
     return lines
+
+
+def verify_ear_outlines(dest, data):
+    if data.get("ears") != ear_outlines(dest, data["scores"], verify=True):
+        raise ValueError("Report ear outlines differ from the archived images")
 
 
 def verify_eye_outlines(dest, data):

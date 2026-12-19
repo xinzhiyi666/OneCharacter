@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import cv2
 import numpy as np
 
+from . import ears
 from .models import cached_model
 from .protocol import (
     EYE_LINE_PX,
@@ -127,6 +128,12 @@ def oval(points):
     return cv2.erode(mask, np.ones((7, 7), np.uint8))
 
 
+def face_mask(image, points):
+    """Freeze scoring support on the illustration, not on a predicted silhouette."""
+    _, visible = ears.reference(image, {"points": points})
+    return oval(points) | visible
+
+
 def coefficients(names, cue, scores, neutral):
     # tongueOut is the cue annotation, not a detector output.
     return np.array(
@@ -154,7 +161,7 @@ def prepare(out, actor):
             frame = framing(points)
             image = cv2.warpAffine(crop, frame, (SIZE, SIZE), flags=cv2.INTER_LINEAR)
             points = points @ frame[:, :2].T + frame[:, 2]
-            mask = oval(points)
+            mask = face_mask(image, points)
             write_image(out / f"{i + 1:02d}.png", image)
             write_image(out / f"{i + 1:02d}-mask.png", mask)
             raw_scores.append({"cue": cues[i], **scores})

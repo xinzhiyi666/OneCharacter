@@ -4,21 +4,21 @@
 
 ## Paper summary
 
-Humanoit 2D fits one neutral portrait. Humanoit 3D fits the face surface of one neutral Rodin bust. Hair Studio uses SAFE-Hair for 2D and Follow mesh on an automatically separated wig for 3D. Italics show [existing rigs](../../benchmark/RESULTS.md) for context, not matched supervision.
+Humanoit 2D fits the original 01 drawing. Humanoit 3D fits the face surface of one neutral Rodin bust. Hair Studio uses SAFE-Hair for 2D and Follow mesh on an automatically separated wig for 3D. Italics show [existing rigs](../../benchmark/RESULTS.md) for context, not matched supervision.
 
-| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Contour ↓ (px) | Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Head Checks |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| Heartwing · Humanoit 2D (numbers only) | 19.97 | 17.51 | 22.21 | 4.15 | 0.7335 | 0.4088 | 0.7044 | 0.0954 | 0.1228 | 0.0539 | 3.36 | +0.28 | 2.91 | 0.00149 | 1.84 | 5/5 |
-| Heartwing · Humanoit 3D | 21.75 | 18.64 | 23.37 | 8.85 | 0.7343 | 0.4691 | 0.7038 | 0.0865 | 0.1202 | 0.0471 | 3.07 | +0.34 | 2.99 | 0.00151 | 2.30 | 5/5 |
-| *Heartwing · Manual v02* | *24.15* | *20.85* | *23.02* | *3.05* | *0.7574* | *0.5627* | *0.6312* | *0.0530* | *0.0824* | *0.0394* | *2.01* | *+0.20* | *2.98* | *1.22089* | *8.39* | *5/5* |
-| *Heartwing · MetaHuman MH.6* | *26.54* | *25.94* | *26.18* | *2.90* | *0.7991* | *0.7416* | *0.7570* | *0.0464* | *0.0575* | *0.0273* | *1.20* | *+0.77* | *3.01* | *0.00221* | *2.65* | *5/5* |
-| Skye · Humanoit 2D (numbers only) | 22.17 | 17.99 | 22.23 | 4.48 | 0.7700 | 0.3594 | 0.7286 | 0.0715 | 0.0939 | 0.0542 | 2.56 | +0.18 | 2.64 | 0.00148 | 1.85 | 5/5 |
-| Skye · Humanoit 3D | 22.13 | 18.19 | 21.67 | 12.40 | 0.7718 | 0.4088 | 0.6907 | 0.0857 | 0.1064 | 0.0544 | 4.11 | +0.15 | 2.76 | 0.00144 | 2.30 | 5/5 |
-| *Skye · MetaHuman MH.6* | *27.23* | *26.85* | *26.56* | *4.24* | *0.8365* | *0.7581* | *0.7429* | *0.0465* | *0.0370* | *0.0237* | *1.37* | *+0.77* | *2.58* | *0.00212* | *2.84* | *5/5* |
+| Actor / Method | Face PSNR ↑ (dB) | Eyes + brows ↑ (dB) | Mouth PSNR ↑ (dB) | Ears PSNR ↑ (dB) | Contour ↓ (px) | Face SSIM ↑ | Eyes + brows SSIM ↑ | Mouth SSIM ↑ | Ears SSIM ↑ | Face LPIPS ↓ | Eyes + brows LPIPS ↓ | Mouth LPIPS ↓ | Ears LPIPS ↓ | NME ↓ (%) | Resp. Gain ↑ (dB) | ΔNME ↓ (%) | 3D Residual ↓ (mm) | 2D Flicker ↓ (RGB) | Head Checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| Heartwing · Humanoit 2D (numbers only) | 19.58 | 17.64 | 22.71 | 16.04 | 3.89 | 0.7287 | 0.4260 | 0.7278 | 0.2558 | 0.1177 | 0.1219 | 0.0537 | 0.1031 | 3.01 | +0.25 | 2.94 | 0.00149 | 1.77 | 5/5 |
+| Heartwing · Humanoit 3D | 20.74 | 18.60 | 22.59 | 15.24 | 11.15 | 0.7250 | 0.4779 | 0.6796 | 0.3348 | 0.1094 | 0.1225 | 0.0483 | 0.0986 | 3.64 | +0.19 | 3.03 | 0.00151 | 2.23 | 5/5 |
+| *Heartwing · Manual v02* | *23.67* | *20.70* | *22.58* | *19.85* | *2.71* | *0.7496* | *0.5408* | *0.6007* | *0.5023* | *0.0659* | *0.0810* | *0.0410* | *0.0596* | *2.03* | *+0.22* | *3.01* | *1.22089* | *7.83* | *5/5* |
+| *Heartwing · MetaHuman MH.6* | *25.73* | *25.98* | *26.03* | *20.52* | *4.17* | *0.7920* | *0.7431* | *0.7488* | *0.5391* | *0.0585* | *0.0583* | *0.0269* | *0.0599* | *1.30* | *+0.56* | *3.04* | *0.00221* | *2.57* | *5/5* |
+| Skye · Humanoit 2D (numbers only) | 21.00 | 17.91 | 20.88 | 15.02 | 5.27 | 0.7416 | 0.3591 | 0.6488 | 0.2251 | 0.0849 | 0.0942 | 0.0587 | 0.0778 | 3.07 | -0.11 | 2.62 | 0.00148 | 1.88 | 5/5 |
+| Skye · Humanoit 3D | 20.75 | 18.10 | 21.57 | 13.46 | 11.85 | 0.7566 | 0.4032 | 0.6957 | 0.2193 | 0.0975 | 0.1073 | 0.0559 | 0.0876 | 3.86 | +0.10 | 2.78 | 0.00144 | 2.25 | 5/5 |
+| *Skye · MetaHuman MH.6* | *25.72* | *26.90* | *26.27* | *18.01* | *4.48* | *0.8248* | *0.7619* | *0.7252* | *0.4203* | *0.0583* | *0.0355* | *0.0243* | *0.0700* | *1.38* | *+0.50* | *2.51* | *0.00212* | *2.64* | *5/5* |
 
-SAFE-Hair is a research-only comparison. Its media stay local. [Portrait scores](results/portrait/scores.csv) | [Checks](results/portrait/readiness.csv) | [Method and attribution](README.md#portrait-hair)
+Humanoit 2D inputs (original 01 crops): [Heartwing](../../inputs/heartwing/intermediate/rodin/3d-modeling/neutral/heartwing-v02-neutral-source.png) / [Skye](../../inputs/skye/intermediate/rodin/3d-modeling/neutral/skye-v02-neutral-source.png). SAFE-Hair is a research-only comparison. Its media stay local. [Portrait scores](results/portrait/scores.csv) | [Checks](results/portrait/readiness.csv) | [Method and attribution](README.md#portrait-hair)
 
-<details><summary>Eyes + brows: catchlights, contours, peaks and lower-lid rolls</summary>
+<details><summary>Eyes + brows and ears: catchlights, contours, peaks and lower-lid rolls</summary>
 
 Eye contour: symmetric point-to-curve error on the same 384 px views, averaged over both eyes' upper and lower margins and visible folds. Where a crease merges or is indistinct its curve follows that image's upper margin. Tinted bands show the separation. No eye-only realignment.
 
@@ -26,12 +26,14 @@ Catchlight match: same visibility (on/on or off/off) per measurable eye. Closed 
 
 Brow contour uses visible upper and lower edges. Roll contour follows the groove below the lower lid (aegyo-sal), separately from eye contour. Lower lid low excludes 15% of the span at each corner before fitting. All distances are in pixels. Point cells show mean absolute ΔX / ΔY, capped per axis at half the reference eye width. A missing render point costs that cap on both axes. Below: uncapped error on matched pairs only, matches / reference points and misses. A missing reference point is not scored.
 
-| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Heartwing · Humanoit 3D | 4/20 | 1.96 | 3.14 | n/a (0/22) | 18.99 / 14.48<br>Matched: 22.33 / 1.91<br>7/19 · Miss: 12 | 3.26 / 3.33<br>Matched: 2.16 / 2.23<br>17/18 · Miss: 1 | 5.13 / 3.79<br>Matched: 2.91 / 1.39<br>15/17 · Miss: 2 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
-| Skye · Humanoit 3D | 1/20 | 2.41 | 1.90 | 2.90 (5/22) | 9.11 / 1.47<br>Matched: 9.56 / 1.47<br>20/20 · Miss: 0 | 4.05 / 2.60<br>Matched: 4.05 / 2.60<br>20/20 · Miss: 0 | 1.62 / 2.10<br>Matched: 1.62 / 2.10<br>13/13 · Miss: 0 | 19.02 / 17.77<br>Matched: 7.68 / 2.68<br>5/20 · Miss: 15 |
-| Heartwing · Humanoit 2D | 2/20 | 2.61 | 2.84 | n/a (0/22) | 15.05 / 12.75<br>Matched: 8.41 / 4.04<br>10/19 · Miss: 9 | 1.81 / 1.89<br>Matched: 1.81 / 1.89<br>18/18 · Miss: 0 | 3.69 / 4.97<br>Matched: 3.69 / 4.97<br>17/17 · Miss: 0 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
-| Skye · Humanoit 2D | 0/20 | 2.21 | 2.01 | n/a (0/22) | 8.81 / 3.58<br>Matched: 8.08 / 2.57<br>19/20 · Miss: 1 | 1.97 / 2.17<br>Matched: 1.97 / 2.17<br>20/20 · Miss: 0 | 4.10 / 3.66<br>Matched: 4.10 / 3.66<br>13/13 · Miss: 0 | 22.55 / 22.55<br>Matched: n/a<br>0/20 · Miss: 20 |
+Ear contour: symmetric outer-rim error per visible reference ear, capped at half its visible height. An undetected render rim costs the cap. Parentheses: matched / visible reference ears.
+
+| Actor / Method | Catchlight match ↑ | Eye contour ↓ | Brow contour ↓ | Roll contour ↓ | Ear contour ↓ (px) | Brow peak ↓ | Upper lid peak ↓ | Lower lid low ↓ | Roll low ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Heartwing · Humanoit 3D | 0/20 | 2.17 | 3.54 | n/a (0/22) | 11.72 (22/22) | 18.77 / 16.62<br>Matched: 12.47 / 1.80<br>5/19 · Miss: 14 | 4.29 / 4.39<br>Matched: 2.00 / 2.12<br>16/18 · Miss: 2 | 1.83 / 1.96<br>Matched: 1.83 / 1.96<br>17/17 · Miss: 0 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
+| Skye · Humanoit 3D | 3/20 | 2.24 | 1.97 | 2.85 (4/22) | 24.41 (3/22) | 8.87 / 1.71<br>Matched: 9.20 / 1.71<br>20/20 · Miss: 0 | 3.81 / 2.42<br>Matched: 3.81 / 2.42<br>20/20 · Miss: 0 | 1.44 / 1.93<br>Matched: 1.44 / 1.93<br>13/13 · Miss: 0 | 19.80 / 19.68<br>Matched: 3.66 / 2.87<br>3/20 · Miss: 17 |
+| Heartwing · Humanoit 2D | 0/20 | 2.48 | 2.48 | n/a (0/22) | 6.98 (22/22) | 14.27 / 12.48<br>Matched: 6.85 / 3.44<br>10/19 · Miss: 9 | 1.49 / 1.89<br>Matched: 1.49 / 1.89<br>18/18 · Miss: 0 | 3.61 / 4.57<br>Matched: 3.61 / 4.57<br>17/17 · Miss: 0 | 22.12 / 22.12<br>Matched: n/a<br>0/20 · Miss: 20 |
+| Skye · Humanoit 2D | 0/20 | 2.47 | 1.69 | n/a (0/22) | 6.51 (11/22) | 6.45 / 1.72<br>Matched: 6.45 / 1.72<br>20/20 · Miss: 0 | 3.67 / 2.02<br>Matched: 3.67 / 2.02<br>20/20 · Miss: 0 | 3.47 / 3.29<br>Matched: 3.47 / 3.29<br>13/13 · Miss: 0 | 22.55 / 22.55<br>Matched: n/a<br>0/20 · Miss: 20 |
 
 </details>
 
@@ -47,9 +49,9 @@ Each strip shows front, side, back, mouth, dark, left light and right light.
 
 After shared lighting, fit linear RGB gains once per rig (01) or per independent static GLB (its own reference). The front render is the fit input. Raw and balanced scores below use the same selected camera for that pose, not necessarily the frontal camera.
 
-| Asset | Fit input | R | G | B | Raw (dB) | Balanced (dB) |
+| Asset | Color fit render | R | G | B | Raw (dB) | Balanced (dB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Humanoit 3D | [01 Neutral](Media/images/heartwing/humanoit-3d/native/000_+0_+0.png) | 1.848 | 1.511 | 1.404 | 17.16 | 22.00 |
+| Humanoit 3D | [01 Neutral](Media/images/heartwing/humanoit-3d/native/000_+0_+0.png) | 1.848 | 1.492 | 1.404 | 16.85 | 21.00 |
 
 [Raw and balanced images](Media/images/heartwing-calibration.png)
 
@@ -59,7 +61,7 @@ Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and 
 
 [![Heartwing reference, animated rigs and available static scans](Media/images/heartwing-comparison.png)](Media/images/heartwing-comparison.png)
 
-[Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
+[Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Ears](Media/images/heartwing-ears-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
 
 **Humanoit 3D** · 5/5
 
@@ -102,17 +104,17 @@ Exact inputs to Joint PSNR (zero-based frame index; thumbnail: balanced PNG; dB 
 
 | Target | Reference | Humanoit 3D |
 | --- | --- |  --- |
-| 01 Neutral | [![01 Neutral](Media/images/heartwing/ref/01.png)](Media/images/heartwing/ref/01.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/01-joint.png)](Media/images/heartwing/humanoit-3d/01-joint.png) [22.00 dB F0](Media/images/heartwing/humanoit-3d/native/000_+0_-5.png) |
-| 02 Smile | [![02 Smile](Media/images/heartwing/ref/02.png)](Media/images/heartwing/ref/02.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/02-joint.png)](Media/images/heartwing/humanoit-3d/02-joint.png) [22.09 dB F32](Media/images/heartwing/humanoit-3d/native/032_+0_-5.png) |
-| 03 Laugh | [![03 Laugh](Media/images/heartwing/ref/03.png)](Media/images/heartwing/ref/03.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/03-joint.png)](Media/images/heartwing/humanoit-3d/03-joint.png) [21.02 dB F53](Media/images/heartwing/humanoit-3d/native/053_+0_+0.png) |
-| 04 Focused | [![04 Focused](Media/images/heartwing/ref/04.png)](Media/images/heartwing/ref/04.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/04-joint.png)](Media/images/heartwing/humanoit-3d/04-joint.png) [22.06 dB F79](Media/images/heartwing/humanoit-3d/native/079_+0_-5.png) |
-| 05 Surprised | [![05 Surprised](Media/images/heartwing/ref/05.png)](Media/images/heartwing/ref/05.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/05-joint.png)](Media/images/heartwing/humanoit-3d/05-joint.png) [21.69 dB F103](Media/images/heartwing/humanoit-3d/native/103_+0_+0.png) |
-| 06 Worried | [![06 Worried](Media/images/heartwing/ref/06.png)](Media/images/heartwing/ref/06.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/06-joint.png)](Media/images/heartwing/humanoit-3d/06-joint.png) [22.75 dB F129](Media/images/heartwing/humanoit-3d/native/129_+0_-5.png) |
-| 07 Sad | [![07 Sad](Media/images/heartwing/ref/07.png)](Media/images/heartwing/ref/07.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/07-joint.png)](Media/images/heartwing/humanoit-3d/07-joint.png) [22.78 dB F153](Media/images/heartwing/humanoit-3d/native/153_+0_-5.png) |
-| 08 Angry | [![08 Angry](Media/images/heartwing/ref/08.png)](Media/images/heartwing/ref/08.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/08-joint.png)](Media/images/heartwing/humanoit-3d/08-joint.png) [21.77 dB F174](Media/images/heartwing/humanoit-3d/native/174_+0_-5.png) |
-| 09 Resolved | [![09 Resolved](Media/images/heartwing/ref/09.png)](Media/images/heartwing/ref/09.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/09-joint.png)](Media/images/heartwing/humanoit-3d/09-joint.png) [22.25 dB F199](Media/images/heartwing/humanoit-3d/native/199_+0_-5.png) |
-| 10 Tongue extension | [![10 Tongue extension](Media/images/heartwing/ref/10.png)](Media/images/heartwing/ref/10.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/10-joint.png)](Media/images/heartwing/humanoit-3d/10-joint.png) [20.47 dB F222](Media/images/heartwing/humanoit-3d/native/222_+0_+0.png) |
-| 11 Relaxed blink | [![11 Relaxed blink](Media/images/heartwing/ref/11.png)](Media/images/heartwing/ref/11.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/11-joint.png)](Media/images/heartwing/humanoit-3d/11-joint.png) [20.34 dB F243](Media/images/heartwing/humanoit-3d/native/243_+0_+0.png) |
+| 01 Neutral | [![01 Neutral](Media/images/heartwing/ref/01.png)](Media/images/heartwing/ref/01.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/01-joint.png)](Media/images/heartwing/humanoit-3d/01-joint.png) [21.00 dB F0](Media/images/heartwing/humanoit-3d/native/000_-5_+0.png) |
+| 02 Smile | [![02 Smile](Media/images/heartwing/ref/02.png)](Media/images/heartwing/ref/02.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/02-joint.png)](Media/images/heartwing/humanoit-3d/02-joint.png) [20.97 dB F31](Media/images/heartwing/humanoit-3d/native/031_-5_+0.png) |
+| 03 Laugh | [![03 Laugh](Media/images/heartwing/ref/03.png)](Media/images/heartwing/ref/03.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/03-joint.png)](Media/images/heartwing/humanoit-3d/03-joint.png) [19.99 dB F53](Media/images/heartwing/humanoit-3d/native/053_+0_-5.png) |
+| 04 Focused | [![04 Focused](Media/images/heartwing/ref/04.png)](Media/images/heartwing/ref/04.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/04-joint.png)](Media/images/heartwing/humanoit-3d/04-joint.png) [21.14 dB F79](Media/images/heartwing/humanoit-3d/native/079_-5_+0.png) |
+| 05 Surprised | [![05 Surprised](Media/images/heartwing/ref/05.png)](Media/images/heartwing/ref/05.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/05-joint.png)](Media/images/heartwing/humanoit-3d/05-joint.png) [20.56 dB F103](Media/images/heartwing/humanoit-3d/native/103_-5_+0.png) |
+| 06 Worried | [![06 Worried](Media/images/heartwing/ref/06.png)](Media/images/heartwing/ref/06.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/06-joint.png)](Media/images/heartwing/humanoit-3d/06-joint.png) [21.43 dB F129](Media/images/heartwing/humanoit-3d/native/129_-5_+0.png) |
+| 07 Sad | [![07 Sad](Media/images/heartwing/ref/07.png)](Media/images/heartwing/ref/07.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/07-joint.png)](Media/images/heartwing/humanoit-3d/07-joint.png) [21.51 dB F153](Media/images/heartwing/humanoit-3d/native/153_-5_+0.png) |
+| 08 Angry | [![08 Angry](Media/images/heartwing/ref/08.png)](Media/images/heartwing/ref/08.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/08-joint.png)](Media/images/heartwing/humanoit-3d/08-joint.png) [20.91 dB F174](Media/images/heartwing/humanoit-3d/native/174_+0_-5.png) |
+| 09 Resolved | [![09 Resolved](Media/images/heartwing/ref/09.png)](Media/images/heartwing/ref/09.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/09-joint.png)](Media/images/heartwing/humanoit-3d/09-joint.png) [21.11 dB F199](Media/images/heartwing/humanoit-3d/native/199_+0_-5.png) |
+| 10 Tongue extension | [![10 Tongue extension](Media/images/heartwing/ref/10.png)](Media/images/heartwing/ref/10.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/10-joint.png)](Media/images/heartwing/humanoit-3d/10-joint.png) [19.80 dB F222](Media/images/heartwing/humanoit-3d/native/222_+0_+5.png) |
+| 11 Relaxed blink | [![11 Relaxed blink](Media/images/heartwing/ref/11.png)](Media/images/heartwing/ref/11.png) | [![humanoit-3d](Media/images/heartwing/humanoit-3d/11-joint.png)](Media/images/heartwing/humanoit-3d/11-joint.png) [19.75 dB F243](Media/images/heartwing/humanoit-3d/native/243_-5_+0.png) |
 
 </details>
 
@@ -124,9 +126,9 @@ Exact inputs to Joint PSNR (zero-based frame index; thumbnail: balanced PNG; dB 
 
 After shared lighting, fit linear RGB gains once per rig (01) or per independent static GLB (its own reference). The front render is the fit input. Raw and balanced scores below use the same selected camera for that pose, not necessarily the frontal camera.
 
-| Asset | Fit input | R | G | B | Raw (dB) | Balanced (dB) |
+| Asset | Color fit render | R | G | B | Raw (dB) | Balanced (dB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Humanoit 3D | [01 Neutral](Media/images/skye/humanoit-3d/native/000_+0_+0.png) | 1.826 | 1.559 | 1.633 | 16.80 | 22.93 |
+| Humanoit 3D | [01 Neutral](Media/images/skye/humanoit-3d/native/000_+0_+0.png) | 1.858 | 1.581 | 1.633 | 16.33 | 21.35 |
 
 [Raw and balanced images](Media/images/skye-calibration.png)
 
@@ -136,7 +138,7 @@ Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and 
 
 [![Skye reference, animated rigs and available static scans](Media/images/skye-comparison.png)](Media/images/skye-comparison.png)
 
-[Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
+[Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Ears](Media/images/skye-ears-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
 
 **Humanoit 3D** · 5/5
 
@@ -179,16 +181,16 @@ Exact inputs to Joint PSNR (zero-based frame index; thumbnail: balanced PNG; dB 
 
 | Target | Reference | Humanoit 3D |
 | --- | --- |  --- |
-| 01 Neutral | [![01 Neutral](Media/images/skye/ref/01.png)](Media/images/skye/ref/01.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/01-joint.png)](Media/images/skye/humanoit-3d/01-joint.png) [22.93 dB F0](Media/images/skye/humanoit-3d/native/000_+0_+0.png) |
-| 02 Smile | [![02 Smile](Media/images/skye/ref/02.png)](Media/images/skye/ref/02.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/02-joint.png)](Media/images/skye/humanoit-3d/02-joint.png) [22.50 dB F30](Media/images/skye/humanoit-3d/native/030_+0_+0.png) |
-| 03 Laugh | [![03 Laugh](Media/images/skye/ref/03.png)](Media/images/skye/ref/03.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/03-joint.png)](Media/images/skye/humanoit-3d/03-joint.png) [21.63 dB F53](Media/images/skye/humanoit-3d/native/053_+0_+0.png) |
-| 04 Focused | [![04 Focused](Media/images/skye/ref/04.png)](Media/images/skye/ref/04.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/04-joint.png)](Media/images/skye/humanoit-3d/04-joint.png) [23.20 dB F81](Media/images/skye/humanoit-3d/native/081_+5_+0.png) |
-| 05 Surprised | [![05 Surprised](Media/images/skye/ref/05.png)](Media/images/skye/ref/05.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/05-joint.png)](Media/images/skye/humanoit-3d/05-joint.png) [21.57 dB F103](Media/images/skye/humanoit-3d/native/103_-5_+0.png) |
-| 06 Worried | [![06 Worried](Media/images/skye/ref/06.png)](Media/images/skye/ref/06.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/06-joint.png)](Media/images/skye/humanoit-3d/06-joint.png) [22.69 dB F129](Media/images/skye/humanoit-3d/native/129_-5_+0.png) |
-| 07 Sad | [![07 Sad](Media/images/skye/ref/07.png)](Media/images/skye/ref/07.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/07-joint.png)](Media/images/skye/humanoit-3d/07-joint.png) [22.56 dB F153](Media/images/skye/humanoit-3d/native/153_+0_+0.png) |
-| 08 Angry | [![08 Angry](Media/images/skye/ref/08.png)](Media/images/skye/ref/08.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/08-joint.png)](Media/images/skye/humanoit-3d/08-joint.png) [22.73 dB F176](Media/images/skye/humanoit-3d/native/176_+0_-5.png) |
-| 09 Resolved | [![09 Resolved](Media/images/skye/ref/09.png)](Media/images/skye/ref/09.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/09-joint.png)](Media/images/skye/humanoit-3d/09-joint.png) [22.95 dB F198](Media/images/skye/humanoit-3d/native/198_+0_-5.png) |
-| 10 Tongue extension | [![10 Tongue extension](Media/images/skye/ref/10.png)](Media/images/skye/ref/10.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/10-joint.png)](Media/images/skye/humanoit-3d/10-joint.png) [20.20 dB F222](Media/images/skye/humanoit-3d/native/222_+0_+5.png) |
-| 11 Relaxed blink | [![11 Relaxed blink](Media/images/skye/ref/11.png)](Media/images/skye/ref/11.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/11-joint.png)](Media/images/skye/humanoit-3d/11-joint.png) [20.51 dB F243](Media/images/skye/humanoit-3d/native/243_+0_+0.png) |
+| 01 Neutral | [![01 Neutral](Media/images/skye/ref/01.png)](Media/images/skye/ref/01.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/01-joint.png)](Media/images/skye/humanoit-3d/01-joint.png) [21.35 dB F0](Media/images/skye/humanoit-3d/native/000_+0_+0.png) |
+| 02 Smile | [![02 Smile](Media/images/skye/ref/02.png)](Media/images/skye/ref/02.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/02-joint.png)](Media/images/skye/humanoit-3d/02-joint.png) [21.11 dB F30](Media/images/skye/humanoit-3d/native/030_-5_+0.png) |
+| 03 Laugh | [![03 Laugh](Media/images/skye/ref/03.png)](Media/images/skye/ref/03.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/03-joint.png)](Media/images/skye/humanoit-3d/03-joint.png) [20.37 dB F53](Media/images/skye/humanoit-3d/native/053_-5_+0.png) |
+| 04 Focused | [![04 Focused](Media/images/skye/ref/04.png)](Media/images/skye/ref/04.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/04-joint.png)](Media/images/skye/humanoit-3d/04-joint.png) [21.48 dB F81](Media/images/skye/humanoit-3d/native/081_+0_-5.png) |
+| 05 Surprised | [![05 Surprised](Media/images/skye/ref/05.png)](Media/images/skye/ref/05.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/05-joint.png)](Media/images/skye/humanoit-3d/05-joint.png) [20.39 dB F102](Media/images/skye/humanoit-3d/native/102_+0_+5.png) |
+| 06 Worried | [![06 Worried](Media/images/skye/ref/06.png)](Media/images/skye/ref/06.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/06-joint.png)](Media/images/skye/humanoit-3d/06-joint.png) [21.00 dB F129](Media/images/skye/humanoit-3d/native/129_-5_+0.png) |
+| 07 Sad | [![07 Sad](Media/images/skye/ref/07.png)](Media/images/skye/ref/07.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/07-joint.png)](Media/images/skye/humanoit-3d/07-joint.png) [21.03 dB F152](Media/images/skye/humanoit-3d/native/152_-5_+0.png) |
+| 08 Angry | [![08 Angry](Media/images/skye/ref/08.png)](Media/images/skye/ref/08.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/08-joint.png)](Media/images/skye/humanoit-3d/08-joint.png) [21.23 dB F176](Media/images/skye/humanoit-3d/native/176_+0_-5.png) |
+| 09 Resolved | [![09 Resolved](Media/images/skye/ref/09.png)](Media/images/skye/ref/09.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/09-joint.png)](Media/images/skye/humanoit-3d/09-joint.png) [21.37 dB F198](Media/images/skye/humanoit-3d/native/198_+0_-5.png) |
+| 10 Tongue extension | [![10 Tongue extension](Media/images/skye/ref/10.png)](Media/images/skye/ref/10.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/10-joint.png)](Media/images/skye/humanoit-3d/10-joint.png) [19.43 dB F222](Media/images/skye/humanoit-3d/native/222_+0_+0.png) |
+| 11 Relaxed blink | [![11 Relaxed blink](Media/images/skye/ref/11.png)](Media/images/skye/ref/11.png) | [![humanoit-3d](Media/images/skye/humanoit-3d/11-joint.png)](Media/images/skye/humanoit-3d/11-joint.png) [19.51 dB F243](Media/images/skye/humanoit-3d/native/243_+0_+0.png) |
 
 </details>

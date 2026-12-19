@@ -78,12 +78,16 @@ figure{min-width:0;container-type:inline-size}
 #frames .jaw .rig{stroke:#00f7be}
 #frames:not(.show-regions) :is(.regions,.jaw,.local),#frames:not(.show-regions)+#region-key{display:none}
 #frames .local{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px}
-#frames .local span:nth-child(n+4){flex-basis:100%}
-#frames .local span:nth-child(-n+3)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;background:#00cae8}
+#frames .local span:nth-child(n+5){flex-basis:100%}
+#frames .local span:nth-child(-n+4)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;background:#00cae8}
 #frames .local span:nth-child(2)::before{background:#f8728b}
-#frames .local span:nth-child(3)::before{background:#00b48b}
+#frames .local span:nth-child(3)::before{background:#8bdb62}
+#frames .local span:nth-child(4)::before{background:#00b48b}
 #frames[data-area="eyes"] :is(img,.landmarks,.regions,.jaw){position:absolute;width:160%;left:-30%;top:-17%}
 #frames[data-area="mouth"] :is(img,.landmarks,.regions,.jaw){position:absolute;width:200%;left:-50%;top:-100%}
+#frames:not([data-area="ears"]) .ears,#frames[data-area="ears"] :is(.regions,.jaw:not(.ears)){display:none}
+#frames[data-area="ears"] figure>a{aspect-ratio:2}
+#frames[data-area="ears"] :is(img,.landmarks,.ears){position:absolute;top:-54%}
 #frames[data-area="contour"] :is(img,.landmarks,.regions,.jaw){position:absolute;width:136%;left:-18%;top:-36%}
 #frames:not([data-area="eyelids"]) .lids,#frames[data-area="eyelids"] :is(.regions,.jaw:not(.lids)){display:none}
 #frames[data-area="eyelids"] figure>a{aspect-ratio:2}
@@ -136,8 +140,8 @@ footer{padding:24px 0 40px;color:var(--soft);font-size:12px}
 @media(min-width:621px) and (max-width:960px){#frames[data-count="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:960px){.grid{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))} #strip{overflow:auto;grid-template-columns:repeat(11,76px)}#samples{grid-template-columns:repeat(2,minmax(0,1fr))}#samples figure:nth-child(3){padding-left:0;border:0}}
 @media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
-#frames:is([data-area="eyelids"],[data-area="brows"]){grid-template-columns:minmax(0,1fr)}
-#frames[data-count="5"]:not([data-area="eyelids"],[data-area="brows"]) figure:first-child{grid-column:1/-1;justify-self:center;width:calc(50% - 4px)}
+#frames:is([data-area="eyelids"],[data-area="brows"],[data-area="ears"]){grid-template-columns:minmax(0,1fr)}
+#frames[data-count="5"]:not([data-area="eyelids"],[data-area="brows"],[data-area="ears"]) figure:first-child{grid-column:1/-1;justify-self:center;width:calc(50% - 4px)}
 body{font-size:13px}h1{font-size:17px}h2{font-size:17px}
 #motion-labels{font-size:11px}
 header{gap:9px}header .links{flex-basis:100%}th,td{padding:7px}
@@ -167,8 +171,9 @@ select{max-width:220px}figcaption small{font-size:11px}}
 </div>
 <div class="scroll" id="summary"></div>
 <details id="eye-details" hidden>
-<summary>Eyes + brows · catchlights, contours, peaks and lower-lid rolls</summary>
+<summary>Eyes + brows and ears · catchlights, contours, peaks and lower-lid rolls</summary>
 <div id="eye-summary" class="scroll"></div>
+<p class="note">Ear contour: symmetric outer-rim distance in pixels. Only visible reference ears count. Each missing render rim costs the cap, half the visible reference height. Coverage: matched / visible reference ears.</p>
 <p class="note">Catchlight match: eyes with the same visible or absent reflection / measurable eyes. Closed reference eyes and unresolved pairs are excluded. A render-only blink is a miss. Brightness and position are not scored.</p>
 <p class="note">Errors on the selected 384 px views. Eye contour includes both rims and the fold. Brow contour measures both axes along the upper and lower edges, excluding occlusions and inferred tips. Lower lid low excludes the inner and outer 15% of the lid span. Roll contour traces the separate groove beneath the lid (aegyo-sal). Point errors are mean absolute ΔX / ΔY (px). The first line includes every visible reference point. Each axis is capped at half the reference eye width; a missing render point costs that cap on both axes. The second line gives uncapped errors on matched pairs only. Coverage is matches / reference points.</p>
 </details>
@@ -179,6 +184,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <a id="all-faces" target="_blank" rel="noopener">11 expressions</a>
 <a id="all-eyes" target="_blank" rel="noopener">Eyes + brows</a>
 <a id="all-mouth" target="_blank" rel="noopener">Mouth</a>
+<a id="all-ears" target="_blank" rel="noopener">Ears</a>
 <a id="all-outlines" target="_blank" rel="noopener">Outlines</a>
 <a id="all-colors" target="_blank" rel="noopener">Raw vs balanced</a>
 <a id="all-trials" target="_blank" rel="noopener" hidden>Humanoit 3D plates</a>
@@ -209,6 +215,7 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <a id="face-sheet" target="_blank" rel="noopener">Face comparison</a>
 <a id="eye-sheet" target="_blank" rel="noopener">Eyes + brows</a>
 <a id="mouth-sheet" target="_blank" rel="noopener">Mouth</a>
+<a id="ear-sheet" target="_blank" rel="noopener">Ears</a>
 <a id="blink-detail" target="_blank" rel="noopener">Blink close-ups</a>
 <a id="jaw-sheet" target="_blank" rel="noopener">Outlines</a>
 <label>Detail <select id="detail"><option value="full">Full face</option><option value="eyes">Eyes + brows</option><option value="mouth">Mouth</option><option value="contour">Face contour</option></select></label>
@@ -218,11 +225,11 @@ select{max-width:220px}figcaption small{font-size:11px}}
 <nav id="strip" aria-label="Expression"></nav>
 <div class="grid" id="frames"></div>
 <details id="pose-eyes" hidden>
-<summary>Eyes + brows · left and right</summary>
+<summary>Eyes + brows and ears · pose details</summary>
 <div id="eye-pair" class="scroll"></div>
 <p class="note">Screen sides. Catchlight: drawing → render; on means visible. Point offsets from the drawing (ΔX / ΔY) in pixels: +X toward the temple, +Y down. Miss: a reference point has no measured counterpart (penalty in px per axis). A dash means the reference has no point. Hair-hidden views are for inspection only.</p>
 </details>
-<p class="note" id="region-key">Gold dashes: 2D jaw. Teal: model jaw. Contour is their symmetric distance in the 384 px crop, lower is better. Blue: eyes + brows mask. Pink: mouth mask.</p>
+<p class="note" id="region-key">Gold dashes: 2D outline. Teal: model outline. Contour is their symmetric distance in the 384 px crop, lower is better. Blue: eyes + brows. Pink: mouth. Green: visible ears. Face scoring and camera search include the visible ears. All regions use the same winning view.</p>
 <details id="parameters">
 <summary>MetaHuman camera settings and native renders</summary>
 <p class="note" id="trace"></p>
@@ -279,6 +286,7 @@ const actors = comparison ? comparison.actors : DATA.actors;
 const {names, cues} = DATA;
 const numbers = comparison?.numbers || DATA.numbers;
 const portraitPath = (overview ? repo+'experiments/humanoit/' : '')+'results/portrait/';
+const title = s => s[0].toUpperCase() + s.slice(1);
 if(comparison){
   // The publisher decides eligibility per character. Only join at display time.
   for(const [key, rows] of Object.entries(comparison)){
@@ -289,12 +297,14 @@ if(comparison){
   Object.assign(DATA.outlines,comparison.outlines);
   if(DATA.eyelids)Object.assign(DATA.eyelids,comparison.eyelids);
   if(DATA.brows)Object.assign(DATA.brows,comparison.brows);
+  if(DATA.ears)Object.assign(DATA.ears,comparison.ears);
 }
 const uncovered={...DATA.uncovered,...comparison?.uncovered};
 for(const view of Object.values(uncovered)){
   DATA.brows[view.image]=view.trace;
   DATA.landmarks[view.image]=view.points;
 }
+if(DATA.ears)$('detail').add(new Option('Ears + contour','ears'));
 if(DATA.brows){
   $('detail').add(new Option('Brow contour','brows'));
   $('region-key').append(' Brow contour: gold 2D, teal 3D. Rings mark visible brow peaks. Dashed tips or gaps are uncertain.');
@@ -311,7 +321,7 @@ if(!overview){
   $('other-suite').href = repo+'benchmark/RESULTS.md';
   $('other-suite').textContent = 'Main benchmark';
   $('context').innerHTML='Italics: <a href="'+repo+'benchmark/RESULTS.md">existing rigs</a>. '+
-    (humanoit?'2D: neutral portrait + SAFE-Hair. 3D: automatic hair separation from a neutral Rodin scan + Follow mesh.':'The projections reuse the neutral image.');
+    (humanoit?'2D: original 01 drawing + SAFE-Hair. 3D: automatic hair separation from a neutral Rodin scan + Follow mesh.':'The projections reuse the neutral image.');
 }else{
   const trial = document.createElement('a');
   trial.href = repo+'experiments/humanoit/index.html';
@@ -320,6 +330,14 @@ if(!overview){
   $('context').textContent='Italics: main benchmark. Neck slip: skinned P95 (rigid P95; coverage if partial). Head checks are not engine certification.';
 }
 if(numbers){
+  const inputs=comparison?.portrait_inputs || DATA.portrait_inputs;
+  if(inputs)$('context').append(' Humanoit 2D inputs (original 01 crops):');
+  for(const [who,files] of Object.entries(inputs || {})){
+    const crop=document.createElement('a');
+    crop.href=repo+Object.keys(files).find(path=>path.endsWith('.png'));
+    crop.textContent=title(who);
+    $('context').append(' ',crop);
+  }
   const portrait=document.createElement('a');
   portrait.href=portraitPath+'scores.csv';
   portrait.textContent='Portrait scores';
@@ -340,7 +358,6 @@ let actor = Object.keys(actors).find(a=>a===requested) || Object.keys(actors)[0]
 const identity = () => actors[actor];
 const origin = (m,who=actor) => actors[who].reports?.[m] ? repo+actors[who].reports[m] : '';
 const results = (m,who=actor,reference=false) => (reference?repo+'benchmark/':origin(m,who))+'results/'+who+'/'+m+'/';
-const title = s => s[0].toUpperCase() + s.slice(1);
 const id = i => String(i+1).padStart(2,'0');
 const fmt = (v,n=2) => v==null || v==='' ? 'n/a' : Number(v).toFixed(n);
 const pct = v => v==null || v==='' ? 'n/a' : fmt(v*100)+'%';
@@ -397,9 +414,9 @@ function summary() {
       label='<span class="actor'+start+'">'+title(who)+'<span> · </span></span>'+label;
     }
     const line=[
-      label,fmt(r?.psnr),fmt(r?.eyes_psnr),fmt(r?.mouth_psnr),fmt(r?.contour_px),
-      fmt(r?.ssim,4),fmt(r?.eyes_ssim,4),fmt(r?.mouth_ssim,4),
-      fmt(r?.lpips,4),fmt(r?.eyes_lpips,4),fmt(r?.mouth_lpips,4),pct(r?.nme)
+      label,fmt(r?.psnr),fmt(r?.eyes_psnr),fmt(r?.mouth_psnr),fmt(r?.ears_psnr),fmt(r?.contour_px),
+      fmt(r?.ssim,4),fmt(r?.eyes_ssim,4),fmt(r?.mouth_ssim,4),fmt(r?.ears_ssim,4),
+      fmt(r?.lpips,4),fmt(r?.eyes_lpips,4),fmt(r?.mouth_lpips,4),fmt(r?.ears_lpips,4),pct(r?.nme)
     ];
     const appearanceCount=line.length;
     line.push(
@@ -426,7 +443,7 @@ function summary() {
           '</span><span class="coverage">'+matched+'/'+n+' · Miss: '+r[k+'_misses']+'</span>';
       };
       eyeLines.push([line[0],glintMatch(r),fmt(r.eye_contour_px),fmt(r.brow_contour_px),
-        fmt(r.roll_contour_px)+count('roll'),point('brow_peak'),point('apex'),point('lid_low'),point('roll_low')]);
+        fmt(r.roll_contour_px)+count('roll'),earError(r),point('brow_peak'),point('apex'),point('lid_low'),point('roll_low')]);
     }
     if(data!==numbers&&!reference&&who===actor)srcLines.push([names[m],still?poseCoverage:r.supported+'/'+r.count,identity().sources[m].map(source).join('<br>')]);
   }
@@ -440,14 +457,14 @@ function summary() {
     if(!overview && DATA.comparison)for(const m of new Set(DATA.comparison.summary.map(row=>row.method)))add(DATA.comparison,m,who,true);
   }
   const db='<span>(dB) ↑</span>';
-  const appearance=[overview?'Actor / Method':'Method','Face PSNR '+db,'Eyes + brows '+db,'Mouth PSNR '+db,'Contour <span>(px) ↓</span>'];
-  const columns=[...appearance,'Face <span>SSIM ↑</span>','Eyes + brows <span>SSIM ↑</span>','Mouth <span>SSIM ↑</span>',
-    'Face <span>LPIPS ↓</span>','Eyes + brows <span>LPIPS ↓</span>','Mouth <span>LPIPS ↓</span>',
+  const appearance=[overview?'Actor / Method':'Method','Face PSNR '+db,'Eyes + brows '+db,'Mouth PSNR '+db,'Ears PSNR '+db,'Contour <span>(px) ↓</span>'];
+  const columns=[...appearance,'Face <span>SSIM ↑</span>','Eyes + brows <span>SSIM ↑</span>','Mouth <span>SSIM ↑</span>','Ears <span>SSIM ↑</span>',
+    'Face <span>LPIPS ↓</span>','Eyes + brows <span>LPIPS ↓</span>','Mouth <span>LPIPS ↓</span>','Ears <span>LPIPS ↓</span>',
     'NME ↓','Resp. Gain ↑','ΔNME ↓','3D Residual <span>(mm) ↓</span>','2D Flicker ↓'];
   if(overview)columns.push('Neck Slip <span>(mm) ↓</span>');
   table($('summary'),[...columns,'Head checks'],lines,1);
   $('eye-details').hidden=!eyeLines.length;
-  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow contour ↓','Roll contour ↓','Brow peak ↓','Upper lid peak ↓','Lower lid low ↓','Roll low ↓'],eyeLines);
+  table($('eye-summary'),[appearance[0],'Catchlight match ↑','Eye contour ↓','Brow contour ↓','Roll contour ↓','Ear contour ↓ (px)','Brow peak ↓','Upper lid peak ↓','Lower lid low ↓','Roll low ↓'],eyeLines);
   table($('source-list'),['Method','Pose support','Source files'],srcLines);
 }
 function marks(src){
@@ -461,6 +478,18 @@ function jaw(src,reference){
   const path=(key,cls)=>DATA.outlines[key]?'<polyline class="'+cls+'" points="'+DATA.outlines[key].join(' ')+'"/>':'';
   return '<svg class="jaw" viewBox="0 0 384 384" aria-hidden="true">'+
     (reference?path(src,'rig'):'')+path(reference||src,'ref')+'</svg>';
+}
+function earError(row){
+  if(!row.ear_ref_count)return 'n/a';
+  const cost=row.ear_count?'':' · penalty only';
+  return fmt(row.ear_contour_px)+' <span class="coverage">('+row.ear_count+'/'+row.ear_ref_count+cost+')</span>';
+}
+function earContours(src,reference){
+  const target=DATA.ears?.[reference||src], view=DATA.ears?.[src];
+  if(!target||!view)return '';
+  const path=(points,cls)=>points?'<polyline class="'+cls+'" points="'+points.join(' ')+'"/>':'';
+  const curves=target.map((line,i)=>line?(reference?path(view[i],'rig'):'')+path(line,'ref'):'');
+  return '<svg class="jaw ears" viewBox="0 0 384 384" aria-hidden="true"><g transform="translate(.5 .5)">'+curves.join('')+'</g></svg>';
 }
 function eyeContours(src,reference){
   if(!DATA.eyelids?.[src])return '';
@@ -499,7 +528,7 @@ function browContours(src,rig){
 }
 function image(src,name,value='',detail='',reference=''){
   const overlay=reference?'<span class="wipe"><img src="'+reference+'" alt="">'+marks(reference)+browContours(reference,false)+'</span>':'';
-  return '<figure><a href="'+src+'" target="_blank" rel="noopener"><img src="'+src+'" alt="'+name+'">'+marks(src)+browContours(src,!!reference)+overlay+jaw(src,reference)+eyeContours(src,reference)+'</a>'+
+  return '<figure><a href="'+src+'" target="_blank" rel="noopener"><img src="'+src+'" alt="'+name+'">'+marks(src)+browContours(src,!!reference)+overlay+jaw(src,reference)+eyeContours(src,reference)+earContours(src,reference)+'</a>'+
     '<figcaption><div class="row"><strong>'+name+'</strong><span class="value">'+value+
     '</span></div><small>'+detail+'</small></figcaption></figure>';
 }
@@ -508,8 +537,9 @@ function localScores(row,region){
   const quality=(title,prefix)=>row?'<span>'+title+' · SSIM&nbsp;'+fmt(row[prefix+'ssim'],4)+
     ' · LPIPS&nbsp;'+fmt(row[prefix+'lpips'],4)+'</span>':'';
   if(region)return quality(region.title,region.prefix);
-  return '<span class="local">'+label('eyes_psnr','Eyes + brows','dB')+label('mouth_psnr','Mouth','dB')+label('contour_px','Contour','px')+
-    quality('Face','')+quality('Eyes + brows','eyes_')+quality('Mouth','mouth_')+'</span>';
+  return '<span class="local">'+label('eyes_psnr','Eyes + brows','dB')+label('mouth_psnr','Mouth','dB')+
+    label('ears_psnr','Ears','dB')+label('contour_px','Contour','px')+
+    quality('Face','')+quality('Eyes + brows','eyes_')+quality('Mouth','mouth_')+quality('Ears','ears_')+'</span>';
 }
 function frames(){
   const cue=cues[pose], method=$('focus').value, group=identity();
@@ -518,7 +548,7 @@ function frames(){
   $('hair-toggle').hidden=!hasHairView;
   if(!hasHairView)$('hide-hair').checked=false;
   $('cue').textContent=cue;
-  const region=({mouth:{title:'Mouth',prefix:'mouth_'},eyes:{title:'Eyes + brows',prefix:'eyes_'}})[$('detail').value];
+  const region=({mouth:{title:'Mouth',prefix:'mouth_'},eyes:{title:'Eyes + brows',prefix:'eyes_'},ears:{title:'Ears',prefix:'ears_'}})[$('detail').value];
   const scored=(src,label,row,note)=>image(src,label,fmt(row[(region?.prefix??'')+'psnr'])+' dB',
     note+localScores(row,region),mask(pose)+'.png');
   const pictures=[image(mask(pose)+'.png','2D reference','',
@@ -536,7 +566,7 @@ function frames(){
         return r[key+'_limit_px']?'Miss ('+fmt(r[key+'_limit_px'])+')':'—';
       };
       offsets.push([label,glintPair(r.glint_left),glintPair(r.glint_right),
-        fmt(r.eye_contour_px),fmt(r.brow_contour_px),fmt(r.roll_contour_px)+' ('+r.roll_count+'/2)',
+        fmt(r.eye_contour_px),fmt(r.brow_contour_px),fmt(r.roll_contour_px)+' ('+r.roll_count+'/2)',earError(r),
         pair('brow_peak_left'),pair('brow_peak_right'),pair('apex_left'),pair('apex_right'),
         pair('lid_low_left'),pair('lid_low_right'),pair('roll_low_left'),pair('roll_low_right')]);
     }
@@ -555,6 +585,7 @@ function frames(){
   $('face-sheet').href='Media/images/'+actor+'-comparison.png';
   $('eye-sheet').href='Media/images/'+actor+'-eyes-comparison.png';
   $('mouth-sheet').href='Media/images/'+actor+'-mouth-comparison.png';
+  $('ear-sheet').href='Media/images/'+actor+'-ears-comparison.png';
   $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.png';
   $('blink-detail').href='Media/images/'+actor+'-eyes.png';
   if(method==='all'){
@@ -564,6 +595,7 @@ function frames(){
       const src=repo+'benchmark/'+row.image;
       DATA.landmarks[src]=row.points;
       DATA.outlines[src]=row.outline;
+      DATA.ears[src]=row.ears;
       const support=row.supported?'':' · <span class="warn">No tongue</span>';
       const frame=row.frame==null?'Static scan':'F'+row.frame;
       const tile=scored(src,names[key],row,frame+support);
@@ -575,7 +607,7 @@ function frames(){
   $('frames').dataset.count=pictures.length;
   $('frames').innerHTML=pictures.join('');
   $('pose-eyes').hidden=!offsets.length;
-  table($('eye-pair'),['Method','Left catchlight','Right catchlight','Eye contour','Brow contour','Roll contour',
+  table($('eye-pair'),['Method','Left catchlight','Right catchlight','Eye contour','Brow contour','Roll contour','Ear contour (px)',
     'L brow peak','R brow peak','L upper lid peak','R upper lid peak',
     'L lower lid low','R lower lid low','L roll low','R roll low'],offsets);
   for(const link of $('frames').querySelectorAll('figure>a')){
@@ -694,6 +726,7 @@ function selectActor(a){
     $('all-faces').href='Media/images/'+actor+'-comparison.png';
     $('all-eyes').href='Media/images/'+actor+'-eyes-comparison.png';
     $('all-mouth').href='Media/images/'+actor+'-mouth-comparison.png';
+    $('all-ears').href='Media/images/'+actor+'-ears-comparison.png';
     $('all-outlines').href='Media/images/'+actor+'-contours-comparison.png';
     $('all-colors').href='Media/images/'+actor+'-calibration.png';
   }
@@ -708,7 +741,7 @@ function selectActor(a){
   for(const r of numbers?.scores||[])if(r.actor===actor&&r.cue.startsWith('01')){
     gains.push([names[r.method],r.cue,fmt(r.gain_r,3),fmt(r.gain_g,3),fmt(r.gain_b,3),fmt(r.raw_psnr),fmt(r.psnr)]);
   }
-  table($('gains'),['Asset','Fit input','R','G','B','Raw (dB)','Balanced (dB)'],gains);
+  table($('gains'),['Asset','Color fit render','R','G','B','Raw (dB)','Balanced (dB)'],gains);
   const driven=DATA.response.concat(numbers?.response||[]).filter(r=>r.actor===actor);
   $('response').hidden=!driven.length;
   if(driven.length){
@@ -781,14 +814,14 @@ $('landmarks').onchange=()=> $('frames').classList.toggle('show-landmarks',$('la
 $('hide-hair').onchange=frames;
 $('detail').onchange=()=>{
   $('frames').dataset.area=$('detail').value;
-  if(['eyelids','brows'].includes($('detail').value)){
+  if(['eyelids','brows','ears'].includes($('detail').value)){
     $('regions').checked=true;
     $('regions').onchange();
   }
   if($('frames').childElementCount)frames();
 };
 const requestedArea=new URLSearchParams(location.search).get('detail');
-if(['mouth','eyes'].includes(requestedArea)||(['eyelids','brows'].includes(requestedArea)&&DATA[requestedArea])){
+if(['mouth','eyes'].includes(requestedArea)||(['eyelids','brows','ears'].includes(requestedArea)&&DATA[requestedArea])){
   $('detail').value=requestedArea;
   $('detail').onchange();
 }

@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from .camera import compose, project
+from .ears import CROPS as EAR_CROPS
 from .photometry import CHANNELS
 from .protocol import ROOT, SIZE, read
 from .references import load_image
@@ -27,7 +28,7 @@ def draw_contours(image, reference, result=None):
     return image
 
 
-def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
+def comparison_sheets(folder, actor, cues, columns, outlines, ears, *, verify=False):
     """Each column supplies a title, report root and scored rows indexed by cue."""
     # Keep both actors at the same display scale. Only the preview is resampled.
     n = len(columns) + 1
@@ -35,15 +36,21 @@ def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
         ("psnr", "Face PSNR", "comparison", 304, 304),
         ("eyes_psnr", "Eyes + brows PSNR", "eyes-comparison", 416, 184),
         ("mouth_psnr", "Mouth PSNR", "mouth-comparison", 288, 246),
+        ("ears_psnr", "Ears PSNR", "ears-comparison", 290, 235),
         ("contour_px", "Lower face", "contours-comparison", 316, 220),
     ):
         crop = {"eyes_psnr": EYE_CROP, "mouth_psnr": MOUTH_CROP}.get(field)
         jaw = field == "contour_px"
+        ear = field == "ears_psnr"
         step = height + 38
         canvas = np.full((74 + step * len(cues), 24 + (width + 8) * n, 3), (29, 26, 24), np.uint8)
         _text(canvas, f"{actor.title()}  /  {kind}", 16, 39, 0.79, True)
-        if jaw:
+        if (jaw or ear) and n == 2:
+            _text(canvas, "Gold: 2D   /   Teal: 3D", canvas.shape[1] - 225, 39, 0.51)
+        elif jaw:
             _text(canvas, "Gold dashes: 2D   /   Teal: model   /   Lower is better", 388, 39, 0.53)
+        elif ear:
+            _text(canvas, "Gold: 2D   /   Teal: model   /   Visible reference ears only", 344, 39, 0.51)
         unsupported = False
         for i, cue in enumerate(cues):
             y = 96 + step * i
@@ -73,6 +80,12 @@ def comparison_sheets(folder, actor, cues, columns, outlines, *, verify=False):
                 elif jaw:
                     draw_contours(image, outlines[ref], outlines.get(key))
                     image = image[160:380, 34:350]
+                elif ear:
+                    for side, line in enumerate(ears[ref]):
+                        if line is not None:
+                            draw_contours(image, line, ears[key][side] if key else None)
+                    image = np.hstack([image[c] for c in EAR_CROPS])
+                    image[:, image.shape[1] // 2 - 1:image.shape[1] // 2 + 1] = (29, 26, 24)
                 canvas[y : y + height, x : x + width] = cv2.resize(
                     image, (width, height), interpolation=cv2.INTER_LINEAR if crop else cv2.INTER_AREA
                 )
