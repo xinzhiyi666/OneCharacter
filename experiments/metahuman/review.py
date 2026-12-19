@@ -10,6 +10,7 @@ import numpy as np
 
 from _internal.bench.protocol import FACE_CSV, ISO_CSV, BODY_CSV, FPS, read, rows, sha, stem
 from _internal.bench.references import load_image
+from _internal.bench.sheets import write_preview
 
 
 def caption(frame, left, right):
@@ -163,8 +164,6 @@ def verify_clips(dest, actor, with_body):
 
 
 def eye_sheet(out, dest):
-    from present import write_sheet
-
     actor = out.parent.name
     folder = out / "eyes"
     rows = []
@@ -175,9 +174,9 @@ def eye_sheet(out, dest):
             title = f"{actor.title()}   /   Blink {p['blink']}%"
             panels.append(caption(image, title, f"{p['yaw']} deg     Frame {p['frame']}"))
         rows.append(np.hstack(panels))
-    path = dest / f"Media/images/{actor}-eyes.png"
+    path = dest / f"Media/images/{actor}-eyes.webp"
     path.parent.mkdir(exist_ok=True, parents=True)
-    write_sheet(path, np.vstack(rows))
+    write_preview(path, np.vstack(rows))
 
 
 def videos(out, dest, ffmpeg, face_only):

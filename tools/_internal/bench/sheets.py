@@ -1,7 +1,10 @@
 """Paper comparison plates made from the exact registered benchmark selections."""
 
+from io import BytesIO
+
 import cv2
 import numpy as np
+from PIL import Image
 
 from .camera import compose, project
 from .ears import CROPS as EAR_CROPS
@@ -10,6 +13,14 @@ from .photometry import CHANNELS
 from .protocol import ROOT, SIZE, read
 from .references import load_image
 from .regions import EYE_CROP, MOUTH_CROP
+
+COMPARISON_PLATES = (
+    ("psnr", "Face PSNR", "comparison", 304, 304),
+    ("eyes_psnr", "Eyes + brows PSNR", "eyes-comparison", 416, 184),
+    ("mouth_psnr", "Mouth PSNR", "mouth-comparison", 288, 246),
+    ("ears_psnr", "Ears PSNR", "ears-comparison", 290, 235),
+    ("contour_px", "Lower face", "contours-comparison", 316, 220),
+)
 
 
 def _text(canvas, value, x, y, scale, accent=False):
@@ -33,13 +44,7 @@ def comparison_sheets(folder, actor, cues, columns, outlines, ears, *, verify=Fa
     """Each column supplies a title, report root and scored rows indexed by cue."""
     # Keep both actors at the same display scale. Only the preview is resampled.
     n = len(columns) + 1
-    for field, kind, suffix, width, height in (
-        ("psnr", "Face PSNR", "comparison", 304, 304),
-        ("eyes_psnr", "Eyes + brows PSNR", "eyes-comparison", 416, 184),
-        ("mouth_psnr", "Mouth PSNR", "mouth-comparison", 288, 246),
-        ("ears_psnr", "Ears PSNR", "ears-comparison", 290, 235),
-        ("contour_px", "Lower face", "contours-comparison", 316, 220),
-    ):
+    for field, kind, suffix, width, height in COMPARISON_PLATES:
         crop = {"eyes_psnr": EYE_CROP, "mouth_psnr": MOUTH_CROP}.get(field)
         jaw = field == "contour_px"
         ear = field == "ears_psnr"
@@ -97,8 +102,7 @@ def comparison_sheets(folder, actor, cues, columns, outlines, ears, *, verify=Fa
                 )
         if unsupported:
             _text(canvas, "* No tongue control", canvas.shape[1] - 212, 38, 0.54)
-        target = folder / f"{actor}-{suffix}.png"
-        _write(target, canvas, verify)
+        write_preview(folder / f"{actor}-{suffix}.webp", canvas, verify=verify)
 
 
 def _eye_tile(image, trace, reference=False):
@@ -178,7 +182,7 @@ def eyelid_sheet(folder, actor, cues, columns, traces, *, verify=False):
                 overlay = canvas[y:y + 168, x:x + 624]
                 _draw_lids(overlay, trace, False)
                 _draw_lids(overlay, ref, True, dashed=True)
-    _write(folder / f"{actor}-eye-contours-comparison.png", canvas, verify)
+    write_preview(folder / f"{actor}-eye-contours-comparison.webp", canvas, verify=verify)
 
 
 def _draw_brows(tile, trace, reference=False):
@@ -238,18 +242,23 @@ def brow_sheet(folder, actor, cues, columns, traces, *, uncovered=None, verify=F
             crop = cv2.resize(load_image(path)[96:168, 72:312], (720, 216), interpolation=cv2.INTER_CUBIC)
             _draw_brows(crop, traces[key], j == 0)
             canvas[y:y + 216, x:x + 720] = crop
-    _write(folder / f"{actor}-brow-contours-comparison.png", canvas, verify)
+    write_preview(folder / f"{actor}-brow-contours-comparison.webp", canvas, verify=verify)
 
 
-def _write(target, canvas, verify):
+def write_preview(target, canvas, *, verify=False):
+    """Encode only presentation plates; all measurements use lossless sources."""
+    if target.suffix != ".webp":
+        raise ValueError(f"Expected a WebP preview: {target}")
+    buffer = BytesIO()
+    image = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB))
+    image.save(buffer, format="WEBP", quality=90, method=2)
+    encoded = buffer.getvalue()
     if verify:
-        if not np.array_equal(load_image(target), canvas):
+        # Re-encode the source canvas, never a decoded lossy preview.
+        if not target.is_file() or target.read_bytes() != encoded:
             raise ValueError(f"Stale comparison sheet: {target}")
     else:
-        ok, png = cv2.imencode(".png", canvas, [cv2.IMWRITE_PNG_COMPRESSION, 7])
-        if not ok:
-            raise ValueError(f"Cannot write comparison sheet: {target}")
-        png.tofile(target)
+        target.write_bytes(encoded)
         print("Comparison sheet:", target)
 
 
@@ -280,4 +289,4 @@ def calibration_sheet(dest, actor, group, scores, names, *, verify=False):
         for j, pic in enumerate((ref, raw, result)):
             x = 16 + j * width
             canvas[y : y + SIZE, x : x + SIZE] = pic
-    _write(gallery / f"{actor}-calibration.png", canvas, verify)
+    write_preview(gallery / f"{actor}-calibration.webp", canvas, verify=verify)

@@ -702,20 +702,21 @@ function evidence(){
 
 function selectActor(a){
   actor=a;
+  const plates=identity().shared_plates?repo+'benchmark/Media/images/':'Media/images/';
   $('lid-sheet').hidden=!DATA.eyelids||!overview||!DATA.scores.some(r=>r.actor===a&&'eye_contour_px' in r);
-  if(!$('lid-sheet').hidden)$('lid-sheet').href='Media/images/'+a+'-eye-contours-comparison.png';
+  if(!$('lid-sheet').hidden)$('lid-sheet').href=plates+a+'-eye-contours-comparison.webp';
   $('brow-sheet').hidden=!DATA.brows||!(overview||humanoit)||!DATA.scores.some(r=>r.actor===a&&DATA.brows[r.image]);
-  if(!$('brow-sheet').hidden)$('brow-sheet').href='Media/images/'+a+'-brow-contours-comparison.png';
+  if(!$('brow-sheet').hidden)$('brow-sheet').href=plates+a+'-brow-contours-comparison.webp';
   $('plates').hidden=!(comparison||humanoit)||!identity().animated.length;
-  $('all-trials').hidden=!overview;
-  if(overview)$('all-trials').href=repo+'experiments/humanoit/Media/images/'+actor+'-comparison.png';
+  $('all-trials').hidden=!overview||identity().methods.includes('humanoit-3d');
+  if(!$('all-trials').hidden)$('all-trials').href=repo+'experiments/humanoit/Media/images/'+a+'-comparison.webp';
   if(!$('plates').hidden){
-    $('all-faces').href='Media/images/'+actor+'-comparison.png';
-    $('all-eyes').href='Media/images/'+actor+'-eyes-comparison.png';
-    $('all-mouth').href='Media/images/'+actor+'-mouth-comparison.png';
-    $('all-ears').href='Media/images/'+actor+'-ears-comparison.png';
-    $('all-outlines').href='Media/images/'+actor+'-contours-comparison.png';
-    $('all-colors').href='Media/images/'+actor+'-calibration.png';
+    $('all-faces').href=plates+a+'-comparison.webp';
+    $('all-eyes').href=plates+a+'-eyes-comparison.webp';
+    $('all-mouth').href=plates+a+'-mouth-comparison.webp';
+    $('all-ears').href=plates+a+'-ears-comparison.webp';
+    $('all-outlines').href=plates+a+'-contours-comparison.webp';
+    $('all-colors').href='Media/images/'+a+'-calibration.webp';
   }
   $('identity').textContent=overview?'Paper summary':title(actor)+' / Paper summary';
   summary();

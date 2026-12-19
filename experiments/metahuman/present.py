@@ -6,7 +6,7 @@ import numpy as np
 from common import ROOT
 from _internal.bench import markdown
 from _internal.bench.references import load_image
-from _internal.bench.sheets import brow_sheet, comparison_sheets, draw_contours, eyelid_sheet
+from _internal.bench.sheets import brow_sheet, comparison_sheets, draw_contours, eyelid_sheet, write_preview
 
 BASE = ROOT / "benchmark"
 NAME = "metahuman"
@@ -23,14 +23,6 @@ def label(frame, text, xy, scale=0.53, accent=False):
         1,
         cv2.LINE_AA,
     )
-
-
-def write_sheet(path, pixels):
-    # The full-resolution comparison sheet exceeds 5 MiB at the default setting.
-    ok, png = cv2.imencode(".png", pixels, [cv2.IMWRITE_PNG_COMPRESSION, 7])
-    if not ok:
-        raise ValueError(path)
-    png.tofile(path)
 
 
 def paired_regions(dest, actor, records, manual, lines):
@@ -88,7 +80,7 @@ def paired_regions(dest, actor, records, manual, lines):
         (20, 1009),
         0.55,
     )
-    write_sheet(dest / f"Media/images/{actor}-regions.png", canvas)
+    write_preview(dest / f"Media/images/{actor}-regions.webp", canvas)
 
 
 def overview(dest, actors):
@@ -114,19 +106,19 @@ def overview(dest, actors):
                 if not i:
                     label(canvas, actor.title(), (12, top + 103), 0.65, True)
                     label(canvas, kind, (12, top + 131), 0.56)
-    write_sheet(dest / "Media/images/overview.png", canvas)
+    write_preview(dest / "Media/images/overview.webp", canvas)
 
 
 def viewer(dest, doc):
     # Extend only the offline presentation. Keep reference rows out of OC scoring.
     template = (BASE / "index.html").read_text(encoding="utf-8")
     references = """
-  $('face-sheet').href='Media/images/'+actor+'-comparison.png';
-  $('eye-sheet').href='Media/images/'+actor+'-eyes-comparison.png';
-  $('mouth-sheet').href='Media/images/'+actor+'-mouth-comparison.png';
-  $('ear-sheet').href='Media/images/'+actor+'-ears-comparison.png';
-  $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.png';
-  $('blink-detail').href='Media/images/'+actor+'-eyes.png';
+  $('face-sheet').href='Media/images/'+actor+'-comparison.webp';
+  $('eye-sheet').href='Media/images/'+actor+'-eyes-comparison.webp';
+  $('mouth-sheet').href='Media/images/'+actor+'-mouth-comparison.webp';
+  $('ear-sheet').href='Media/images/'+actor+'-ears-comparison.webp';
+  $('jaw-sheet').href='Media/images/'+actor+'-contours-comparison.webp';
+  $('blink-detail').href='Media/images/'+actor+'-eyes.webp';
   if(method==='all'){
     for(const key of ['manual','rodin']){
       const row=DATA.comparison.pictures.find(r=>r.actor===actor&&r.cue===cue&&r.method===key);
@@ -270,22 +262,22 @@ def present(dest, data):
                 " | ".join(f"[{label}](Media/videos/{actor}-{name}.mp4)" for label, name in clips),
                 "",
                 *markdown.calibration_details(data, actor),
-                f"[Face comparison](Media/images/{actor}-comparison.png) | "
-                f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
-                f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
-                f"[Ears](Media/images/{actor}-ears-comparison.png) | "
-                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)"
-                + (f" | [Eye contours](Media/images/{actor}-eye-contours-comparison.png)" if "eyelids" in data else "")
-                + (f" | [Brow contours](Media/images/{actor}-brow-contours-comparison.png)" if "brows" in data else ""),
+                f"[Face comparison](Media/images/{actor}-comparison.webp) | "
+                f"[Eyes + brows](Media/images/{actor}-eyes-comparison.webp) | "
+                f"[Mouth](Media/images/{actor}-mouth-comparison.webp) | "
+                f"[Ears](Media/images/{actor}-ears-comparison.webp) | "
+                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.webp)"
+                + (f" | [Eye contours](Media/images/{actor}-eye-contours-comparison.webp)" if "eyelids" in data else "")
+                + (f" | [Brow contours](Media/images/{actor}-brow-contours-comparison.webp)" if "brows" in data else ""),
                 "",
                 *(
-                    [f"[Manual vs MetaHuman: all regional scores](Media/images/{actor}-regions.png)", ""]
+                    [f"[Manual vs MetaHuman: all regional scores](Media/images/{actor}-regions.webp)", ""]
                     if has_manual
                     else []
                 ),
-                f"[![Scored comparisons](Media/images/{actor}-comparison.png)](Media/images/{actor}-comparison.png)",
+                f"[![Scored comparisons](Media/images/{actor}-comparison.webp)](Media/images/{actor}-comparison.webp)",
                 "",
-                f"[Blink close-ups](Media/images/{actor}-eyes.png) | "
+                f"[Blink close-ups](Media/images/{actor}-eyes.webp) | "
                 f"[Anatomy and relighting](Media/images/{actor}/{NAME}/readiness.png) | "
                 f"[Channel audit](results/{actor}/{NAME}/channels.csv) | [Search](results/{actor}/{NAME}/candidates.csv)",
                 "",

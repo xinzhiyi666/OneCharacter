@@ -49,13 +49,13 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 
 </details>
 
-[Face comparison](Media/images/heartwing-comparison.png) | [Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Ears](Media/images/heartwing-ears-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png) | [Eye contours](Media/images/heartwing-eye-contours-comparison.png) | [Brow contours](Media/images/heartwing-brow-contours-comparison.png)
+[Face comparison](Media/images/heartwing-comparison.webp) | [Eyes + brows](Media/images/heartwing-eyes-comparison.webp) | [Mouth](Media/images/heartwing-mouth-comparison.webp) | [Ears](Media/images/heartwing-ears-comparison.webp) | [Lower-face outlines](Media/images/heartwing-contours-comparison.webp) | [Eye contours](Media/images/heartwing-eye-contours-comparison.webp) | [Brow contours](Media/images/heartwing-brow-contours-comparison.webp)
 
-[Manual vs MetaHuman: all regional scores](Media/images/heartwing-regions.png)
+[Manual vs MetaHuman: all regional scores](Media/images/heartwing-regions.webp)
 
-[![Scored comparisons](Media/images/heartwing-comparison.png)](Media/images/heartwing-comparison.png)
+[![Scored comparisons](Media/images/heartwing-comparison.webp)](Media/images/heartwing-comparison.webp)
 
-[Blink close-ups](Media/images/heartwing-eyes.png) | [Anatomy and relighting](Media/images/heartwing/metahuman/readiness.png) | [Channel audit](results/heartwing/metahuman/channels.csv) | [Search](results/heartwing/metahuman/candidates.csv)
+[Blink close-ups](Media/images/heartwing-eyes.webp) | [Anatomy and relighting](Media/images/heartwing/metahuman/readiness.png) | [Channel audit](results/heartwing/metahuman/channels.csv) | [Search](results/heartwing/metahuman/candidates.csv)
 
 | Cue | Scored | Frame (0-based) | Yaw | Pitch | Native render |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -85,11 +85,11 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 
 </details>
 
-[Face comparison](Media/images/skye-comparison.png) | [Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Ears](Media/images/skye-ears-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png) | [Eye contours](Media/images/skye-eye-contours-comparison.png) | [Brow contours](Media/images/skye-brow-contours-comparison.png)
+[Face comparison](Media/images/skye-comparison.webp) | [Eyes + brows](Media/images/skye-eyes-comparison.webp) | [Mouth](Media/images/skye-mouth-comparison.webp) | [Ears](Media/images/skye-ears-comparison.webp) | [Lower-face outlines](Media/images/skye-contours-comparison.webp) | [Eye contours](Media/images/skye-eye-contours-comparison.webp) | [Brow contours](Media/images/skye-brow-contours-comparison.webp)
 
-[![Scored comparisons](Media/images/skye-comparison.png)](Media/images/skye-comparison.png)
+[![Scored comparisons](Media/images/skye-comparison.webp)](Media/images/skye-comparison.webp)
 
-[Blink close-ups](Media/images/skye-eyes.png) | [Anatomy and relighting](Media/images/skye/metahuman/readiness.png) | [Channel audit](results/skye/metahuman/channels.csv) | [Search](results/skye/metahuman/candidates.csv)
+[Blink close-ups](Media/images/skye-eyes.webp) | [Anatomy and relighting](Media/images/skye/metahuman/readiness.png) | [Channel audit](results/skye/metahuman/channels.csv) | [Search](results/skye/metahuman/candidates.csv)
 
 | Cue | Scored | Frame (0-based) | Yaw | Pitch | Native render |
 | --- | ---: | ---: | ---: | ---: | --- |

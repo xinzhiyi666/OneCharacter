@@ -19,6 +19,7 @@ from _internal.bench.flicker import pairs, residual
 from _internal.bench.lighting import BASIS_SCALE, LIGHT_BASIS, STUDIO, decode_basis, estimate_clay_weights
 from _internal.bench.markdown import tables_md
 from _internal.bench.models import cached_model
+from _internal.bench.sheets import write_preview
 from _internal.bench.motion import describe, jerk, metrics
 from _internal.bench.protocol import (
     DEFAULTS,
@@ -925,6 +926,48 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(splits["nonneutral10"]["count"], 4)
                 self.assertEqual(splits["shared10"]["count"], 4)
 
+    def test_webp_verification_reencodes_lossless_pixels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.webp"
+            source = np.random.default_rng(10).integers(0, 256, (48, 48, 3), dtype=np.uint8)
+            write_preview(path, source)
+            self.assertEqual(path.read_bytes()[8:12], b"WEBP")
+            write_preview(path, source, verify=True)
+            with self.assertRaisesRegex(ValueError, "Stale comparison"):
+                write_preview(path, 255 - source, verify=True)
+            with self.assertRaisesRegex(ValueError, "WebP preview"):
+                write_preview(path.with_suffix(".png"), source)
+
+    def test_humanoit_shares_public_plates_but_not_private_or_failed_fits(self):
+        data = roster.load_report(HUMANOIT_ROOT)
+        md = tables_md(data)
+        for actor, info in data["actors"].items():
+            self.assertTrue(info["shared_plates"])
+            self.assertIn(f"](../../benchmark/Media/images/{actor}-comparison.webp)", md)
+            self.assertIn(f"](Media/images/{actor}-calibration.webp)", md)
+            self.assertFalse(list((HUMANOIT_ROOT / "Media/images").glob(f"{actor}-*comparison.*")))
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch("_internal.bench.sheets.comparison_sheets") as plates,
+              patch("_internal.bench.sheets.calibration_sheet"),
+              patch("_internal.bench.sheets.brow_sheet"),
+              patch.object(roster, "sha", return_value="same"),
+              patch.object(roster, "eligible", return_value={("heartwing", "humanoit-3d")})):
+            dest = Path(tmp)
+            gallery = dest / "Media/images"
+            gallery.mkdir(parents=True)
+            for name in ("heartwing-comparison.webp", "skye-comparison.webp", "heartwing-custom-comparison.webp"):
+                (gallery / name).touch()
+            with patch.object(roster, "HUMANOIT_ROOT", dest):
+                roster.experiment_plates(dest, data)
+                self.assertEqual([c.args[1] for c in plates.call_args_list], ["skye"])
+                self.assertIn("](Media/images/skye-comparison.webp)", tables_md(data))
+                self.assertFalse((gallery / "heartwing-comparison.webp").exists())
+                self.assertTrue((gallery / "heartwing-custom-comparison.webp").exists())
+                self.assertTrue((gallery / "skye-comparison.webp").exists())
+            plates.reset_mock()
+            roster.experiment_plates(dest, data)
+            self.assertEqual({c.args[1] for c in plates.call_args_list}, set(data["actors"]))
+
     def test_expression_sheets_follow_the_character_roster(self):
         folder = ROOT / "benchmark"
         data = roster.load_report(folder)
@@ -938,7 +981,7 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual("manual" in group["animated"], actor == "heartwing")
             for suffix, width in (("comparison", 304), ("eyes-comparison", 416),
                                   ("mouth-comparison", 288), ("ears-comparison", 290), ("contours-comparison", 316)):
-                path = f"Media/images/{actor}-{suffix}.png"
+                path = f"Media/images/{actor}-{suffix}.webp"
                 self.assertIn(f"]({path})", md)
                 image = cv2.imdecode(np.fromfile(folder / path, np.uint8), cv2.IMREAD_COLOR)
                 self.assertEqual(group["methods"], [*group["animated"], "rodin"])
@@ -949,8 +992,9 @@ class ProtocolTests(unittest.TestCase):
                 for i, cue in enumerate(report["cues"]):
                     # Measure the image tile itself, not the anti-aliased title of the next row.
                     top = 96 + i * step
-                    cell = image[top : top + step - 38, x : x + width]
-                    self.assertEqual(bool(np.any(cell != image[0, 0])), int(cue[:2]) in available, (actor, cue))
+                    # Ignore codec ringing along the border of otherwise blank cells.
+                    cell = image[top + 12 : top + step - 50, x + 12 : x + width - 12]
+                    self.assertEqual(bool(np.ptp(cell, axis=(0, 1)).max() > 8), int(cue[:2]) in available, (actor, cue))
 
     def test_comparison_rejects_old_masks_on_matching_reference_poses(self):
         data = roster.load_report(ROOT / "benchmark")

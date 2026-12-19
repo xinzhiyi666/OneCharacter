@@ -53,15 +53,15 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Humanoit 3D | [01 Neutral](Media/images/heartwing/humanoit-3d/native/000_+0_+0.png) | 1.848 | 1.492 | 1.404 | 16.85 | 21.00 |
 
-[Raw and balanced images](Media/images/heartwing-calibration.png)
+[Raw and balanced images](Media/images/heartwing-calibration.webp)
 
 </details>
 
-Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and available static scans. Fractions are passed head checks. [Brow contours and hair-hidden checks](Media/images/heartwing-brow-contours-comparison.png)
+The 3D fit passed all five checks and shares the main comparison. [Brow contours and hair-hidden checks](../../benchmark/Media/images/heartwing-brow-contours-comparison.webp)
 
-[![Heartwing reference, animated rigs and available static scans](Media/images/heartwing-comparison.png)](Media/images/heartwing-comparison.png)
+[![Heartwing reference, animated rigs and available static scans](../../benchmark/Media/images/heartwing-comparison.webp)](../../benchmark/Media/images/heartwing-comparison.webp)
 
-[Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Ears](Media/images/heartwing-ears-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
+[Eyes + brows](../../benchmark/Media/images/heartwing-eyes-comparison.webp) | [Mouth](../../benchmark/Media/images/heartwing-mouth-comparison.webp) | [Ears](../../benchmark/Media/images/heartwing-ears-comparison.webp) | [Lower-face outlines](../../benchmark/Media/images/heartwing-contours-comparison.webp)
 
 **Humanoit 3D** · 5/5
 
@@ -130,15 +130,15 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Humanoit 3D | [01 Neutral](Media/images/skye/humanoit-3d/native/000_+0_+0.png) | 1.858 | 1.581 | 1.633 | 16.33 | 21.35 |
 
-[Raw and balanced images](Media/images/skye-calibration.png)
+[Raw and balanced images](Media/images/skye-calibration.webp)
 
 </details>
 
-Plates show unrestricted fits before the 5/5 filter, plus the existing rigs and available static scans. Fractions are passed head checks. [Brow contours and hair-hidden checks](Media/images/skye-brow-contours-comparison.png)
+The 3D fit passed all five checks and shares the main comparison. [Brow contours and hair-hidden checks](../../benchmark/Media/images/skye-brow-contours-comparison.webp)
 
-[![Skye reference, animated rigs and available static scans](Media/images/skye-comparison.png)](Media/images/skye-comparison.png)
+[![Skye reference, animated rigs and available static scans](../../benchmark/Media/images/skye-comparison.webp)](../../benchmark/Media/images/skye-comparison.webp)
 
-[Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Ears](Media/images/skye-ears-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
+[Eyes + brows](../../benchmark/Media/images/skye-eyes-comparison.webp) | [Mouth](../../benchmark/Media/images/skye-mouth-comparison.webp) | [Ears](../../benchmark/Media/images/skye-ears-comparison.webp) | [Lower-face outlines](../../benchmark/Media/images/skye-contours-comparison.webp)
 
 **Humanoit 3D** · 5/5
 

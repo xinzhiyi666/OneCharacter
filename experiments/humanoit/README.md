@@ -4,10 +4,10 @@
 
 Can one neutral source produce a recognizable, animated character with the upstream Game exporter? These are two fits of the same unmodified [Humanoit revision](https://github.com/azakhary/humanoit/tree/577032eaa47d7a0e7d3e17f314a07f1b88553ba8), starting from a fresh Epic neutral preset each time. No Unreal Editor upgrade or OC MetaHuman build is needed.
 
-| Actor | 3D route, all 11 poses before filtering | Synchronized playback |
+| Actor | 3D route, all 11 poses in the shared comparison | Synchronized playback |
 | --- | --- | --- |
-| Heartwing | [Face](Media/images/heartwing-comparison.png), [eyes and brows](Media/images/heartwing-eyes-comparison.png), [mouth](Media/images/heartwing-mouth-comparison.png), [ears](Media/images/heartwing-ears-comparison.png), [brow contours](Media/images/heartwing-brow-contours-comparison.png), [outline](Media/images/heartwing-contours-comparison.png) | [Expressions](Media/videos/heartwing-expressions.mp4), [laugh release](Media/videos/heartwing-release.mp4) |
-| Skye | [Face](Media/images/skye-comparison.png), [eyes and brows](Media/images/skye-eyes-comparison.png), [mouth](Media/images/skye-mouth-comparison.png), [ears](Media/images/skye-ears-comparison.png), [brow contours](Media/images/skye-brow-contours-comparison.png), [outline](Media/images/skye-contours-comparison.png) | [Expressions](Media/videos/skye-expressions.mp4), [laugh release](Media/videos/skye-release.mp4) |
+| Heartwing | [Face](../../benchmark/Media/images/heartwing-comparison.webp), [eyes and brows](../../benchmark/Media/images/heartwing-eyes-comparison.webp), [mouth](../../benchmark/Media/images/heartwing-mouth-comparison.webp), [ears](../../benchmark/Media/images/heartwing-ears-comparison.webp), [brow contours](../../benchmark/Media/images/heartwing-brow-contours-comparison.webp), [outline](../../benchmark/Media/images/heartwing-contours-comparison.webp) | [Expressions](Media/videos/heartwing-expressions.mp4), [laugh release](Media/videos/heartwing-release.mp4) |
+| Skye | [Face](../../benchmark/Media/images/skye-comparison.webp), [eyes and brows](../../benchmark/Media/images/skye-eyes-comparison.webp), [mouth](../../benchmark/Media/images/skye-mouth-comparison.webp), [ears](../../benchmark/Media/images/skye-ears-comparison.webp), [brow contours](../../benchmark/Media/images/skye-brow-contours-comparison.webp), [outline](../../benchmark/Media/images/skye-contours-comparison.webp) | [Expressions](Media/videos/skye-expressions.mp4), [laugh release](Media/videos/skye-release.mp4) |
 
 ## What was fitted
 
@@ -49,7 +49,7 @@ Both scan fits failed the count-based 3.5 cutoff and pass it by surface area. Th
 
 ## Lower gum penetration
 
-**Regression case, not a sixth gate.** Skye's 3D scan passes 5/5 but the lower gum breaks through the chin in [02 Smile and 03 Laugh](Media/images/skye-comparison.png). The native preview already shows it before export. At GLB X = -15.6 mm, Y = 1530.414 mm, the skin recedes 2.47 mm from F0 to F30 while the gum stays fixed, consuming 0.78 mm of clearance. Smile alone reproduces it. No channels were muted for scoring and no teeth were moved.
+**Regression case, not a sixth gate.** Skye's 3D scan passes 5/5 but the lower gum breaks through the chin in [02 Smile and 03 Laugh](../../benchmark/Media/images/skye-comparison.webp). The native preview already shows it before export. At GLB X = -15.6 mm, Y = 1530.414 mm, the skin recedes 2.47 mm from F0 to F30 while the gum stays fixed, consuming 0.78 mm of clearance. Smile alone reproduces it. No channels were muted for scoring and no teeth were moved.
 
 **Replay.** Sum the original GLB morph deltas at each of the [288 frames](../../inputs/controls/face/expressions-24fps.csv), starting at F0. On a 0.1 mm frontal grid (X = -24 to 24 mm, Y = lowest posed lower gum to 12 mm above it), compare the frontmost Z of the lower gum (`Teeth` vertices 66662–82755) and `Fitted body` where both overlap. Count a frame if gum leads skin by more than 0.01 mm. This measures visible frontal protrusion, not all internal collisions.
 

@@ -149,17 +149,41 @@ def view(data):
 
 
 def experiment_plates(dest, data, *, verify=False):
-    """Include failed experiments for inspection, never as leaderboard entries."""
-    from .sheets import brow_sheet, calibration_sheet, comparison_sheets
+    """Share passing public plates. Keep rejected fits and private studies local."""
+    from .sheets import COMPARISON_PLATES, brow_sheet, calibration_sheet, comparison_sheets
 
     main = ROOT / "benchmark"
     reference = view(load_report(main))
+    passing = eligible(data["readiness"])
     for actor, info in data["actors"].items():
         if data["cues"] != reference["cues"]:
             raise ValueError(f"Different comparison timeline: {dest}")
         for source in (f"results/{actor}/ref/plan.json", f"Media/images/{actor}/ref/regions.png"):
             if sha(dest / source) != sha(main / source):
                 raise ValueError(f"Different reference or masks: {source}")
+        calibration_sheet(dest, actor, info, data["scores"], data["names"], verify=verify)
+        # The public 3D track is already included by collect() whenever it passes.
+        # A private run can have the same method names but different selections.
+        shared = dest == HUMANOIT_ROOT and (actor, "humanoit-3d") in passing
+        if verify:
+            if info.get("shared_plates", False) != shared:
+                raise ValueError(f"Wrong comparison plate source for {actor}")
+        elif shared:
+            info["shared_plates"] = True
+        else:
+            info.pop("shared_plates", None)
+        if shared:
+            # Drop only the six generated plates left by a previously failing fit.
+            suffixes = [suffix for _, _, suffix, _, _ in COMPARISON_PLATES]
+            for suffix in [*suffixes, "brow-contours-comparison"]:
+                rel = Path("Media/images") / f"{actor}-{suffix}.webp"
+                if verify:
+                    if (dest / rel).exists() or not (main / rel).is_file():
+                        raise ValueError(f"Missing or duplicated shared plate: {rel}")
+                else:
+                    (dest / rel).unlink(missing_ok=True)
+            continue
+
         columns = []
         for method in ("manual", "metahuman", *info["methods"], "rodin"):
             own = method in info["methods"]
@@ -180,7 +204,6 @@ def experiment_plates(dest, data, *, verify=False):
             dest / "Media/images", actor, data["cues"], columns, reference["brows"] | data["brows"],
             uncovered=reference.get("uncovered", {}) | data.get("uncovered", {}), verify=verify,
         )
-        calibration_sheet(dest, actor, info, data["scores"], data["names"], verify=verify)
 
 
 def media(extra):

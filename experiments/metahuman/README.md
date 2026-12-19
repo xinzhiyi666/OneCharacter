@@ -4,7 +4,7 @@
 
 Can a production face rig preserve the look of a Rodin bust while staying continuous between expressions? This is an **experimental template fit and rig transfer**, not Epic's cloud Mesh to MetaHuman conversion, a new benchmark baseline, or a claim about an unmodified MetaHuman.
 
-[![Fixed front camera: original art and driven peaks](Media/images/overview.png)](Media/images/overview.png)
+[![Fixed front camera: original art and driven peaks](Media/images/overview.webp)](Media/images/overview.webp)
 
 These are full-strength frontal poses, not the frame or angle winners in the [score table](results/scores.csv). Both characters were used for development. We inspected the drawings and renders during iteration. Neither identity is a held-out test.
 
@@ -13,9 +13,9 @@ These are full-strength frontal poses, not the frame or angle winners in the [sc
 | Heartwing | [11 poses](Media/videos/heartwing-expressions.mp4) | [1/4 speed](Media/videos/heartwing-release.mp4) | [52 inputs](Media/videos/heartwing-isolated-52.mp4) | [27 actions](Media/videos/heartwing-accurig-mixamo.mp4) |
 | Skye | [11 poses](Media/videos/skye-expressions.mp4) | [1/4 speed](Media/videos/skye-release.mp4) | [52 inputs](Media/videos/skye-isolated-52.mp4) | [27 actions](Media/videos/skye-accurig-mixamo.mp4) |
 
-**Blink close-ups:** [Heartwing](Media/images/heartwing-eyes.png) | [Skye](Media/images/skye-eyes.png). Each sheet shows the same eye at 0%, 50% and 100% bilateral blink, from 0, 32 and 68 degrees. The frame numbers refer to the saved Blender timeline. These high-resolution crops inspect the rig; they are not inputs to the scores.
+**Blink close-ups:** [Heartwing](Media/images/heartwing-eyes.webp) | [Skye](Media/images/skye-eyes.webp). Each sheet shows the same eye at 0%, 50% and 100% bilateral blink, from 0, 32 and 68 degrees. The frame numbers refer to the saved Blender timeline. These WebP previews are not scored. For pixel-level inspection use the original PNGs in `scratch/metahuman/runs/<label>/<actor>/metahuman/eyes/` after a local render.
 
-**Visible ear rims:** [Heartwing](Media/images/heartwing-ears-comparison.png) | [Skye](Media/images/skye-ears-comparison.png). Gold marks the reference, teal the render. Circles mark the lowest visible point of each arc on the scored view. See [Ear low](../../benchmark/README.md#face-protocol) for the flat-tip and missing-rim rules.
+**Visible ear rims:** [Heartwing](Media/images/heartwing-ears-comparison.webp) | [Skye](Media/images/skye-ears-comparison.webp). Gold marks the reference, teal the render. Circles mark the lowest visible point of each arc on the scored view. See [Ear low](../../benchmark/README.md#face-protocol) for the flat-tip and missing-rim rules.
 
 The canonical report also supplies the six [default videos](../../outputs/). Each output is verified by SHA-256 against its review clip and the [inventory](../../inventory.csv). A scratch reproduction never overwrites those public files.
 
@@ -412,9 +412,9 @@ The material bake and the benchmark correction are separate. After the shared st
 
 Joint PSNR averages all 11 illustrations after the same bounded search as the [main suite](../../benchmark/README.md). The fixed-camera [driven vs frozen](results/response-poses.csv) comparison uses the same nine shared poses, excluding neutral and tongue. Neither pose search nor the tint is a blind likeness estimate. The 55 pair transitions use the evaluated Blender rig, not a smoother proxy. The 3D residual is **not** a geometric distance to the original drawings.
 
-The combined eye and brow region uses the full-face winner, not a new camera or time search. A closed lid can score poorly if a small pitch or position change moves the narrow lash line. Inspect the [fixed-view sheet](Media/images/overview.png) and the viewer's **Eyes + brows** detail alongside the scores. Root attachment and corneal coverage are geometric checks, not likeness metrics.
+The combined eye and brow region uses the full-face winner, not a new camera or time search. A closed lid can score poorly if a small pitch or position change moves the narrow lash line. Inspect the [fixed-view sheet](Media/images/overview.webp) and the viewer's **Eyes + brows** detail alongside the scores. Root attachment and corneal coverage are geometric checks, not likeness metrics.
 
-**What the checks do not cover.** The jaw curve is estimated in each image, not the true 3D silhouette. A soft chin shadow or hair can displace the traced edge. Inspect [Heartwing's contours](Media/images/heartwing-contours-comparison.png) and [Skye's contours](Media/images/skye-contours-comparison.png) before interpreting small differences. The globe checks guard against stretching and visible holes at the tested angles. They do not certify every possible control combination or prevent subpixel flicker when a lash moves across the lid.
+**What the checks do not cover.** The jaw curve is estimated in each image, not the true 3D silhouette. A soft chin shadow or hair can displace the traced edge. Inspect [Heartwing's contours](Media/images/heartwing-contours-comparison.webp) and [Skye's contours](Media/images/skye-contours-comparison.webp) before interpreting small differences. The globe checks guard against stretching and visible holes at the tested angles. They do not certify every possible control combination or prevent subpixel flicker when a lash moves across the lid.
 
 [Neck slip](results/neck.csv) uses the same P95 calculation for both characters, over measured sectors only. Where coverage is incomplete, different methods may cover different subsets. The head checks do not certify game performance, licensing or absence of mesh intersections.
 
@@ -506,7 +506,7 @@ Omit `--optix` for CPU. Add `--actor heartwing` or `--actor skye` for a single c
 | `local/metahuman/outputs/<actor>/<actor>-expressions.blend` | Playable expression timeline derived from the same rig. |
 | `scratch/metahuman/RigProbe/`, `arkit-ue56.json`, `mh6/<actor>/` under the same scratch root | Disposable editor project, local UE pose mapping and prepared meshes. |
 | `scratch/metahuman/runs/<label>/` | Lossless frames, search and motion evidence. |
-| `scratch/metahuman/reports/<label>/index.html` | New local viewer, with adjacent Markdown, CSV, PNG and MP4 outputs. |
+| `scratch/metahuman/reports/<label>/index.html` | New local viewer, with adjacent Markdown, CSV, PNG, WebP and MP4 outputs. |
 
 Each fresh benchmark needs a new label. To resume an interrupted run without rebuilding, use `measure`, `review` and `report` in order from the interrupted stage, preserving `--run`, actor, rendering and face-only options. **Supply `--dest scratch/metahuman/reports/<label>` to review and report**. The advanced `build` (without `--ue`) and `all` stages start from an existing export; [bootstrap.py](bootstrap.py) with no arguments checks it. Only an intentional two-actor full publication with `report` or `all` targeting this experiment refreshes the main comparison. It never replaces a baseline measurement. Each rig passing all five head checks joins the [main comparison](../../benchmark/RESULTS.md), including its eleven selected frames and two synchronized motion clips. Pass `--ffmpeg <executable>` to `report` when FFmpeg is not on PATH.
 

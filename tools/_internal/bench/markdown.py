@@ -103,7 +103,7 @@ def calibration_details(data, actor, *, sheet=False):
             f"{row['raw_psnr']:.2f} | {row['psnr']:.2f} |"
         )
     if sheet:
-        lines.extend(["", f"[Raw and balanced images](Media/images/{actor}-calibration.png)"])
+        lines.extend(["", f"[Raw and balanced images](Media/images/{actor}-calibration.webp)"])
     return lines + ["", "</details>", ""]
 
 
@@ -241,12 +241,12 @@ def tables_md(data):
         lines.extend(["", "All published animated rigs passing **5/5** head checks for that character are shown. "
                       "Linked rows open the originating experiment. Static scans are reference only."])
         links = [
-            f"{a.title()} [faces](Media/images/{a}-comparison.png) / [eyes + brows](Media/images/{a}-eyes-comparison.png)"
-            f" / [mouth](Media/images/{a}-mouth-comparison.png)"
-            f" / [ears](Media/images/{a}-ears-comparison.png)"
-            f" / [outlines](Media/images/{a}-contours-comparison.png)"
-            + (f" / [eye contours](Media/images/{a}-eye-contours-comparison.png)" if eyes else "")
-            + (f" / [brow contours](Media/images/{a}-brow-contours-comparison.png)" if "brows" in data else "")
+            f"{a.title()} [faces](Media/images/{a}-comparison.webp) / [eyes + brows](Media/images/{a}-eyes-comparison.webp)"
+            f" / [mouth](Media/images/{a}-mouth-comparison.webp)"
+            f" / [ears](Media/images/{a}-ears-comparison.webp)"
+            f" / [outlines](Media/images/{a}-contours-comparison.webp)"
+            + (f" / [eye contours](Media/images/{a}-eye-contours-comparison.webp)" if eyes else "")
+            + (f" / [brow contours](Media/images/{a}-brow-contours-comparison.webp)" if "brows" in data else "")
             for a, info in data["actors"].items() if info["animated"]
         ]
         if links:
@@ -293,19 +293,21 @@ def tables_md(data):
         )
 
         lines.extend(calibration_details(data, actor, sheet=combined or humanoit))
+        plates = f"{base}benchmark/Media/images" if info.get("shared_plates") else "Media/images"
         if humanoit:
-            lines.extend(["Plates show unrestricted fits before the 5/5 filter, plus the existing rigs "
-                          "and available static scans. Fractions are passed head checks. "
-                          f"[Brow contours and hair-hidden checks](Media/images/{actor}-brow-contours-comparison.png)", ""])
+            note = ("The 3D fit passed all five checks and shares the main comparison."
+                    if info.get("shared_plates") else
+                    "Plates include fits before the 5/5 filter. Fractions are passed head checks.")
+            lines.extend([f"{note} [Brow contours and hair-hidden checks]({plates}/{actor}-brow-contours-comparison.webp)", ""])
         if (combined or humanoit) and info["animated"]:
-            face = f"Media/images/{actor}-comparison.png"
+            face = f"{plates}/{actor}-comparison.webp"
             lines.extend([
                 f"[![{actor.title()} reference, animated rigs and available static scans]({face})]({face})",
                 "",
-                f"[Eyes + brows](Media/images/{actor}-eyes-comparison.png) | "
-                f"[Mouth](Media/images/{actor}-mouth-comparison.png) | "
-                f"[Ears](Media/images/{actor}-ears-comparison.png) | "
-                f"[Lower-face outlines](Media/images/{actor}-contours-comparison.png)",
+                f"[Eyes + brows]({plates}/{actor}-eyes-comparison.webp) | "
+                f"[Mouth]({plates}/{actor}-mouth-comparison.webp) | "
+                f"[Ears]({plates}/{actor}-ears-comparison.webp) | "
+                f"[Lower-face outlines]({plates}/{actor}-contours-comparison.webp)",
                 "",
             ])
         actor_ready = [r for r in readiness if r["actor"] == actor]

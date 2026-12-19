@@ -1,11 +1,8 @@
 * text=auto eol=lf
 
-# Add PNGs >= 5 MiB by exact path, not a global LFS pattern.
+# Add images >= 5 MiB by exact path, not a global LFS pattern.
 *.png binary
-benchmark/Media/images/heartwing-brow-contours-comparison.png filter=lfs diff=lfs merge=lfs -text
-benchmark/Media/images/skye-brow-contours-comparison.png filter=lfs diff=lfs merge=lfs -text
-experiments/humanoit/Media/images/heartwing-brow-contours-comparison.png filter=lfs diff=lfs merge=lfs -text
-experiments/humanoit/Media/images/skye-brow-contours-comparison.png filter=lfs diff=lfs merge=lfs -text
+*.webp binary
 *.jpg binary
 *.jpeg binary
 *.npy filter=lfs diff=lfs merge=lfs -text

@@ -114,7 +114,7 @@ def references(actors):
 
 
 def eye_sheet_hashes(dest, actors):
-    return {actor: oc.sha(dest / "Media/images" / f"{actor}-eyes.png") for actor in actors}
+    return {actor: oc.sha(dest / "Media/images" / f"{actor}-eyes.webp") for actor in actors}
 
 
 def archive(root, dest, subjects, face_only):

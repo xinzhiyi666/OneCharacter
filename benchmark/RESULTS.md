@@ -46,7 +46,7 @@ Ear contour: symmetric outer-rim error per visible reference ear, capped at half
 
 All published animated rigs passing **5/5** head checks for that character are shown. Linked rows open the originating experiment. Static scans are reference only.
 
-**All 11 expressions:** Heartwing [faces](Media/images/heartwing-comparison.png) / [eyes + brows](Media/images/heartwing-eyes-comparison.png) / [mouth](Media/images/heartwing-mouth-comparison.png) / [ears](Media/images/heartwing-ears-comparison.png) / [outlines](Media/images/heartwing-contours-comparison.png) / [eye contours](Media/images/heartwing-eye-contours-comparison.png) / [brow contours](Media/images/heartwing-brow-contours-comparison.png) | Skye [faces](Media/images/skye-comparison.png) / [eyes + brows](Media/images/skye-eyes-comparison.png) / [mouth](Media/images/skye-mouth-comparison.png) / [ears](Media/images/skye-ears-comparison.png) / [outlines](Media/images/skye-contours-comparison.png) / [eye contours](Media/images/skye-eye-contours-comparison.png) / [brow contours](Media/images/skye-brow-contours-comparison.png)
+**All 11 expressions:** Heartwing [faces](Media/images/heartwing-comparison.webp) / [eyes + brows](Media/images/heartwing-eyes-comparison.webp) / [mouth](Media/images/heartwing-mouth-comparison.webp) / [ears](Media/images/heartwing-ears-comparison.webp) / [outlines](Media/images/heartwing-contours-comparison.webp) / [eye contours](Media/images/heartwing-eye-contours-comparison.webp) / [brow contours](Media/images/heartwing-brow-contours-comparison.webp) | Skye [faces](Media/images/skye-comparison.webp) / [eyes + brows](Media/images/skye-eyes-comparison.webp) / [mouth](Media/images/skye-mouth-comparison.webp) / [ears](Media/images/skye-ears-comparison.webp) / [outlines](Media/images/skye-contours-comparison.webp) / [eye contours](Media/images/skye-eye-contours-comparison.webp) / [brow contours](Media/images/skye-brow-contours-comparison.webp)
 
 Color gains are locked per rig (01) or per independent Rodin GLB (its own target). Static fits are in-sample references, not animated results. PSNR is the mean of 11 best frame/view matches per rig, not the fixed-camera score used for response. 3D residual is the P95 of 55 transition peaks at 192 Hz. Neck slip: skinned P95 (rigid P95; coverage if partial). Only observed sectors count. Compare [measurements](results/comparison/neck.csv) on matching sectors. Head checks do not certify engine readiness.
 
@@ -71,13 +71,13 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | Rodin scans | [10 Tongue extension](Media/images/heartwing/rodin/native/010_+0_+0.png) | 1.119 | 1.139 | 1.102 | 22.81 | 23.41 |
 | Rodin scans | [11 Relaxed blink](Media/images/heartwing/rodin/native/011_+0_+0.png) | 1.181 | 1.087 | 1.027 | 22.20 | 23.27 |
 
-[Raw and balanced images](Media/images/heartwing-calibration.png)
+[Raw and balanced images](Media/images/heartwing-calibration.webp)
 
 </details>
 
-[![Heartwing reference, animated rigs and available static scans](Media/images/heartwing-comparison.png)](Media/images/heartwing-comparison.png)
+[![Heartwing reference, animated rigs and available static scans](Media/images/heartwing-comparison.webp)](Media/images/heartwing-comparison.webp)
 
-[Eyes + brows](Media/images/heartwing-eyes-comparison.png) | [Mouth](Media/images/heartwing-mouth-comparison.png) | [Ears](Media/images/heartwing-ears-comparison.png) | [Lower-face outlines](Media/images/heartwing-contours-comparison.png)
+[Eyes + brows](Media/images/heartwing-eyes-comparison.webp) | [Mouth](Media/images/heartwing-mouth-comparison.webp) | [Ears](Media/images/heartwing-ears-comparison.webp) | [Lower-face outlines](Media/images/heartwing-contours-comparison.webp)
 
 <details><summary>Sources and head checks</summary>
 
@@ -165,13 +165,13 @@ After shared lighting, fit linear RGB gains once per rig (01) or per independent
 | Humanoit 3D | [01 Neutral](Media/images/skye/humanoit-3d/native/000_+0_+0.png) | 1.858 | 1.581 | 1.633 | 16.33 | 21.35 |
 | Rodin scans | [01 Neutral](Media/images/skye/rodin/native/001_+0_+0.png) | 1.519 | 1.476 | 1.546 | 19.49 | 26.57 |
 
-[Raw and balanced images](Media/images/skye-calibration.png)
+[Raw and balanced images](Media/images/skye-calibration.webp)
 
 </details>
 
-[![Skye reference, animated rigs and available static scans](Media/images/skye-comparison.png)](Media/images/skye-comparison.png)
+[![Skye reference, animated rigs and available static scans](Media/images/skye-comparison.webp)](Media/images/skye-comparison.webp)
 
-[Eyes + brows](Media/images/skye-eyes-comparison.png) | [Mouth](Media/images/skye-mouth-comparison.png) | [Ears](Media/images/skye-ears-comparison.png) | [Lower-face outlines](Media/images/skye-contours-comparison.png)
+[Eyes + brows](Media/images/skye-eyes-comparison.webp) | [Mouth](Media/images/skye-mouth-comparison.webp) | [Ears](Media/images/skye-ears-comparison.webp) | [Lower-face outlines](Media/images/skye-contours-comparison.webp)
 
 <details><summary>Sources and head checks</summary>
 
